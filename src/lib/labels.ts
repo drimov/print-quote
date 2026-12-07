@@ -1,5 +1,10 @@
 // Every text the user reads, error labels included (one per business error tag).
 export const labels = {
+  notFound: {
+    title: "Page introuvable",
+    description: "L’adresse demandée n’existe pas ou a été déplacée.",
+    backHome: "Retour à l’accueil"
+  },
   // Dev-only design system page.
   designSystem: {
     light: "Clair",
