@@ -15,10 +15,12 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { assertDev } from "@/lib/dev-only"
 import { labels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
 export const Route = createFileRoute("/design-system")({
+  beforeLoad: () => assertDev(),
   component: DesignSystem
 })
 
