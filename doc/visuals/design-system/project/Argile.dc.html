@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Argile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&amp;family=Nunito:wght@400..800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,p{margin:0}
+</style>
+</helmet>
+<div style="--background: #FFF1F6; --foreground: #2B1A2E; --muted-foreground: #6A4F6C; --surface: #FFFFFF; --sunken: #FBE4EE; --shadow: rgba(160, 60, 110, 0.22); --primary: #C9356B; --primary-foreground: #FFFFFF; --destructive: #C42B1C; --success: #1F7A4D; --pastel-1: #FFD6E5; --pastel-2: #D7F2E6; --pastel-3: #DCE6FF; --pastel-4: #FFE9C7; --status-draft: #6A5E6C; --status-sent: #2B57B8; --status-accepted: #1F7A4D; --status-declined: #A3481B; --chart-1: #FF7EAE; --chart-2: #7AD7B0; --chart-3: #8FAEFF; --chart-4: #FFC56B; --chart-5: #C39BFF; --font-heading: 'Fredoka', sans-serif; --font-sans: 'Nunito', sans-serif; width: 720px; box-sizing: border-box; padding: 44px; background: var(--background); color: var(--foreground); font-family: var(--font-sans); display: flex; flex-direction: column; gap: 28px">
+
+<header style="display: flex; align-items: center; gap: 24px">
+<div style="flex: none; width: 120px; height: 120px; border-radius: 40px; background: var(--primary); box-shadow: 12px 14px 28px var(--shadow), inset -8px -10px 18px rgba(0,0,0,0.12), inset 8px 10px 18px rgba(255,255,255,0.35)" aria-hidden="true"></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<p style="font-size: 13px; font-weight: 700; color: var(--muted-foreground)">Thème 4</p>
+<h1 style="font-family: var(--font-heading); font-weight: 700; font-size: 60px; line-height: 0.95">Argile</h1>
+<p style="font-size: 15px; line-height: 1.5">Des formes gonflées comme de la pâte à modeler, des ombres douces, tout en pilule. Titres en Fredoka, arrondie, texte en Nunito. Doux, joyeux, très tactile.</p>
+</div>
+</header>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: start">
+<div style="padding: 26px; border-radius: 32px; background: var(--surface); box-shadow: 14px 16px 34px var(--shadow), -6px -6px 16px rgba(255,255,255,0.9); display: flex; flex-direction: column; gap: 16px">
+<h2 style="font-family: var(--font-heading); font-weight: 600; font-size: 28px">Nouveau projet</h2>
+<p style="font-size: 14px; line-height: 1.5; color: var(--muted-foreground)">Renseignez le nom et l’échéance, vous pourrez tout modifier ensuite.</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="a-nom" style="font-size: 14px; font-weight: 700; padding-left: 8px">Nom du projet</label>
+<input id="a-nom" value="Refonte du catalogue" style="height: 48px; box-sizing: border-box; padding: 0 20px; border: 0; border-radius: 999px; background: var(--sunken); box-shadow: inset 4px 5px 10px var(--shadow); color: var(--foreground); font: 600 15px var(--font-sans)">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="a-date" style="font-size: 14px; font-weight: 700; padding-left: 8px">Échéance</label>
+<input id="a-date" value="31/02/2027" aria-invalid="true" aria-describedby="a-date-err" style="height: 48px; box-sizing: border-box; padding: 0 20px; border: 2px solid var(--destructive); border-radius: 999px; background: var(--sunken); color: var(--foreground); font: 600 15px var(--font-sans)">
+<p id="a-date-err" style="font-size: 13px; font-weight: 700; color: var(--destructive); padding-left: 8px">Cette date n’existe pas.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="a-eq" style="font-size: 14px; font-weight: 700; padding-left: 8px">Équipe</label>
+<select id="a-eq" style="height: 48px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--sunken); box-shadow: inset 4px 5px 10px var(--shadow); color: var(--foreground); font: 600 15px var(--font-sans)"><option>Studio</option><option>Production</option></select>
+</div>
+<div style="display: flex; gap: 12px; padding-top: 6px">
+<button type="button" style="height: 52px; padding: 0 26px; border: 0; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); box-shadow: 6px 8px 16px var(--shadow), inset -3px -4px 8px rgba(0,0,0,0.15), inset 3px 4px 8px rgba(255,255,255,0.3); font: 600 16px var(--font-heading)">Créer le projet</button>
+<button type="button" style="height: 52px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--surface); color: var(--foreground); box-shadow: 6px 8px 16px var(--shadow); font: 600 16px var(--font-heading)">Annuler</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="padding: 22px; border-radius: 32px; background: var(--pastel-2); box-shadow: 14px 16px 34px var(--shadow); display: flex; flex-direction: column; gap: 6px">
+<p style="font-size: 14px; font-weight: 700; color: var(--muted-foreground)">Chiffre d’affaires</p>
+<p style="font-family: var(--font-heading); font-weight: 700; font-size: 36px">48 250 €</p>
+<p style="font-size: 14px; font-weight: 800; color: var(--success)">+ 12 % sur un mois</p>
+<div style="display: flex; align-items: flex-end; gap: 8px; height: 70px; padding-top: 8px" aria-hidden="true">
+<span style="flex: 1; height: 40%; border-radius: 14px; background: var(--chart-1)"></span>
+<span style="flex: 1; height: 65%; border-radius: 14px; background: var(--chart-2)"></span>
+<span style="flex: 1; height: 50%; border-radius: 14px; background: var(--chart-3)"></span>
+<span style="flex: 1; height: 85%; border-radius: 14px; background: var(--chart-4)"></span>
+<span style="flex: 1; height: 100%; border-radius: 14px; background: var(--chart-5)"></span>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 7px 14px; border-radius: 999px; background: var(--surface); box-shadow: 4px 5px 10px var(--shadow); color: var(--status-draft); font-size: 13px; font-weight: 800">Brouillon</span>
+<span style="padding: 7px 14px; border-radius: 999px; background: var(--pastel-3); color: var(--status-sent); font-size: 13px; font-weight: 800">Envoyé</span>
+<span style="padding: 7px 14px; border-radius: 999px; background: var(--pastel-2); color: var(--status-accepted); font-size: 13px; font-weight: 800">Accepté</span>
+<span style="padding: 7px 14px; border-radius: 999px; background: var(--pastel-4); color: var(--status-declined); font-size: 13px; font-weight: 800">Refusé</span>
+</div>
+<div role="status" style="padding: 14px 20px; border-radius: 999px; background: var(--surface); box-shadow: 8px 10px 22px var(--shadow); color: var(--success); font-size: 15px; font-weight: 800">Projet créé.</div>
+</div>
+</div>
+
+<div style="--night: #2A1830; --night-text: #FFE9F2; display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-radius: 999px; background: var(--night); color: var(--night-text)">
+<p style="font-size: 14px; font-weight: 700; flex: 1">En sombre : prune profonde, pastels plus vifs, même relief.</p>
+<span style="width: 30px; height: 30px; border-radius: 999px; background: var(--chart-1)"></span>
+<span style="width: 30px; height: 30px; border-radius: 999px; background: var(--chart-2)"></span>
+<span style="width: 30px; height: 30px; border-radius: 999px; background: var(--chart-3)"></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

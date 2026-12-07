@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aperçu slicer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@75..125,300..800&amp;family=Fira+Code:wght@400..600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,p{margin:0}
+</style>
+</helmet>
+<div style="--viewport: #101418; --grid: rgba(120, 150, 180, 0.12); --panel: #181E24; --foreground: #E8EDF2; --muted-foreground: #93A0AD; --border: #2B343E; --input: #3D4854; --outer-wall: #FF8A1F; --inner-wall: #FFD23F; --infill: #F0506E; --support: #3DDC84; --travel: #4AA8FF; --primary: #FF8A1F; --primary-foreground: #1F1000; --destructive: #FF5C6C; --success: #3DDC84; --font-heading: 'Saira', sans-serif; --font-sans: 'Saira', sans-serif; --font-mono: 'Fira Code', monospace; width: 720px; box-sizing: border-box; padding: 0; background: var(--viewport); color: var(--foreground); font-family: var(--font-sans); display: flex; flex-direction: column">
+
+<header style="position: relative; height: 290px; overflow: hidden; background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 28px 28px, var(--viewport); padding: 36px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+<p style="font-size: 13px; color: var(--muted-foreground)">Thème C</p>
+<h1 style="font-weight: 800; font-stretch: 125%; font-size: 58px; line-height: 0.95">Aperçu slicer</h1>
+<p style="font-size: 15px; line-height: 1.5; max-width: 400px">La vue de découpe devient l’interface : grille de plateau, et la légende des types de trait sert de palette. Saira en largeur étendue pour les titres, Fira Code pour les valeurs.</p>
+<div style="position: absolute; right: 48px; bottom: 30px; display: flex; flex-direction: column-reverse; gap: 2px; transform: skewX(-18deg)" aria-hidden="true">
+<span style="width: 190px; height: 7px; background: var(--outer-wall)"></span>
+<span style="width: 190px; height: 7px; background: repeating-linear-gradient(90deg, var(--outer-wall) 0 8px, var(--infill) 8px 12px, var(--inner-wall) 12px 20px)"></span>
+<span style="width: 180px; height: 7px; margin-left: 5px; background: repeating-linear-gradient(90deg, var(--outer-wall) 0 8px, var(--infill) 8px 12px, var(--inner-wall) 12px 20px)"></span>
+<span style="width: 170px; height: 7px; margin-left: 10px; background: repeating-linear-gradient(90deg, var(--outer-wall) 0 8px, var(--infill) 8px 12px, var(--inner-wall) 12px 20px)"></span>
+<span style="width: 158px; height: 7px; margin-left: 16px; background: repeating-linear-gradient(90deg, var(--outer-wall) 0 8px, var(--infill) 8px 12px, var(--inner-wall) 12px 20px)"></span>
+<span style="width: 144px; height: 7px; margin-left: 23px; background: var(--outer-wall)"></span>
+<span style="width: 30px; height: 70px; margin-left: 180px; background: repeating-linear-gradient(0deg, var(--support) 0 3px, transparent 3px 6px)"></span>
+</div>
+</header>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 300px; border-top: 1px solid var(--border)">
+<div style="padding: 26px 32px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="font-weight: 700; font-stretch: 112%; font-size: 26px">Nouveau devis</h2>
+<p style="font-size: 14px; color: var(--muted-foreground)">Chargez un G-code, le reste se calcule.</p>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; font-family: var(--font-mono); font-size: 13px">
+<span style="flex: 1">support-camera.gcode</span><span style="color: var(--muted-foreground)">86 g  46 min</span>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 110px; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-mat" style="font-size: 13px; font-weight: 600; color: var(--muted-foreground)">Matériau</label>
+<select id="s-mat" style="height: 38px; padding: 0 10px; border: 1px solid var(--input); border-radius: 6px; background: var(--panel); color: var(--foreground); font: 500 14px var(--font-sans)"><option>PETG noir</option><option>PLA gris</option></select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-qte" style="font-size: 13px; font-weight: 600; color: var(--muted-foreground)">Quantité</label>
+<input id="s-qte" value="0" aria-invalid="true" aria-describedby="s-qte-err" style="height: 38px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--destructive); border-radius: 6px; background: var(--panel); color: var(--foreground); font: 500 14px var(--font-mono)">
+</div>
+</div>
+<p id="s-qte-err" style="font-size: 13px; color: var(--destructive)">Saisissez au moins une pièce.</p>
+<div style="display: flex; gap: 10px; padding-top: 4px">
+<button type="button" style="height: 42px; padding: 0 18px; border: 0; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font: 700 15px var(--font-sans)">Calculer le devis</button>
+<button type="button" style="height: 42px; padding: 0 16px; border: 1px solid var(--input); border-radius: 6px; background: transparent; color: var(--foreground); font: 500 15px var(--font-sans)">Annuler</button>
+</div>
+<p role="status" style="font-size: 14px; color: var(--success)">Devis enregistré.</p>
+</div>
+
+<aside style="padding: 26px 24px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 14px">
+<p style="font-size: 13px; color: var(--muted-foreground)">Prix HT, 12 pièces</p>
+<p style="font-family: var(--font-mono); font-weight: 600; font-size: 34px; line-height: 1">177,12 €</p>
+<div style="display: flex; flex-direction: column; gap: 7px; font-size: 13px">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 14px; height: 4px; background: var(--outer-wall)"></span><span style="flex: 1">Matière</span><span style="font-family: var(--font-mono)">24,77 €</span></span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 14px; height: 4px; background: var(--inner-wall)"></span><span style="flex: 1">Machine</span><span style="font-family: var(--font-mono)">19,44 €</span></span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 14px; height: 4px; background: var(--infill)"></span><span style="flex: 1">Main-d’œuvre</span><span style="font-family: var(--font-mono)">46,00 €</span></span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 14px; height: 4px; background: var(--support)"></span><span style="flex: 1">Fournitures</span><span style="font-family: var(--font-mono)">6,72 €</span></span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 14px; height: 4px; background: var(--travel)"></span><span style="flex: 1">Frais et énergie</span><span style="font-family: var(--font-mono)">13,77 €</span></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px">
+<span style="display: flex; justify-content: space-between"><span>D-2026-042</span><span style="color: var(--muted-foreground)">Brouillon</span></span>
+<span style="display: flex; justify-content: space-between"><span>D-2026-041</span><span style="color: var(--travel)">Envoyé</span></span>
+<span style="display: flex; justify-content: space-between"><span>D-2026-039</span><span style="color: var(--support)">Accepté</span></span>
+<span style="display: flex; justify-content: space-between"><span>D-2026-037</span><span style="color: var(--inner-wall)">Refusé</span></span>
+</div>
+</aside>
+</div>
+
+<div style="--white: #F6F8FA; --ink: #14191E; --orange-ink: #B35400; display: flex; align-items: center; gap: 14px; padding: 18px 32px; background: var(--white); color: var(--ink)">
+<p style="font-size: 14px; flex: 1">En clair : plateau blanc quadrillé gris, traits plus saturés.</p>
+<span style="width: 28px; height: 28px; background: var(--orange-ink)"></span>
+<span style="width: 28px; height: 28px; background: var(--travel)"></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

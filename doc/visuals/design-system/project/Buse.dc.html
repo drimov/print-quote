@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Buse chaude</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,300..900&amp;family=Hanken+Grotesk:wght@400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="--background: #17110E; --panel: #211915; --foreground: #FBEFE6; --muted-foreground: #BDA99B; --border: #3A2B23; --input: #5A4436; --cold: #3E7BFA; --warm: #FFB020; --hot: #FF5A1F; --molten: #E0244A; --primary: #FF8A00; --primary-foreground: #1F0E00; --destructive: #FF6B7D; --success: #7CE0A3; --status-draft: #BDA99B; --status-sent: #8DB4FF; --status-accepted: #7CE0A3; --status-declined: #FF9C6B; --font-heading: 'Anybody', sans-serif; --font-sans: 'Hanken Grotesk', sans-serif; width: 720px; box-sizing: border-box; padding: 40px; background: radial-gradient(ellipse at 85% 0%, color-mix(in oklch, var(--hot) 22%, transparent), transparent 55%), var(--background); color: var(--foreground); font-family: var(--font-sans); display: flex; flex-direction: column; gap: 28px">
+
+<header style="display: flex; flex-direction: column; gap: 12px">
+<p style="font-size: 13px; color: var(--muted-foreground)">Thème F</p>
+<h1 style="font-family: var(--font-heading); font-weight: 900; font-stretch: 150%; font-size: 62px; line-height: 0.95">Buse chaude</h1>
+<p style="font-size: 15px; line-height: 1.55; max-width: 560px">La chaleur de l’extrusion : fond brun brûlé, une lueur orange en haut, et un dégradé de température (bleu froid, ambre, rouge fondu) qui sert de jauge partout. Titres en Anybody très étendue, texte en Hanken Grotesk.</p>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 6px">
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted-foreground)"><span class="num">Plateau 80 °C</span><span class="num">Buse 245 °C</span></div>
+<div style="height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--cold), var(--warm) 55%, var(--hot) 80%, var(--molten))" aria-hidden="true"></div>
+</div>
+</header>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 22px; align-items: start">
+<div style="padding: 24px; border-radius: 18px; background: var(--panel); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 14px">
+<h2 style="font-family: var(--font-heading); font-weight: 800; font-stretch: 130%; font-size: 26px">Nouveau devis</h2>
+<p style="font-size: 14px; color: var(--muted-foreground)">Chargez un G-code, le reste se calcule.</p>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--background); border: 1px solid var(--border); font-size: 14px">
+<span style="width: 10px; height: 10px; border-radius: 999px; background: var(--primary); box-shadow: 0 0 10px var(--primary)" aria-hidden="true"></span>
+<span style="flex: 1; font-weight: 600">support-camera.gcode</span><span class="num" style="color: var(--muted-foreground)">86 g, 46 min</span>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 110px; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-mat" style="font-size: 13px; font-weight: 600; color: var(--muted-foreground)">Matériau</label>
+<select id="f-mat" style="height: 40px; padding: 0 10px; border: 1px solid var(--input); border-radius: 10px; background: var(--background); color: var(--foreground); font: 500 14px var(--font-sans)"><option>PETG noir</option><option>ASA gris</option></select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-qte" style="font-size: 13px; font-weight: 600; color: var(--muted-foreground)">Quantité</label>
+<input id="f-qte" class="num" value="0" aria-invalid="true" aria-describedby="f-qte-err" style="height: 40px; box-sizing: border-box; padding: 0 10px; border: 1.5px solid var(--destructive); border-radius: 10px; background: var(--background); color: var(--foreground); font: 500 14px var(--font-sans)">
+</div>
+</div>
+<p id="f-qte-err" style="font-size: 13px; font-weight: 600; color: var(--destructive)">Saisissez au moins une pièce.</p>
+<div style="display: flex; gap: 10px; padding-top: 4px">
+<button type="button" style="height: 46px; padding: 0 22px; border: 0; border-radius: 12px; background: linear-gradient(180deg, var(--warm), var(--primary)); color: var(--primary-foreground); box-shadow: 0 8px 24px -6px var(--hot); font: 800 15px var(--font-heading); font-stretch: 120%">Calculer le devis</button>
+<button type="button" style="height: 46px; padding: 0 18px; border: 1px solid var(--input); border-radius: 12px; background: transparent; color: var(--foreground); font: 600 15px var(--font-sans)">Annuler</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="font-size: 13px; color: var(--muted-foreground)">Prix HT, 12 pièces</p>
+<p class="num" style="font-family: var(--font-heading); font-weight: 900; font-stretch: 140%; font-size: 44px; line-height: 1; color: var(--warm)">177,12 €</p>
+<p class="num" style="font-size: 14px; font-weight: 700; color: var(--success)">Bénéfice net 26,21 €</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+<span style="display: grid; grid-template-columns: 100px 1fr 60px; align-items: center; gap: 8px"><span>Main-d’œuvre</span><span style="height: 8px; width: 100%; border-radius: 999px; background: var(--molten)"></span><span class="num" style="text-align: right">46,00</span></span>
+<span style="display: grid; grid-template-columns: 100px 1fr 60px; align-items: center; gap: 8px"><span>Matière</span><span style="height: 8px; width: 54%; border-radius: 999px; background: var(--hot)"></span><span class="num" style="text-align: right">24,77</span></span>
+<span style="display: grid; grid-template-columns: 100px 1fr 60px; align-items: center; gap: 8px"><span>Machine</span><span style="height: 8px; width: 42%; border-radius: 999px; background: var(--warm)"></span><span class="num" style="text-align: right">19,44</span></span>
+<span style="display: grid; grid-template-columns: 100px 1fr 60px; align-items: center; gap: 8px"><span>Frais</span><span style="height: 8px; width: 30%; border-radius: 999px; background: var(--cold)"></span><span class="num" style="text-align: right">13,77</span></span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); color: var(--status-draft); font-size: 12px; font-weight: 700">Brouillon</span>
+<span style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); color: var(--status-sent); font-size: 12px; font-weight: 700">Envoyé</span>
+<span style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); color: var(--status-accepted); font-size: 12px; font-weight: 700">Accepté</span>
+<span style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); color: var(--status-declined); font-size: 12px; font-weight: 700">Refusé</span>
+</div>
+<p role="status" style="padding: 10px 12px; border-radius: 10px; background: color-mix(in oklch, var(--success) 12%, var(--background)); color: var(--success); font-size: 14px; font-weight: 600">Devis enregistré.</p>
+</div>
+</div>
+
+<div style="--paper: #FFF8F2; --ink: #2A1A10; --orange-ink: #B34A00; display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 14px; background: var(--paper); color: var(--ink)">
+<p style="font-size: 14px; flex: 1">En clair : blanc chaud, encre brune, orange plus foncé, même jauge de température.</p>
+<span style="width: 28px; height: 28px; border-radius: 8px; background: var(--orange-ink)"></span>
+<span style="width: 80px; height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--cold), var(--warm), var(--hot), var(--molten))"></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

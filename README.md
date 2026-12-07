@@ -16,8 +16,9 @@ vp build
 
 ## Visuals
 
-| Canvas | Lien |
-| ------ | ---- |
+| Canvas                                                          | Lien                                                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------- |
+| Design system (Plateau PEI, et les autres directions explorées) | [Canvas](https://claude.ai/artifact/3eqF2cAz4B9VtX9DP62XJ2) |
 
 ## Circuit de PR
 

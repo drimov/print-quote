@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Verre</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300..800&amp;family=Onest:wght@300..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,p{margin:0}
+</style>
+</helmet>
+<div style="--background: #EEF0FF; --foreground: #14112B; --muted-foreground: #47436B; --glass: rgba(255,255,255,0.58); --glass-border: rgba(255,255,255,0.85); --primary: #5B3DF5; --primary-foreground: #FFFFFF; --destructive: #C8233B; --success: #0E7C5A; --status-draft: #5C5A78; --status-sent: #0B6FA8; --status-accepted: #5B3DF5; --status-declined: #B3407A; --blob-1: #8F7BFF; --blob-2: #3FE0F0; --blob-3: #FF8AD8; --blob-4: #FFC46B; --chart-1: #5B3DF5; --chart-2: #00B8C8; --chart-3: #FF5FC8; --chart-4: #FFAA33; --chart-5: #2FCF8A; --font-heading: 'Unbounded', sans-serif; --font-sans: 'Onest', sans-serif; position: relative; overflow: hidden; width: 720px; box-sizing: border-box; padding: 44px; background: radial-gradient(circle at 12% 8%, var(--blob-1) 0, transparent 38%), radial-gradient(circle at 92% 18%, var(--blob-2) 0, transparent 36%), radial-gradient(circle at 78% 82%, var(--blob-3) 0, transparent 40%), radial-gradient(circle at 10% 92%, var(--blob-4) 0, transparent 36%), var(--background); color: var(--foreground); font-family: var(--font-sans); display: flex; flex-direction: column; gap: 24px">
+
+<header style="padding: 28px; border-radius: 28px; background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(24px); display: flex; flex-direction: column; gap: 12px">
+<p style="font-size: 13px; color: var(--muted-foreground)">Thème 3</p>
+<h1 style="font-family: var(--font-heading); font-weight: 700; font-size: 56px; line-height: 1; letter-spacing: -0.02em">Verre</h1>
+<p style="font-size: 15px; line-height: 1.55">Des panneaux givrés posés sur des halos de couleur vive, des coins très ronds, un violet lumineux pour agir. Titres en Unbounded, large et géométrique, texte en Onest. Léger, coloré, très actuel.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start">
+<div style="padding: 24px; border-radius: 28px; background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(24px); display: flex; flex-direction: column; gap: 16px">
+<h2 style="font-family: var(--font-heading); font-weight: 600; font-size: 22px">Nouveau projet</h2>
+<p style="font-size: 14px; line-height: 1.5; color: var(--muted-foreground)">Renseignez le nom et l’échéance, vous pourrez tout modifier ensuite.</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="v-nom" style="font-size: 13px; font-weight: 600">Nom du projet</label>
+<input id="v-nom" value="Refonte du catalogue" style="height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--glass-border); border-radius: 14px; background: rgba(255,255,255,0.75); color: var(--foreground); font: 400 15px var(--font-sans)">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="v-date" style="font-size: 13px; font-weight: 600">Échéance</label>
+<input id="v-date" value="31/02/2027" aria-invalid="true" aria-describedby="v-date-err" style="height: 44px; box-sizing: border-box; padding: 0 16px; border: 2px solid var(--destructive); border-radius: 14px; background: rgba(255,255,255,0.75); color: var(--foreground); font: 400 15px var(--font-sans)">
+<p id="v-date-err" style="font-size: 13px; font-weight: 600; color: var(--destructive)">Cette date n’existe pas.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="v-eq" style="font-size: 13px; font-weight: 600">Équipe</label>
+<select id="v-eq" style="height: 44px; padding: 0 14px; border: 1px solid var(--glass-border); border-radius: 14px; background: rgba(255,255,255,0.75); color: var(--foreground); font: 400 15px var(--font-sans)"><option>Studio</option><option>Production</option></select>
+</div>
+<div style="display: flex; gap: 10px; padding-top: 4px">
+<button type="button" style="height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); box-shadow: 0 10px 24px -8px var(--primary); font: 600 15px var(--font-sans)">Créer le projet</button>
+<button type="button" style="height: 46px; padding: 0 22px; border: 1px solid var(--glass-border); border-radius: 999px; background: rgba(255,255,255,0.6); color: var(--foreground); font: 500 15px var(--font-sans)">Annuler</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="padding: 22px; border-radius: 28px; background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(24px); display: flex; flex-direction: column; gap: 8px">
+<p style="font-size: 13px; color: var(--muted-foreground)">Chiffre d’affaires</p>
+<p style="font-family: var(--font-heading); font-weight: 600; font-size: 30px">48 250 €</p>
+<p style="font-size: 13px; font-weight: 600; color: var(--success)">+ 12 % sur un mois</p>
+<div style="display: flex; align-items: flex-end; gap: 8px; height: 70px; padding-top: 8px" aria-hidden="true">
+<span style="flex: 1; height: 40%; border-radius: 999px; background: var(--chart-1)"></span>
+<span style="flex: 1; height: 65%; border-radius: 999px; background: var(--chart-2)"></span>
+<span style="flex: 1; height: 50%; border-radius: 999px; background: var(--chart-3)"></span>
+<span style="flex: 1; height: 85%; border-radius: 999px; background: var(--chart-4)"></span>
+<span style="flex: 1; height: 100%; border-radius: 999px; background: var(--chart-5)"></span>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 6px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-border); color: var(--status-draft); font-size: 13px; font-weight: 600">Brouillon</span>
+<span style="padding: 6px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-border); color: var(--status-sent); font-size: 13px; font-weight: 600">Envoyé</span>
+<span style="padding: 6px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-border); color: var(--status-accepted); font-size: 13px; font-weight: 600">Accepté</span>
+<span style="padding: 6px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-border); color: var(--status-declined); font-size: 13px; font-weight: 600">Refusé</span>
+</div>
+<div role="status" style="padding: 14px 18px; border-radius: 18px; background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(24px); color: var(--success); font-size: 14px; font-weight: 600">Projet créé.</div>
+</div>
+</div>
+
+<div style="--night: #120F24; --night-text: #EDEBFF; display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-radius: 22px; background: var(--night); color: var(--night-text)">
+<p style="font-size: 14px; flex: 1">En sombre : nuit violette, verre fumé, halos plus profonds.</p>
+<span style="width: 30px; height: 30px; border-radius: 999px; background: var(--blob-1)"></span>
+<span style="width: 30px; height: 30px; border-radius: 999px; background: var(--blob-2)"></span>
+<span style="width: 30px; height: 30px; border-radius: 999px; background: var(--blob-3)"></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

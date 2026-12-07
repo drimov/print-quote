@@ -1,7 +1,13 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow/700.css";
+@import "@fontsource/chakra-petch/500.css";
+@import "@fontsource/chakra-petch/600.css";
+@import "@fontsource/chakra-petch/700.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -19,9 +25,10 @@ body {
   margin: 0;
 }
 
+/* Plateau PEI: printer chassis, cut corners, signal green, gold textured plate. */
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: "Geist Variable", sans-serif;
+  --font-heading: "Chakra Petch", sans-serif;
+  --font-sans: "Barlow", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -39,6 +46,14 @@ body {
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-status-draft: var(--status-draft);
+  --color-status-sent: var(--status-sent);
+  --color-status-accepted: var(--status-accepted);
+  --color-status-declined: var(--status-declined);
+  --color-pei: var(--pei);
+  --color-pei-dot: var(--pei-dot);
+  --color-pei-foreground: var(--pei-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -62,73 +77,115 @@ body {
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Light: white chassis, pearl panels, darker green so text on it stays readable. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --background: #f4f5f3;
+  --foreground: #1c1e20;
+  --card: #ffffff;
+  --card-foreground: #1c1e20;
+  --popover: #ffffff;
+  --popover-foreground: #1c1e20;
+  --primary: #12803e;
+  --primary-foreground: #ffffff;
+  --secondary: #e8eae7;
+  --secondary-foreground: #1c1e20;
+  --muted: #eceeeb;
+  --muted-foreground: #50565b;
+  --accent: #e2f1e7;
+  --accent-foreground: #0b4d25;
+  --destructive: #c62a1f;
+  --success: #12803e;
+  --status-draft: #5d6366;
+  --status-sent: #1f67b8;
+  --status-accepted: #6b47c2;
+  --status-declined: #a35c00;
+  --pei: #c9a44c;
+  --pei-dot: #e3c677;
+  --pei-foreground: #2a1f05;
+  --border: #d3d7d4;
+  --input: #a9aeb0;
+  --ring: #12803e;
+  --chart-1: #12803e;
+  --chart-2: #1f67b8;
+  --chart-3: #c99a00;
+  --chart-4: #d1457f;
+  --chart-5: #50565b;
+  --radius: 0.25rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1c1e20;
+  --sidebar-primary: #12803e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eceeeb;
+  --sidebar-accent-foreground: #1c1e20;
+  --sidebar-border: #d3d7d4;
+  --sidebar-ring: #12803e;
 }
 
+/* Dark: anthracite chassis, the theme as designed. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #1c1e20;
+  --foreground: #f1f2f0;
+  --card: #26292c;
+  --card-foreground: #f1f2f0;
+  --popover: #26292c;
+  --popover-foreground: #f1f2f0;
+  --primary: #3bd16f;
+  --primary-foreground: #06200f;
+  --secondary: #303438;
+  --secondary-foreground: #f1f2f0;
+  --muted: #2b2f32;
+  --muted-foreground: #a9aeb0;
+  --accent: #2c3530;
+  --accent-foreground: #f1f2f0;
+  --destructive: #ff6a5c;
+  --success: #3bd16f;
+  --status-draft: #a9aeb0;
+  --status-sent: #5cb8ff;
+  --status-accepted: #b79cff;
+  --status-declined: #ffb35c;
+  --pei: #c9a44c;
+  --pei-dot: #e3c677;
+  --pei-foreground: #2a1f05;
+  --border: #3a3e42;
+  --input: #50565b;
+  --ring: #3bd16f;
+  --chart-1: #3bd16f;
+  --chart-2: #5cb8ff;
+  --chart-3: #ffd25c;
+  --chart-4: #ff7eb6;
+  --chart-5: #e3e5e3;
+  --radius: 0.25rem;
+  --sidebar: #17191b;
+  --sidebar-foreground: #f1f2f0;
+  --sidebar-primary: #3bd16f;
+  --sidebar-primary-foreground: #06200f;
+  --sidebar-accent: #2b2f32;
+  --sidebar-accent-foreground: #f1f2f0;
+  --sidebar-border: #3a3e42;
+  --sidebar-ring: #3bd16f;
+}
+
+/* Cut corners, the chassis signature. Size through --cut-size (14px by default). A focusable element draws its focus ring inside (ring-inset): an outer ring would be clipped. */
+@utility corner-cut {
+  clip-path: polygon(
+    var(--cut-size, 14px) 0,
+    100% 0,
+    100% calc(100% - var(--cut-size, 14px)),
+    calc(100% - var(--cut-size, 14px)) 100%,
+    0 100%,
+    0 var(--cut-size, 14px)
+  );
+}
+
+/* Gold textured PEI plate, for the key figures. */
+@utility pei-plate {
+  background:
+    radial-gradient(circle, var(--pei-dot) 0.9px, transparent 1.3px) 0 0 / 6px
+      6px,
+    radial-gradient(circle, var(--pei-dot) 0.9px, transparent 1.3px) 3px 3px /
+      6px 6px,
+    var(--pei);
+  color: var(--pei-foreground);
 }
 
 @layer base {
@@ -140,5 +197,10 @@ body {
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
   }
 }
