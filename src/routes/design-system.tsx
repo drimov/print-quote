@@ -231,7 +231,7 @@ function DesignSystem() {
                 177,12 €
               </span>
             </CardContent>
-            <CardFooter className="gap-2 border-t py-3">
+            <CardFooter className="flex-wrap gap-2 py-3">
               <Button>Marquer comme accepté</Button>
               <Button variant="outline">Exporter en PDF</Button>
             </CardFooter>
