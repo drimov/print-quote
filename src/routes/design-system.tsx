@@ -217,13 +217,21 @@ function DesignSystem() {
           <Label htmlFor="ds-input-invalid">
             {labels.designSystem.invalid}
           </Label>
-          <Input id="ds-input-invalid" aria-invalid defaultValue="Valeur" />
+          <Input
+            id="ds-input-invalid"
+            aria-invalid
+            defaultValue={labels.designSystem.value}
+          />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="ds-input-disabled">
             {labels.designSystem.disabled}
           </Label>
-          <Input id="ds-input-disabled" disabled defaultValue="Valeur" />
+          <Input
+            id="ds-input-disabled"
+            disabled
+            defaultValue={labels.designSystem.value}
+          />
         </div>
       </section>
 

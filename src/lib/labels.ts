@@ -24,6 +24,7 @@ export const labels = {
     priceExcludingTax: "Prix HT",
     markAccepted: "Marquer comme accepté",
     exportPdf: "Exporter en PDF",
-    message: "Message"
+    message: "Message",
+    value: "Valeur"
   }
 } as const
