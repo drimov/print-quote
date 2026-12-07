@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { labels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
 export const Route = createFileRoute("/design-system")({
@@ -102,19 +103,19 @@ function DesignSystem() {
             variant={theme === "light" ? "default" : "outline"}
             onClick={() => setTheme("light")}
           >
-            Clair
+            {labels.designSystem.light}
           </Button>
           <Button
             variant={theme === "dark" ? "default" : "outline"}
             onClick={() => setTheme("dark")}
           >
-            Sombre
+            {labels.designSystem.dark}
           </Button>
         </div>
       </header>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Couleurs</h2>
+        <h2 className="text-lg font-semibold">{labels.designSystem.colors}</h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {colors.map(({ token, className }) => (
             <li key={token} className="flex items-center gap-3">
@@ -128,7 +129,7 @@ function DesignSystem() {
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Rayons</h2>
+        <h2 className="text-lg font-semibold">{labels.designSystem.radii}</h2>
         <ul className="flex flex-wrap gap-4">
           {radii.map(({ token, className }) => (
             <li key={token} className="flex flex-col items-center gap-2">
@@ -140,7 +141,9 @@ function DesignSystem() {
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Typographie</h2>
+        <h2 className="text-lg font-semibold">
+          {labels.designSystem.typography}
+        </h2>
         <p className="font-heading text-3xl font-bold">
           font-heading, Chakra Petch
         </p>
@@ -149,12 +152,14 @@ function DesignSystem() {
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Motifs</h2>
+        <h2 className="text-lg font-semibold">
+          {labels.designSystem.patterns}
+        </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2 bg-card p-6 corner-cut">
             <code className="text-xs">corner-cut</code>
             <p className="text-sm text-muted-foreground">
-              Panneau à coins coupés, comme le châssis.
+              {labels.designSystem.cornerCutDescription}
             </p>
           </div>
           <div className="flex flex-col gap-1 p-6 pei-plate corner-cut">
@@ -167,14 +172,20 @@ function DesignSystem() {
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Statuts</h2>
+        <h2 className="text-lg font-semibold">
+          {labels.designSystem.statuses}
+        </h2>
         <div className="flex flex-wrap gap-4 text-sm font-semibold">
-          <span className="text-status-draft">Brouillon</span>
-          <span className="text-status-sent">Envoyé</span>
-          <span className="text-status-accepted">Accepté</span>
-          <span className="text-status-declined">Refusé</span>
-          <span className="text-success">Succès</span>
-          <span className="text-destructive">Erreur</span>
+          <span className="text-status-draft">{labels.designSystem.draft}</span>
+          <span className="text-status-sent">{labels.designSystem.sent}</span>
+          <span className="text-status-accepted">
+            {labels.designSystem.accepted}
+          </span>
+          <span className="text-status-declined">
+            {labels.designSystem.declined}
+          </span>
+          <span className="text-success">{labels.designSystem.success}</span>
+          <span className="text-destructive">{labels.designSystem.error}</span>
         </div>
       </section>
 
@@ -195,17 +206,23 @@ function DesignSystem() {
       </section>
 
       <section className="flex max-w-sm flex-col gap-4">
-        <h2 className="text-lg font-semibold">Input et Label</h2>
+        <h2 className="text-lg font-semibold">
+          {labels.designSystem.inputAndLabel}
+        </h2>
         <div className="flex flex-col gap-2">
           <Label htmlFor="ds-input">Label</Label>
           <Input id="ds-input" placeholder="Placeholder" />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="ds-input-invalid">Invalide</Label>
+          <Label htmlFor="ds-input-invalid">
+            {labels.designSystem.invalid}
+          </Label>
           <Input id="ds-input-invalid" aria-invalid defaultValue="Valeur" />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor="ds-input-disabled">Désactivé</Label>
+          <Label htmlFor="ds-input-disabled">
+            {labels.designSystem.disabled}
+          </Label>
           <Input id="ds-input-disabled" disabled defaultValue="Valeur" />
         </div>
       </section>
@@ -215,37 +232,28 @@ function DesignSystem() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Devis D-2026-041</CardTitle>
+              <CardTitle>{labels.designSystem.quoteTitle}</CardTitle>
               <CardDescription>
-                Atelier Morel, 12 pièces en PETG
+                {labels.designSystem.quoteDescription}
               </CardDescription>
               <CardAction>
                 <span className="text-sm font-semibold text-status-sent">
-                  Envoyé
+                  {labels.designSystem.sent}
                 </span>
               </CardAction>
             </CardHeader>
             <CardContent className="flex flex-col gap-1">
-              <span className="text-muted-foreground">Prix HT</span>
+              <span className="text-muted-foreground">
+                {labels.designSystem.priceExcludingTax}
+              </span>
               <span className="font-heading text-2xl font-bold tabular-nums">
                 177,12 €
               </span>
             </CardContent>
             <CardFooter className="flex-wrap gap-2 py-3">
-              <Button>Marquer comme accepté</Button>
-              <Button variant="outline">Exporter en PDF</Button>
+              <Button>{labels.designSystem.markAccepted}</Button>
+              <Button variant="outline">{labels.designSystem.exportPdf}</Button>
             </CardFooter>
-          </Card>
-          <Card size="sm" className="corner-cut">
-            <CardHeader>
-              <CardTitle>size=&quot;sm&quot; et corner-cut</CardTitle>
-              <CardDescription>
-                Carte compacte aux coins coupés, pour les panneaux du châssis.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-muted-foreground">
-              Bénéfice net : 26,21 €
-            </CardContent>
           </Card>
         </div>
       </section>
@@ -253,13 +261,22 @@ function DesignSystem() {
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Sonner</h2>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => toast("Message")}>
+          <Button
+            variant="outline"
+            onClick={() => toast(labels.designSystem.message)}
+          >
             toast
           </Button>
-          <Button variant="outline" onClick={() => toast.success("Succès")}>
+          <Button
+            variant="outline"
+            onClick={() => toast.success(labels.designSystem.success)}
+          >
             toast.success
           </Button>
-          <Button variant="outline" onClick={() => toast.error("Erreur")}>
+          <Button
+            variant="outline"
+            onClick={() => toast.error(labels.designSystem.error)}
+          >
             toast.error
           </Button>
         </div>
