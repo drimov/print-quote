@@ -1,0 +1,49 @@
+name: review-signoff
+
+# The cloud review task cannot write commit statuses (its proxy answers 403), so it signs off
+# with a comment and this workflow turns it into the required review-agent status.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  statuses: write
+  pull-requests: read
+
+jobs:
+  signoff:
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.author_association == 'OWNER' &&
+      startsWith(github.event.comment.body, 'review-agent: success ')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set review-agent on the signed-off head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+          BODY: ${{ github.event.comment.body }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
+        run: |
+          sha=$(printf '%s\n' "$BODY" | head -n 1 | sed -nE 's/^review-agent: success ([0-9a-f]{40})[[:space:]]*$/\1/p')
+          if [ -z "$sha" ]; then
+            echo "::error::First line must be 'review-agent: success <full sha>'"
+            exit 1
+          fi
+          pr=$(gh api "repos/$REPO/pulls/$PR")
+          base=$(jq -r .base.ref <<<"$pr")
+          head=$(jq -r .head.sha <<<"$pr")
+          if [ "$base" != dev ]; then
+            echo "::notice::#$PR targets $base: review-agent gates dev only"
+            exit 0
+          fi
+          if [ "$head" != "$sha" ]; then
+            echo "::notice::$sha is no longer the head of #$PR ($head): the run fired by the new head reviews it"
+            exit 0
+          fi
+          gh api "repos/$REPO/statuses/$sha" \
+            -f state=success \
+            -f context=review-agent \
+            -f description="Signed off by the review circuit" \
+            -f target_url="$COMMENT_URL"
