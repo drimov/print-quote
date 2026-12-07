@@ -15,13 +15,14 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { labels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
 import {
-  genericBadgeVariants,
   buttonSizes,
   buttonVariants,
   colors,
+  genericBadgeVariants,
   profitability,
   radii
 } from "./-components/design-system.fixtures"
@@ -109,11 +110,11 @@ function DesignSystem() {
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Badge</h2>
         <div className="flex flex-wrap gap-2">
-          <Badge variant="draft">Brouillon</Badge>
-          <Badge variant="sent">Envoyé</Badge>
-          <Badge variant="accepted">Accepté</Badge>
-          <Badge variant="declined">Refusé</Badge>
-          <Badge variant="success">Succès</Badge>
+          <Badge variant="draft">{labels.status.draft}</Badge>
+          <Badge variant="sent">{labels.status.sent}</Badge>
+          <Badge variant="accepted">{labels.status.accepted}</Badge>
+          <Badge variant="declined">{labels.status.declined}</Badge>
+          <Badge variant="success">{labels.status.success}</Badge>
         </div>
         <div className="flex flex-wrap gap-2">
           {genericBadgeVariants.map((variant) => (
@@ -166,7 +167,7 @@ function DesignSystem() {
                 Atelier Morel, 12 pièces en PETG
               </CardDescription>
               <CardAction>
-                <Badge variant="sent">Envoyé</Badge>
+                <Badge variant="sent">{labels.status.sent}</Badge>
               </CardAction>
             </CardHeader>
             <CardContent className="flex flex-col gap-1">
@@ -195,7 +196,7 @@ function DesignSystem() {
                 ))}
               </dl>
               <div className="flex items-baseline justify-between gap-4 p-3 pei-plate [--cut-size:8px] corner-cut">
-                <span className="font-semibold">Bénéfice net</span>
+                <span className="font-semibold">{labels.cost.netProfit}</span>
                 <span className="font-heading text-2xl font-bold tabular-nums">
                   26,21 €
                 </span>
