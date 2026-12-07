@@ -3,6 +3,15 @@ import { toast } from "sonner"
 
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle
+} from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
@@ -28,6 +37,14 @@ const colors = [
   { token: "accent", className: "bg-accent" },
   { token: "accent-foreground", className: "bg-accent-foreground" },
   { token: "destructive", className: "bg-destructive" },
+  { token: "success", className: "bg-success" },
+  { token: "status-draft", className: "bg-status-draft" },
+  { token: "status-sent", className: "bg-status-sent" },
+  { token: "status-accepted", className: "bg-status-accepted" },
+  { token: "status-declined", className: "bg-status-declined" },
+  { token: "pei", className: "bg-pei" },
+  { token: "pei-dot", className: "bg-pei-dot" },
+  { token: "pei-foreground", className: "bg-pei-foreground" },
   { token: "border", className: "bg-border" },
   { token: "input", className: "bg-input" },
   { token: "ring", className: "bg-ring" },
@@ -124,9 +141,41 @@ function DesignSystem() {
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Typographie</h2>
-        <p className="font-heading text-xl">font-heading</p>
-        <p className="font-sans">font-sans</p>
+        <p className="font-heading text-3xl font-bold">
+          font-heading, Chakra Petch
+        </p>
+        <p className="font-sans">font-sans, Barlow</p>
         <p className="text-muted-foreground">text-muted-foreground</p>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Motifs</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-2 bg-card p-6 corner-cut">
+            <code className="text-xs">corner-cut</code>
+            <p className="text-sm text-muted-foreground">
+              Panneau à coins coupés, comme le châssis.
+            </p>
+          </div>
+          <div className="flex flex-col gap-1 p-6 pei-plate corner-cut">
+            <code className="text-xs">pei-plate</code>
+            <p className="font-heading text-4xl font-bold tabular-nums">
+              177,12 €
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Statuts</h2>
+        <div className="flex flex-wrap gap-4 text-sm font-semibold">
+          <span className="text-status-draft">Brouillon</span>
+          <span className="text-status-sent">Envoyé</span>
+          <span className="text-status-accepted">Accepté</span>
+          <span className="text-status-declined">Refusé</span>
+          <span className="text-success">Succès</span>
+          <span className="text-destructive">Erreur</span>
+        </div>
       </section>
 
       <section className="flex flex-col gap-4">
@@ -158,6 +207,46 @@ function DesignSystem() {
         <div className="flex flex-col gap-2">
           <Label htmlFor="ds-input-disabled">Désactivé</Label>
           <Input id="ds-input-disabled" disabled defaultValue="Valeur" />
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Card</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Devis D-2026-041</CardTitle>
+              <CardDescription>
+                Atelier Morel, 12 pièces en PETG
+              </CardDescription>
+              <CardAction>
+                <span className="text-sm font-semibold text-status-sent">
+                  Envoyé
+                </span>
+              </CardAction>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-1">
+              <span className="text-muted-foreground">Prix HT</span>
+              <span className="font-heading text-2xl font-bold tabular-nums">
+                177,12 €
+              </span>
+            </CardContent>
+            <CardFooter className="gap-2 border-t py-3">
+              <Button>Marquer comme accepté</Button>
+              <Button variant="outline">Exporter en PDF</Button>
+            </CardFooter>
+          </Card>
+          <Card size="sm" className="corner-cut">
+            <CardHeader>
+              <CardTitle>size=&quot;sm&quot; et corner-cut</CardTitle>
+              <CardDescription>
+                Carte compacte aux coins coupés, pour les panneaux du châssis.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="text-muted-foreground">
+              Bénéfice net : 26,21 €
+            </CardContent>
+          </Card>
         </div>
       </section>
 

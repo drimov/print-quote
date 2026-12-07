@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bauhaus</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400..800&amp;family=Karla:wght@400..800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,p{margin:0}
+</style>
+</helmet>
+<div style="--background: #F7F4EC; --foreground: #141414; --muted-foreground: #4A4740; --surface: #FFFFFF; --red: #D7261E; --blue: #1F45C8; --yellow: #F4C20D; --primary: #1F45C8; --primary-foreground: #FFFFFF; --destructive: #B3161A; --success: #1D6E3A; --status-draft: #5C5952; --status-sent: #1F45C8; --status-accepted: #1D6E3A; --status-declined: #B3161A; --font-heading: 'Syne', sans-serif; --font-sans: 'Karla', sans-serif; width: 720px; box-sizing: border-box; padding: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); display: flex; flex-direction: column">
+
+<header style="display: grid; grid-template-columns: 1.4fr 1fr; height: 300px">
+<div style="padding: 40px; display: flex; flex-direction: column; justify-content: space-between">
+<p style="font-size: 13px; font-weight: 700">Thème 6</p>
+<h1 style="font-family: var(--font-heading); font-weight: 800; font-size: 78px; line-height: 0.88; letter-spacing: -0.03em">Bau­haus</h1>
+<p style="font-size: 14px; line-height: 1.5">Cercles, carrés et aplats de rouge, bleu et jaune. Titres en Syne, très expressive, texte en Karla. Graphique, affirmé, une affiche plus qu’un formulaire.</p>
+</div>
+<div style="position: relative; overflow: hidden; background: var(--yellow)" aria-hidden="true">
+<span style="position: absolute; left: -40px; top: 40px; width: 200px; height: 200px; border-radius: 999px; background: var(--red)"></span>
+<span style="position: absolute; right: 24px; top: 24px; width: 110px; height: 110px; background: var(--blue)"></span>
+<span style="position: absolute; right: 24px; bottom: 0; width: 160px; height: 80px; border-radius: 160px 160px 0 0; background: var(--foreground)"></span>
+</div>
+</header>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); border-top: 4px solid var(--foreground)">
+<div style="padding: 32px 40px; display: flex; flex-direction: column; gap: 16px; border-right: 4px solid var(--foreground); background: var(--surface)">
+<h2 style="font-family: var(--font-heading); font-weight: 800; font-size: 32px; line-height: 1">Nouveau projet</h2>
+<p style="font-size: 14px; line-height: 1.5; color: var(--muted-foreground)">Renseignez le nom et l’échéance, vous pourrez tout modifier ensuite.</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="h-nom" style="font-size: 13px; font-weight: 800">Nom du projet</label>
+<input id="h-nom" value="Refonte du catalogue" style="height: 44px; box-sizing: border-box; padding: 0 12px; border: 2px solid var(--foreground); border-radius: 0; background: var(--background); color: var(--foreground); font: 500 15px var(--font-sans)">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="h-date" style="font-size: 13px; font-weight: 800">Échéance</label>
+<input id="h-date" value="31/02/2027" aria-invalid="true" aria-describedby="h-date-err" style="height: 44px; box-sizing: border-box; padding: 0 12px; border: 3px solid var(--destructive); border-radius: 0; background: var(--background); color: var(--foreground); font: 500 15px var(--font-sans)">
+<p id="h-date-err" style="font-size: 13px; font-weight: 800; color: var(--destructive)">Cette date n’existe pas.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="h-eq" style="font-size: 13px; font-weight: 800">Équipe</label>
+<select id="h-eq" style="height: 44px; padding: 0 10px; border: 2px solid var(--foreground); border-radius: 0; background: var(--background); color: var(--foreground); font: 500 15px var(--font-sans)"><option>Studio</option><option>Production</option></select>
+</div>
+<div style="display: flex; gap: 0; padding-top: 6px">
+<button type="button" style="height: 50px; padding: 0 22px; border: 0; border-radius: 0; background: var(--primary); color: var(--primary-foreground); font: 800 15px var(--font-heading)">Créer le projet</button>
+<button type="button" style="height: 50px; padding: 0 22px; border: 2px solid var(--foreground); border-radius: 0; background: var(--surface); color: var(--foreground); font: 800 15px var(--font-heading)">Annuler</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column">
+<div style="padding: 28px 32px; background: var(--foreground); color: var(--background); display: flex; flex-direction: column; gap: 6px">
+<p style="font-size: 13px; font-weight: 700">Chiffre d’affaires</p>
+<p style="font-family: var(--font-heading); font-weight: 800; font-size: 40px; line-height: 1">48 250 €</p>
+<p style="font-size: 13px; font-weight: 800; color: var(--yellow)">+ 12 % sur un mois</p>
+<div style="display: flex; align-items: flex-end; gap: 6px; height: 70px; padding-top: 10px" aria-hidden="true">
+<span style="flex: 1; height: 40%; border-radius: 999px 999px 0 0; background: var(--red)"></span>
+<span style="flex: 1; height: 65%; background: var(--blue)"></span>
+<span style="flex: 1; height: 50%; border-radius: 999px 999px 0 0; background: var(--yellow)"></span>
+<span style="flex: 1; height: 85%; background: var(--background)"></span>
+<span style="flex: 1; height: 100%; border-radius: 999px 999px 0 0; background: var(--red)"></span>
+</div>
+</div>
+<div style="padding: 24px 32px; display: flex; flex-direction: column; gap: 10px; flex: 1">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--status-draft)"><span style="width: 10px; height: 10px; border: 2px solid var(--status-draft)"></span>Brouillon</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--status-sent)"><span style="width: 10px; height: 10px; border-radius: 999px; background: var(--status-sent)"></span>Envoyé</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--status-accepted)"><span style="width: 10px; height: 10px; background: var(--status-accepted)"></span>Accepté</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--status-declined)"><span style="width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--status-declined)"></span>Refusé</span>
+</div>
+<div role="status" style="margin-top: auto; padding: 14px 16px; background: var(--yellow); color: var(--foreground); font-size: 14px; font-weight: 800">Projet créé.</div>
+</div>
+</div>
+</div>
+
+<div style="--night: #141414; --night-text: #F7F4EC; display: flex; align-items: center; gap: 12px; padding: 20px 40px; border-top: 4px solid var(--foreground); background: var(--night); color: var(--night-text)">
+<p style="font-size: 14px; font-weight: 700; flex: 1">En sombre : fond noir, mêmes trois couleurs primaires.</p>
+<span style="width: 30px; height: 30px; border-radius: 999px; background: var(--red)"></span>
+<span style="width: 30px; height: 30px; background: var(--blue)"></span>
+<span style="width: 30px; height: 30px; background: var(--yellow)"></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

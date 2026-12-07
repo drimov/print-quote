@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Plan technique</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,p{margin:0}
+</style>
+</helmet>
+<div style="--blueprint: #0F3B8C; --grid: rgba(255, 255, 255, 0.09); --grid-major: rgba(255, 255, 255, 0.18); --line: #FFFFFF; --soft: #BFD0F2; --primary: #FFFFFF; --primary-foreground: #0F3B8C; --destructive: #FFB3A8; --error-line: #FF7A66; --success: #9BF2C4; --mark: #FFD95C; --font-heading: 'Michroma', sans-serif; --font-sans: 'IBM Plex Mono', monospace; width: 720px; box-sizing: border-box; padding: 40px; background: linear-gradient(var(--grid-major) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(90deg, var(--grid-major) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 20px 20px, var(--blueprint); color: var(--line); font-family: var(--font-sans); font-size: 13px; display: flex; flex-direction: column; gap: 28px">
+
+<header style="display: grid; grid-template-columns: 1fr 200px; border: 1.5px solid var(--line)">
+<div style="padding: 22px; display: flex; flex-direction: column; gap: 10px; border-right: 1.5px solid var(--line)">
+<h1 style="font-family: var(--font-heading); font-weight: 400; font-size: 38px; line-height: 1.05">Plan technique</h1>
+<p style="font-size: 13px; line-height: 1.6; color: var(--soft)">Un plan d’atelier : fond bleu de tirage, quadrillage, traits blancs, cotes et cartouche. Titres en Michroma, large et mécanique, tout le reste en IBM Plex Mono.</p>
+</div>
+<div style="display: grid; grid-template-rows: repeat(3, 1fr); font-size: 12px">
+<span style="padding: 8px 12px; border-bottom: 1.5px solid var(--line); color: var(--soft)">Thème E</span>
+<span style="padding: 8px 12px; border-bottom: 1.5px solid var(--line)">Échelle 1:1</span>
+<span style="padding: 8px 12px">Feuille 1 sur 1</span>
+</div>
+</header>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start">
+<div style="padding: 22px; border: 1.5px solid var(--line); display: flex; flex-direction: column; gap: 14px">
+<h2 style="font-family: var(--font-heading); font-weight: 400; font-size: 20px">Nouveau devis</h2>
+<p style="color: var(--soft)">Chargez un G-code, le reste se calcule.</p>
+<div style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1.5px dashed var(--line)">
+<span style="flex: 1">support-camera.gcode</span><span style="color: var(--soft)">86 g / 46 min</span>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 110px; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 5px">
+<label for="e-mat" style="color: var(--soft)">Matériau</label>
+<select id="e-mat" style="height: 36px; padding: 0 8px; border: 1.5px solid var(--line); border-radius: 0; background: transparent; color: var(--line); font: 500 13px var(--font-sans)"><option>PETG noir</option><option>PLA blanc</option></select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<label for="e-qte" style="color: var(--soft)">Quantité</label>
+<input id="e-qte" value="0" aria-invalid="true" aria-describedby="e-qte-err" style="height: 36px; box-sizing: border-box; padding: 0 8px; border: 2px solid var(--error-line); border-radius: 0; background: transparent; color: var(--line); font: 500 13px var(--font-sans)">
+</div>
+</div>
+<p id="e-qte-err" style="color: var(--destructive)">Saisissez au moins une pièce.</p>
+<div style="display: flex; gap: 10px; padding-top: 4px">
+<button type="button" style="height: 40px; padding: 0 16px; border: 0; border-radius: 0; background: var(--primary); color: var(--primary-foreground); font: 600 13px var(--font-sans)">Calculer le devis</button>
+<button type="button" style="height: 40px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 0; background: transparent; color: var(--line); font: 500 13px var(--font-sans)">Annuler</button>
+</div>
+<p role="status" style="color: var(--success)">Devis enregistré.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="position: relative; height: 150px; border: 1.5px solid var(--line)" aria-hidden="true">
+<span style="position: absolute; left: 50px; top: 34px; width: 120px; height: 70px; border: 2px solid var(--line)"></span>
+<span style="position: absolute; left: 72px; top: 52px; width: 22px; height: 22px; border-radius: 999px; border: 2px solid var(--line)"></span>
+<span style="position: absolute; left: 50px; top: 116px; width: 120px; height: 0; border-top: 1px solid var(--mark)"></span>
+<span style="position: absolute; left: 82px; top: 120px; color: var(--mark); font-size: 11px">62,0 mm</span>
+<span style="position: absolute; left: 186px; top: 34px; width: 0; height: 70px; border-left: 1px solid var(--mark)"></span>
+<span style="position: absolute; left: 192px; top: 60px; color: var(--mark); font-size: 11px">35,0</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="color: var(--soft)">Prix HT, 12 pièces</p>
+<p style="font-family: var(--font-heading); font-size: 32px">177,12 €</p>
+<p style="color: var(--success)">Bénéfice net 26,21 €</p>
+</div>
+<div style="display: flex; flex-direction: column; border: 1.5px solid var(--line)">
+<span style="display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--grid-major)"><span>D-2026-042</span><span style="color: var(--soft)">□ Brouillon</span></span>
+<span style="display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--grid-major)"><span>D-2026-041</span><span>○ Envoyé</span></span>
+<span style="display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--grid-major)"><span>D-2026-039</span><span style="color: var(--success)">● Accepté</span></span>
+<span style="display: flex; justify-content: space-between; padding: 6px 10px"><span>D-2026-037</span><span style="color: var(--destructive)">× Refusé</span></span>
+</div>
+</div>
+</div>
+
+<div style="--paper: #FFFFFF; --ink: #0F3B8C; display: flex; align-items: center; gap: 14px; padding: 16px 20px; background: var(--paper); color: var(--ink); border: 1.5px solid var(--line)">
+<p style="flex: 1">En clair : papier blanc, quadrillage et traits bleu de tirage.</p>
+<span style="width: 28px; height: 28px; background: var(--ink)"></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

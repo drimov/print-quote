@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Terminal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,p{margin:0}
+</style>
+</helmet>
+<div style="--background: #0E1116; --panel: #151A21; --foreground: #D7DEE7; --muted-foreground: #8B96A5; --border: #2A313B; --primary: #FFB000; --primary-foreground: #1A1200; --cyan: #4FD6E8; --destructive: #FF6B6B; --success: #5BE38F; --status-draft: #8B96A5; --status-sent: #4FD6E8; --status-accepted: #C79BFF; --status-declined: #FF9F5A; --font-sans: 'JetBrains Mono', monospace; width: 720px; box-sizing: border-box; padding: 40px; background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 13px; display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; flex-direction: column; gap: 10px">
+<p style="color: var(--muted-foreground)">Thème 5</p>
+<h1 style="font-weight: 800; font-size: 52px; line-height: 1; color: var(--primary)">Terminal_</h1>
+<p style="font-size: 14px; line-height: 1.6; max-width: 560px">Sombre d’abord, tout en JetBrains Mono, comme une console : cadres en pointillés, invites, barres en blocs de caractères. L’ambre sert à agir, le cyan à informer. Dense, technique, rapide à lire.</p>
+</header>
+
+<div style="border: 1px solid var(--border); background: var(--panel)">
+<div style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-bottom: 1px solid var(--border); color: var(--muted-foreground)">
+<span style="width: 10px; height: 10px; border-radius: 999px; background: var(--destructive)"></span>
+<span style="width: 10px; height: 10px; border-radius: 999px; background: var(--primary)"></span>
+<span style="width: 10px; height: 10px; border-radius: 999px; background: var(--success)"></span>
+<span style="padding-left: 8px">~/projets/nouveau</span>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr)">
+<div style="padding: 20px; border-right: 1px dashed var(--border); display: flex; flex-direction: column; gap: 14px">
+<h2 style="font-size: 15px; font-weight: 800"><span style="color: var(--cyan)">$</span> nouveau projet</h2>
+<p style="color: var(--muted-foreground); line-height: 1.6">Renseignez le nom et l’échéance, vous pourrez tout modifier ensuite.</p>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="t-nom" style="color: var(--cyan)">nom du projet</label>
+<input id="t-nom" value="Refonte du catalogue" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border); border-radius: 0; background: var(--background); color: var(--foreground); font: 500 13px var(--font-sans)">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="t-date" style="color: var(--cyan)">échéance</label>
+<input id="t-date" value="31/02/2027" aria-invalid="true" aria-describedby="t-date-err" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--destructive); border-radius: 0; background: var(--background); color: var(--foreground); font: 500 13px var(--font-sans)">
+<p id="t-date-err" style="color: var(--destructive)">✗ Cette date n’existe pas.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="t-eq" style="color: var(--cyan)">équipe</label>
+<select id="t-eq" style="height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 0; background: var(--background); color: var(--foreground); font: 500 13px var(--font-sans)"><option>Studio</option><option>Production</option></select>
+</div>
+<div style="display: flex; gap: 10px; padding-top: 4px">
+<button type="button" style="height: 36px; padding: 0 14px; border: 0; border-radius: 0; background: var(--primary); color: var(--primary-foreground); font: 800 13px var(--font-sans)">[ Créer le projet ]</button>
+<button type="button" style="height: 36px; padding: 0 14px; border: 1px dashed var(--muted-foreground); border-radius: 0; background: transparent; color: var(--foreground); font: 500 13px var(--font-sans)">Annuler</button>
+</div>
+</div>
+<div style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="color: var(--muted-foreground)">chiffre d’affaires</p>
+<p style="font-size: 30px; font-weight: 800">48 250 €</p>
+<p style="color: var(--success)">▲ + 12 % sur un mois</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px; line-height: 1.3" aria-hidden="true">
+<p><span style="color: var(--muted-foreground)">jan </span><span style="color: var(--cyan)">████████</span></p>
+<p><span style="color: var(--muted-foreground)">fév </span><span style="color: var(--cyan)">█████████████</span></p>
+<p><span style="color: var(--muted-foreground)">mar </span><span style="color: var(--cyan)">██████████</span></p>
+<p><span style="color: var(--muted-foreground)">avr </span><span style="color: var(--cyan)">█████████████████</span></p>
+<p><span style="color: var(--muted-foreground)">mai </span><span style="color: var(--primary)">████████████████████</span></p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p style="color: var(--status-draft)">● brouillon</p>
+<p style="color: var(--status-sent)">● envoyé</p>
+<p style="color: var(--status-accepted)">● accepté</p>
+<p style="color: var(--status-declined)">● refusé</p>
+</div>
+<p role="status" style="color: var(--success)">✓ Projet créé.</p>
+</div>
+</div>
+</div>
+
+<div style="--paper: #FAFAF8; --ink: #111418; --amber-ink: #8A5A00; display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 1px dashed var(--border); background: var(--paper); color: var(--ink)">
+<p style="flex: 1">En clair : papier blanc, encre noire, ambre foncé pour agir.</p>
+<span style="width: 28px; height: 28px; background: var(--ink)"></span>
+<span style="width: 28px; height: 28px; background: var(--amber-ink)"></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
