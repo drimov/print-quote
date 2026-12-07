@@ -60,9 +60,9 @@ export const radii = [
 ] as const
 
 export const profitability = [
-  { label: labels.cost.total, amount: "110,70 €" },
-  { label: labels.cost.contributions, amount: "37,55 €" },
-  { label: labels.cost.paymentFees, amount: "2,66 €" }
+  { label: labels.designSystem.totalCost, amount: "110,70 €" },
+  { label: labels.designSystem.contributions, amount: "37,55 €" },
+  { label: labels.designSystem.paymentFees, amount: "2,66 €" }
 ] as const
 
 export const genericBadgeVariants = [
