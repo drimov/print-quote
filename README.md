@@ -31,6 +31,13 @@ Toute PR vers `dev` passe par trois étapes, puis merge toute seule :
 
 Les issues `bug` et `review` déclenchent la tâche `print-quote-fix-issue` (skill `fix-issue`), qui ouvre une PR vers `dev`. Dependabot ouvre ses PR chaque semaine (`.github/dependabot.yml`), et elles suivent le même circuit.
 
+Réglages requis sur le repository (Settings, Branches, règle de protection de `dev`), dont dépend le « merge toute seule » :
+
+- les checks `check`, `e2e` et `review-agent` sont obligatoires avant le merge ;
+- l'auto-merge est activé (Settings, General, Allow auto-merge).
+
+Sans eux, la PR ne merge pas toute seule, ou merge sans attendre un des trois checks.
+
 Prérequis : GitHub connecté au compte Claude (`/web-setup`), et la Claude GitHub App installée sur ce repository.
 
 Désactiver une tâche : sur claude.ai, Code, Routines, choisir la tâche, puis la désactiver ou retirer ses triggers.
