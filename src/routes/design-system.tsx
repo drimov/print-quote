@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { useTheme } from "@/components/theme-provider"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -77,6 +78,21 @@ const radii = [
   { token: "radius-2xl", className: "rounded-2xl" },
   { token: "radius-3xl", className: "rounded-3xl" },
   { token: "radius-4xl", className: "rounded-4xl" }
+] as const
+
+const profitability = [
+  { label: "Coût total", amount: "110,70 €" },
+  { label: "Cotisations, 21,2 %", amount: "37,55 €" },
+  { label: "Frais de paiement", amount: "2,66 €" }
+] as const
+
+const badgeVariants = [
+  "default",
+  "secondary",
+  "destructive",
+  "outline",
+  "ghost",
+  "link"
 ] as const
 
 const buttonVariants = [
@@ -167,14 +183,20 @@ function DesignSystem() {
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Statuts</h2>
-        <div className="flex flex-wrap gap-4 text-sm font-semibold">
-          <span className="text-status-draft">Brouillon</span>
-          <span className="text-status-sent">Envoyé</span>
-          <span className="text-status-accepted">Accepté</span>
-          <span className="text-status-declined">Refusé</span>
-          <span className="text-success">Succès</span>
-          <span className="text-destructive">Erreur</span>
+        <h2 className="text-lg font-semibold">Badge</h2>
+        <div className="flex flex-wrap gap-2">
+          <Badge variant="draft">Brouillon</Badge>
+          <Badge variant="sent">Envoyé</Badge>
+          <Badge variant="accepted">Accepté</Badge>
+          <Badge variant="declined">Refusé</Badge>
+          <Badge variant="success">Succès</Badge>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {badgeVariants.map((variant) => (
+            <Badge key={variant} variant={variant}>
+              {variant}
+            </Badge>
+          ))}
         </div>
       </section>
 
@@ -220,9 +242,7 @@ function DesignSystem() {
                 Atelier Morel, 12 pièces en PETG
               </CardDescription>
               <CardAction>
-                <span className="text-sm font-semibold text-status-sent">
-                  Envoyé
-                </span>
+                <Badge variant="sent">Envoyé</Badge>
               </CardAction>
             </CardHeader>
             <CardContent className="flex flex-col gap-1">
@@ -238,13 +258,24 @@ function DesignSystem() {
           </Card>
           <Card size="sm" className="corner-cut">
             <CardHeader>
-              <CardTitle>size=&quot;sm&quot; et corner-cut</CardTitle>
-              <CardDescription>
-                Carte compacte aux coins coupés, pour les panneaux du châssis.
-              </CardDescription>
+              <CardTitle>Rentabilité</CardTitle>
+              <CardDescription>Devis D-2026-041, 12 pièces</CardDescription>
             </CardHeader>
-            <CardContent className="text-muted-foreground">
-              Bénéfice net : 26,21 €
+            <CardContent className="flex flex-col gap-3">
+              <dl className="flex flex-col gap-2 tabular-nums">
+                {profitability.map(({ label, amount }) => (
+                  <div key={label} className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd>{amount}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="flex items-baseline justify-between gap-4 p-3 pei-plate [--cut-size:8px] corner-cut">
+                <span className="font-semibold">Bénéfice net</span>
+                <span className="font-heading text-2xl font-bold tabular-nums">
+                  26,21 €
+                </span>
+              </div>
             </CardContent>
           </Card>
         </div>
