@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Kept at the Vitest version Vite+ bundles.
+      - dependency-name: "@vitest/coverage-v8"
+    groups:
+      # Moved together: vite is an alias of vite-plus-core in the pnpm catalog.
+      vite-plus:
+        patterns:
+          - vite-plus
+          - vite
+          - "@voidzero-dev/vite-plus-core"
+      vite-plus-security:
+        applies-to: security-updates
+        patterns:
+          - vite-plus
+          - vite
+          - "@voidzero-dev/vite-plus-core"
+      minor-and-patch:
+        update-types: [minor, patch]
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
