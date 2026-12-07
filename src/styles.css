@@ -165,15 +165,15 @@ body {
   --sidebar-ring: #3bd16f;
 }
 
-/* Panel with cut corners, the chassis signature. Not on focusable elements: it would clip the focus ring. */
+/* Cut corners, the chassis signature. Size through --cut-size (14px by default). A focusable element draws its focus ring inside (ring-inset): an outer ring would be clipped. */
 @utility corner-cut {
   clip-path: polygon(
-    14px 0,
+    var(--cut-size, 14px) 0,
     100% 0,
-    100% calc(100% - 14px),
-    calc(100% - 14px) 100%,
+    100% calc(100% - var(--cut-size, 14px)),
+    calc(100% - var(--cut-size, 14px)) 100%,
     0 100%,
-    0 14px
+    0 var(--cut-size, 14px)
   );
 }
 
