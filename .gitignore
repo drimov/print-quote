@@ -20,3 +20,6 @@ coverage
 
 # Business source file, kept out of the repository
 *.xlsx
+
+# CodeGraph index, local to each machine
+.codegraph/

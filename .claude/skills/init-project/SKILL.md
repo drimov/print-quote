@@ -29,7 +29,7 @@ Every tool command is checked against its docs or its `--help` before it runs, n
 
 ## 4. UI base
 
-- shadcn on Base UI; `button`, `input`, `label`, `sonner`. The others come with the screens.
+- shadcn on Base UI; `button`, `input`, `label`, `sonner`, `card`. The others come with the screens.
 - A light and dark `theme-provider`; the neutral shadcn tokens in `src/styles.css`, which the `design-system` skill replaces.
 - The `/design-system` route: every token and every component of `src/components/ui/`.
 - `src/__tests__/theme.test.ts`: every token of `:root` exists in `.dark`.
@@ -38,6 +38,7 @@ Every tool command is checked against its docs or its `--help` before it runs, n
 ## 5. End-to-end tests
 
 - Playwright, Chromium installed through `vp exec playwright`; specs in `e2e/`, results in `e2e/.results`.
+- `e2e/responsive.spec.ts`: every route without a parameter, at 390, 820 and 1280 px wide; the page never scrolls horizontally (`scrollWidth <= clientWidth`).
 
 ## 6. Lint
 
