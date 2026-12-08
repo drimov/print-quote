@@ -19,6 +19,7 @@ vp build
 | Canvas                                                          | Lien                                                        |
 | --------------------------------------------------------------- | ----------------------------------------------------------- |
 | Design system (Plateau PEI, et les autres directions explorées) | [Canvas](https://claude.ai/artifact/3eqF2cAz4B9VtX9DP62XJ2) |
+| Prototype (toute l'application, validé)                         | [Canvas](https://claude.ai/artifact/7ajhdn4TXqTogWDsDjfb6h) |
 
 ## Circuit de PR
 
