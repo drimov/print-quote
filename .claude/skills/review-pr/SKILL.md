@@ -16,8 +16,9 @@ Argument: the PR number ($ARGUMENTS).
 
 ## 2. Review
 
-- Run the `code-reviewer` agent on the head commit, giving it the PR's metadata, diff and commits, and the previous round's findings if any (the last findings comment on the PR); a large output goes in a file it reads.
+- Run the `code-reviewer` agent on the head commit, giving it the PR's metadata, diff and commits, the issues the PR closes (`Closes #N`) with their comments, and the previous round's findings if any (the last findings comment on the PR); a large output goes in a file it reads.
 - Verify each finding against the code. A finding outside the PR's scope becomes an issue (label `review`, "Found during #<PR>"), without asking the user.
+- Questions (a product decision): listed for the user under "Questions" in the findings comment; never an issue, never a blocker for the sign-off.
 
 ## 3. Fix
 
@@ -31,7 +32,7 @@ Argument: the PR number ($ARGUMENTS).
 
 ## 5. After a merge into dev
 
-- The merged PR had minor findings: open one `review` issue listing them all as checkboxes (`create-issue` skill, "Minor findings of #<PR>"), fixed by the `fix-issue` task. Not for a PR that itself fixed minor findings: its own minor findings stay listed in its comment.
+- The merged PR had minor findings: open one `review` issue listing them all as checkboxes (`create-issue` skill, "Minor findings of #<PR>"), fixed by the `fix-issue` task. Not when the merged PR closes a "Minor findings of #<PR>" issue (`Closes #N` in its body): its own minor findings stay listed in its comment.
 
 Then, for each open PR to `dev` in conflict (read `mergeable` from `gh api`; if it is null, wait a minute and read again):
 
