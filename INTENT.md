@@ -31,7 +31,7 @@ Son but est d'aider l'imprimeur à :
 Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en quittant un champ. Un réglage enregistré vaut pour les nouveaux devis (voir Cycle de vie).
 
 - **En-tête du devis PDF** : nom, adresse, SIRET, email d'envoi, téléphone, logo.
-- **Frais fixes de l'atelier, par mois** : loyer ou part du logement, taxe foncière, charges, assurances, logiciels, internet et téléphone, équipement amorti ; heures d'impression par mois (au moins 1). L'outil affiche le coût par heure d'impression qui en découle.
+- **Frais fixes de l'atelier, par mois** : loyer ou part du logement, taxe foncière, charges, assurances, logiciels, internet et téléphone, équipement amorti (chacun 0 ou plus) ; heures d'impression par mois (au moins 1). L'outil affiche le coût par heure d'impression qui en découle.
 - **Main-d'œuvre** : un taux horaire par étape (voir Ligne de devis).
 - **Électricité et consommables** : prix du kWh (4 décimales) ; consommables par heure d'impression (colle ou laque, alcool, papier abrasif, déshydratant, électricité du séchoir).
 - **Impressions ratées** : un taux d'échec par matériau, de 0 à 99 % (à 100 %, aucune pièce ne sortirait bonne).
@@ -43,7 +43,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 ### Imprimante
 
-- Modèle (obligatoire, 80 caractères au plus) ; prix d'achat, durée de vie en heures, puissance moyenne en W (obligatoires, supérieurs à 0) ; améliorations, valeur de revente, préchauffage en minutes (0 par défaut, 0 ou plus).
+- Modèle (obligatoire, 80 caractères au plus) ; prix d'achat, durée de vie en heures, puissance moyenne en W (obligatoires, supérieurs à 0) ; améliorations, valeur de revente, préchauffage en minutes (0 par défaut, 0 ou plus) ; la valeur de revente ne dépasse pas le prix d'achat + les améliorations.
 - **Amortissement horaire** = (prix d'achat + améliorations − valeur de revente) / durée de vie.
 - **Pièces d'usure** (buse, plateau, courroies, ventilateurs, hotend…) : nom (obligatoire, 80 caractères au plus), prix (obligatoire, 0 ou plus) et durée de vie en heures (obligatoire, supérieure à 0) ; heures déjà faites (0 par défaut, 0 ou plus, sans maximum ; pour une pièce déjà en place, modifiables ensuite). L'imprimeur en ajoute, modifie, supprime.
 - En ajoutant une imprimante, l'outil propose les pièces d'usure habituelles avec un prix et une durée de vie indicatifs, que l'imprimeur corrige.
@@ -98,7 +98,7 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
 
 - **Numéro** : D-AAAAMMJJ-NN, la date de création et un compteur du jour (D-20261209-01). Jamais réutilisé.
 - Client, objet (obligatoire, 80 caractères au plus, saisi à la création), date d'émission, validité (de 1 à 365 jours, reprise des réglages), date de fin de validité (date d'émission + validité), lignes. Objet et validité se modifient sur un brouillon.
-- Ajustements : urgence (majoration), remise manuelle (sur le total, pas de remise dégressive), acompte, délai de réalisation. Urgence, remise et acompte vont de 0 à 100 %.
+- Ajustements : urgence (majoration), remise manuelle (sur le total, pas de remise dégressive), acompte, délai de réalisation (en jours ouvrés, de 0 à 365). Urgence, remise et acompte vont de 0 à 100 %.
 - **Total HT** = max((somme des prix des lignes) × (1 + urgence) × (1 − remise), prix minimum). Au centime, sans autre arrondi.
 - **Coût de revient du devis** = somme des coûts de revient des lignes.
 - **Bénéfice net** = total HT − coût de revient. **Marge réelle** = bénéfice net / total HT. **Temps passé** = temps d'impression + main-d'œuvre. **Gain horaire** = bénéfice net / temps passé.
@@ -236,6 +236,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - Avec 280,50 € de frais fixes et 200 h par mois, l'outil affiche 1,40 € par heure d'impression.
 - Un taux d'échec hors de 0 à 99 %, ou des mentions légales de plus de 2 000 caractères, sont refusés.
 - Moins de 1 heure d'impression par mois est refusé.
+- Un prix du kWh, un taux horaire, un consommable, un prix minimum ou un frais fixe négatif est refusé.
 - Une validité hors de 1 à 365 jours, ou un délai hors de 0 à 365 jours ouvrés, est refusé.
 - La devise choisie s'affiche sur tous les montants ; le fuseau horaire choisi décide du mois d'un devis au tableau de bord.
 - Avec l'arrondi du temps, un plateau de 1 h 13 compte 2 h.
@@ -248,6 +249,9 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - Avec un filament de coefficient d'usure 5, la part d'usure de la buse est multipliée par 5.
 - Une pièce d'usure qui a dépassé sa durée de vie est signalée à changer.
 - Une imprimante archivée n'est plus proposée pour un nouveau devis.
+- Un prix de pièce d'usure ou un préchauffage négatif, une durée de vie de 0 ou moins, ou une valeur de revente au-dessus du prix d'achat + améliorations est refusé.
+- Un seuil d'alerte de bobine à 0 ou moins est refusé.
+- Avec 2 plateaux et un préchauffage de 10 min, l'électricité compte 20 min de préchauffage en plus du temps d'impression.
 
 ### Bobine
 
@@ -282,7 +286,8 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - 10 pièces à 4 copies par plateau font 3 plateaux.
 - Avec 10 € de filament, électricité et usure, et 10 % d'échec, les échecs ajoutent 1,11 €.
 - Un total HT de 1 000 € avec 30 % d'acompte donne un acompte de 300 € et un solde de 700 €.
-- Les minutes de main-d'œuvre, la bobine, l'imprimante et les autres coûts d'une ligne se modifient sur un brouillon.
+- Les minutes de main-d'œuvre, la bobine, l'imprimante et les autres coûts d'une ligne se modifient sur un brouillon ; l'objet et la validité du devis aussi.
+- Avec un poids de 20 g par pièce et 10 pièces, le filament compté est 200 g.
 - Une marge réelle au-dessus de 95 %, ou une quantité hors de 1 à 999, est refusée.
 - Une urgence, une remise ou un acompte hors de 0 à 100 % est refusé ; un nombre de minutes négatif ou non entier aussi.
 - Un objet, un nom de produit, un modèle d'imprimante, un nom de pièce d'usure ou un emplacement de plus de 80 caractères est refusé.
