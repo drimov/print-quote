@@ -1,0 +1,289 @@
+# Intent · print-quote
+
+## Produit
+
+Outil interne d'un imprimeur 3D, pour lui seul. Il part du G-code de ses pièces, calcule un devis complet et suit chaque devis jusqu'à la signature. Un outil de travail aux chiffres lisibles, dense mais calme.
+
+Son but est d'aider l'imprimeur à :
+
+- chiffrer une pièce depuis son G-code, sans refaire chaque poste à la main ;
+- n'oublier aucun coût : échecs, électricité, amortissement, usure, consommables, frais fixes de l'atelier, main-d'œuvre ;
+- voir ce que rapporte chaque devis : bénéfice net, marge réelle, gain horaire ;
+- envoyer le devis en PDF par email et suivre son statut ;
+- gérer un catalogue de produits revendus régulièrement ;
+- suivre le stock de bobines, déduit à chaque impression ;
+- suivre l'usure de ses imprimantes et savoir quand changer une pièce ;
+- voir l'évolution de son activité mois par mois.
+
+## Domaine
+
+### Fichier tranché
+
+- L'imprimeur passe lui-même le fichier 3D (STL ou équivalent, reçu ou créé) dans son slicer, OrcaSlicer, puis importe le G-code exporté. L'outil ne tranche pas.
+- Un G-code par ligne de devis, 50 Mo au plus. L'outil garde les valeurs lues et la miniature, pas le fichier.
+- Valeurs lues : filament utilisé (mm, cm³, g) et temps d'impression estimé ; matériau, marque, couleur, diamètre et densité du profil de filament ; modèle et profil d'imprimante ; hauteur de couche, remplissage, supports (activés, type) ; nombre de copies sur le plateau ; miniatures.
+- Le poids donné par le slicer comprend déjà supports, bordure et purge : les supports ne sont pas comptés à part.
+- Si la bobine choisie a une autre densité que le profil du slicer, le poids est recalculé : volume (cm³) × densité.
+- L'outil reconnaît la bobine (matériau, marque, couleur) et l'imprimante du fichier quand elles existent ; sinon l'imprimeur les choisit.
+
+### Réglages
+
+Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en quittant un champ. Un réglage enregistré vaut pour les nouveaux devis (voir Cycle de vie).
+
+- **En-tête du devis PDF** : nom, adresse, SIRET, email d'envoi, téléphone, logo.
+- **Frais fixes de l'atelier, par mois** : loyer ou part du logement, taxe foncière, charges, assurances, logiciels, internet et téléphone, équipement amorti ; heures d'impression par mois. L'outil affiche le coût par heure d'impression qui en découle.
+- **Main-d'œuvre** : un taux horaire par étape (voir Ligne de devis).
+- **Électricité et consommables** : prix du kWh (4 décimales) ; consommables par heure d'impression (colle ou laque, alcool, papier abrasif, déshydratant, électricité du séchoir).
+- **Impressions ratées** : un taux d'échec par matériau, de 0 à 99 % (à 100 %, aucune pièce ne sortirait bonne).
+- **Usure de la buse** : un coefficient par matériau, 1 par défaut, plus élevé pour un filament abrasif.
+- **Par défaut sur un nouveau devis** : prix minimum, acompte (%), validité (30 jours), délai de réalisation, mentions légales du PDF (2 000 caractères au plus).
+- **Temps d'impression** : exact, ou arrondi à l'heure supérieure par plateau.
+- **Devise** des montants (euro par défaut) et **fuseau horaire** (Europe/Paris par défaut).
+
+### Imprimante
+
+- Modèle (obligatoire, 80 caractères au plus) ; prix d'achat, durée de vie en heures, puissance moyenne en W (obligatoires, supérieurs à 0) ; améliorations, valeur de revente, préchauffage en minutes (0 par défaut).
+- **Amortissement horaire** = (prix d'achat + améliorations − valeur de revente) / durée de vie.
+- **Pièces d'usure** (buse, plateau, courroies, ventilateurs, hotend…) : nom (obligatoire, 80 caractères au plus), prix et durée de vie en heures (obligatoires) ; heures déjà faites (0 par défaut, pour une pièce déjà en place, modifiables ensuite). L'imprimeur en ajoute, modifie, supprime.
+- En ajoutant une imprimante, l'outil propose les pièces d'usure habituelles avec un prix et une durée de vie indicatifs, que l'imprimeur corrige.
+- **Usure horaire** = somme, pour chaque pièce d'usure, de son prix / sa durée de vie. La part de la buse est multipliée par le coefficient d'usure du matériau imprimé.
+- L'imprimeur note chaque remplacement (date, prix). La durée de vie réelle d'une pièce = heures imprimées entre deux remplacements ; après plusieurs remplacements, leur moyenne remplace la valeur indicative.
+- L'outil prévient quand une pièce approche de sa fin de vie (heures restantes), sur la fiche de l'imprimante et au tableau de bord.
+- Une imprimante vendue s'archive.
+
+### Bobine
+
+- Nom (matériau, marque, couleur ; obligatoire, 80 caractères au plus) ; prix d'achat (obligatoire, supérieur à 0) ; poids net de filament (1 000 g par défaut) ; seuil d'alerte (obligatoire, supérieur à 0) ; poids de la bobine vide, emplacement (80 caractères au plus), diamètre, fournisseur, dates d'achat et d'ouverture (facultatifs) ; teinte, choisie dans une palette ou librement, affichée sur sa carte.
+- **Prix au kg** = prix d'achat / poids net.
+- **Référence** = matériau + marque + couleur. Une ligne de devis choisit une référence ; son prix au kg est celui de la dernière bobine achetée de cette référence.
+- **Pesée** : restant = poids pesé − poids de la bobine vide.
+- Sous le seuil d'alerte, la bobine est signalée à racheter. Si le stock d'une référence ne suffit pas pour un devis, l'outil le signale sans bloquer.
+- Une bobine vide reste dans le stock. L'imprimeur l'archive à la main ; une bobine archivée peut revenir.
+- À vérifier à l'implémentation : la teinte libre passe par le sélecteur de couleur du navigateur ; le tester sur téléphone et ordinateur, et proposer une autre solution s'il ne convient pas.
+
+### Client
+
+- Société (facultative, 100 caractères au plus) ; nom et prénom du contact (facultatifs, 2 à 20 caractères chacun) ; au moins la société ou le nom du contact. Email (obligatoire, format email). Adresse (facultative).
+- Un client se crée depuis la liste des clients ou depuis un nouveau devis.
+- Un client qui a des devis ne se supprime pas : il s'archive.
+- Les clients n'ont aucun accès à l'outil.
+
+### Produit
+
+- Un produit revendu régulièrement : nom (obligatoire, 80 caractères au plus), G-code du plateau (avec ses valeurs lues), temps de main-d'œuvre par étape, marge réelle.
+- Un produit retiré du catalogue ne change pas les devis qui l'utilisent déjà.
+
+### Ligne de devis
+
+Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé pour ce devis). Une pièce utilise un seul filament.
+
+- Quantité : de 1 à 999. Marge réelle : de 0 à 95 %, reprise du produit ou saisie pour la pièce ponctuelle.
+- Plateaux = quantité / copies par plateau, arrondi au supérieur. Temps d'impression = plateaux × temps d'un plateau.
+- **Coût de revient de la ligne** = somme de :
+  1. **Filament** = poids (g) / 1000 × prix au kg ;
+  2. **Électricité** = puissance (W) / 1000 × prix du kWh × (temps d'impression + préchauffage), par plateau ;
+  3. **Usure machine** = temps d'impression × (amortissement horaire + usure horaire) ;
+  4. **Échecs** = (filament + électricité + usure machine) × (1 / (1 − taux d'échec du matériau) − 1) ;
+  5. **Consommables** = temps d'impression × consommables par heure ;
+  6. **Frais fixes** = temps d'impression × coût des frais fixes par heure ;
+  7. **Main-d'œuvre** = somme, par étape, des minutes (nombre entier, 0 ou plus, sans maximum) / 60 × taux de l'étape. Étapes et unité : design et réparation du fichier (par lot), préparation dans le slicer (par lot), lancement (par plateau), retrait et supports (par pièce), finition (par pièce), contrôle qualité (par pièce) ;
+  8. **Autres coûts** : une ligne libre pour un coût ponctuel.
+- **Prix de vente HT de la ligne** = coût de revient / (1 − marge réelle). Prix d'une pièce = prix de la ligne / quantité.
+
+### Devis
+
+- **Numéro** : D-AAAAMMJJ-NN, la date de création et un compteur du jour (D-20261209-01). Jamais réutilisé.
+- Client, objet (obligatoire, 80 caractères au plus), date d'émission, date de fin de validité (date d'émission + validité), lignes.
+- Ajustements : urgence (majoration), remise manuelle (sur le total, pas de remise dégressive), acompte, délai de réalisation. Urgence, remise et acompte vont de 0 à 100 %.
+- **Total HT** = max((somme des prix des lignes) × (1 + urgence) × (1 − remise), prix minimum). Au centime, sans autre arrondi.
+- **Coût de revient du devis** = somme des coûts de revient des lignes.
+- **Bénéfice net** = total HT − coût de revient. **Marge réelle** = bénéfice net / total HT. **Temps passé** = temps d'impression + main-d'œuvre. **Gain horaire** = bénéfice net / temps passé.
+- Acompte = total HT × acompte ; solde = total HT − acompte.
+- Un statut s'affiche toujours en badge.
+
+### Cycle de vie d'un devis
+
+Brouillon → Envoyé → Accepté, Refusé ou Annulé.
+
+- **Brouillon** : modifiable, supprimable. Calculé avec les réglages du moment ; si un réglage change ensuite, le brouillon le signale et propose de recalculer, rien ne change sans ce clic.
+- **Envoyé** : le PDF est parti par email. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer.
+- **Accepté** : l'imprimeur le marque accepté à la signature du client. Ses prix sont figés.
+- **Refusé** : l'imprimeur le marque refusé. Ses prix sont figés.
+- **Annulé** : remplacé par une nouvelle version, ou expiré. Un devis envoyé dont la date de validité passe sans acceptation devient annulé ; il ne peut plus être accepté. Ses prix sont figés.
+- Seul un brouillon se supprime.
+- Un devis compte dans le chiffre d'affaires du mois où il est accepté. Un devis annulé ou refusé ne compte jamais.
+
+### Envoi au client
+
+- Le PDF suit la présentation classique d'un devis d'entreprise : en-tête de l'entreprise et du client ; numéro, date d'émission, date de fin de validité, objet ; lignes (désignation, quantité, prix unitaire HT, total HT) ; urgence et remise s'il y en a ; total HT ; acompte et solde ; délai de réalisation, conditions de paiement, mentions légales ; zone « Bon pour accord » (date et signature du client).
+- Le client ne voit que le prix de chaque pièce : jamais le détail des coûts, la marge ni le bénéfice.
+- L'email part depuis l'adresse d'envoi des réglages, joint le PDF, avec un objet et un message préremplis que l'imprimeur modifie avant l'envoi.
+
+### Impression
+
+- Sur un devis accepté, l'imprimeur enregistre chaque impression : date, ligne, bobine utilisée, poids réel, réussie ou ratée. Le poids est déduit de la bobine ; une impression ratée se déduit aussi et compte dans le coût des impressions ratées.
+- Une impression enregistrée par erreur se supprime : son poids revient sur la bobine.
+- Les heures imprimées font avancer l'usage des pièces d'usure de l'imprimante.
+
+### Tableau de bord
+
+L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précédent, et les 12 derniers mois.
+
+- D'abord l'argent : chiffre d'affaires accepté, bénéfice net, marge réelle moyenne, gain horaire.
+- Un graphique mois par mois du chiffre d'affaires et du bénéfice net ; au survol ou au toucher d'un mois, ses deux montants.
+- Les produits et les clients qui rapportent le plus.
+- Les devis à suivre : brouillons à envoyer, envoyés sans réponse ou proches de l'expiration, stock insuffisant.
+- L'atelier : heures d'impression, filament consommé, impressions ratées et leur coût, bobines sous le seuil, pièces d'usure à changer.
+
+## Vocabulaire
+
+| Terme                 | Nom dans le code    |
+| --------------------- | ------------------- |
+| Devis                 | quote               |
+| Numéro de devis       | quoteNumber         |
+| Brouillon             | draft               |
+| Envoyé                | sent                |
+| Accepté               | accepted            |
+| Refusé                | declined            |
+| Annulé                | cancelled           |
+| Ligne de devis        | quoteLine           |
+| Pièce ponctuelle      | oneOffPart          |
+| Produit               | product             |
+| Client                | client              |
+| Société               | company             |
+| Bobine                | spool               |
+| Référence de filament | filamentReference   |
+| Pesée                 | weighing            |
+| Seuil d'alerte        | alertThreshold      |
+| Imprimante            | printer             |
+| Pièce d'usure         | wearPart            |
+| Remplacement          | wearPartReplacement |
+| Impression            | print               |
+| Plateau               | plate               |
+| Fichier tranché       | slicedFile          |
+| Réglages              | settings            |
+| Frais fixes           | fixedCosts          |
+| Main-d'œuvre          | labor               |
+| Étape de main-d'œuvre | laborStep           |
+| Taux d'échec          | failureRate         |
+| Coefficient d'usure   | wearFactor          |
+| Coût de revient       | costPrice           |
+| Prix de vente HT      | salePrice           |
+| Bénéfice net          | netProfit           |
+| Marge réelle          | realMargin          |
+| Temps passé           | timeSpent           |
+| Gain horaire          | hourlyEarnings      |
+| Urgence               | rushSurcharge       |
+| Remise                | discount            |
+| Acompte               | deposit             |
+| Prix minimum          | minimumPrice        |
+| Validité              | validity            |
+| Délai de réalisation  | leadTime            |
+| Mentions légales      | legalNotice         |
+| Archiver              | archive             |
+| Tableau de bord       | dashboard           |
+
+## Contraintes
+
+- Un seul utilisateur : l'imprimeur. Pas de compte client.
+- Ordinateur, tablette et téléphone.
+- Données gardées sur le serveur.
+- Sans authentification, l'outil tourne uniquement sur la machine de l'imprimeur ou son réseau local, jamais exposé sur Internet.
+- Montants dans la devise des réglages, au centime ; poids en grammes entiers ; durées en heures et minutes ; pourcentages entiers ; prix du kWh à 4 décimales.
+- Dates dans le fuseau horaire des réglages ; un mois du tableau de bord est un mois calendaire.
+
+## Hors périmètre
+
+- L'authentification, pour l'instant (voir Contraintes).
+- La TVA : prix et PDF hors taxes.
+- Les pièces multicolores (plusieurs filaments pour une pièce).
+- Le tranchage dans l'outil.
+- La lecture des heures directement sur l'imprimante (Klipper ou autre).
+- Les coûts liés au prix : cotisations sociales, frais de paiement, commissions.
+- La livraison, l'emballage et les fournitures de pièce (inserts, aimants, peinture) ; la ligne « autres coûts » couvre un cas ponctuel.
+
+## Critères d'acceptation
+
+### Fichier tranché
+
+- Importer un G-code d'OrcaSlicer remplit le filament (g), le temps d'impression, le matériau, l'imprimante, le nombre de copies et la miniature.
+- Un fichier de plus de 50 Mo est refusé avec un message.
+- Avec une bobine de densité différente de celle du profil, le poids est recalculé depuis le volume.
+- La bobine et l'imprimante du fichier sont reconnues quand elles existent.
+
+### Réglages
+
+- Modifier un champ sans cliquer sur « Enregistrer » ne change rien.
+- « Enregistrer » sur un groupe n'enregistre que ce groupe et affiche une confirmation.
+- Avec 280,50 € de frais fixes et 200 h par mois, l'outil affiche 1,40 € par heure d'impression.
+- Un taux d'échec hors de 0 à 99 %, ou des mentions légales de plus de 2 000 caractères, sont refusés.
+
+### Imprimante
+
+- L'amortissement horaire et l'usure horaire s'affichent depuis les valeurs saisies.
+- Une pièce d'usure ajoutée avec 444 h déjà faites sur 480 h affiche « 444 / 480 h » et une alerte de fin de vie.
+- Après plusieurs remplacements, la durée de vie affichée est la moyenne réelle.
+- Avec un filament de coefficient d'usure 5, la part d'usure de la buse est multipliée par 5.
+- Une imprimante archivée n'est plus proposée pour un nouveau devis.
+
+### Bobine
+
+- Le prix au kg = prix d'achat / poids net ; sans poids saisi, le poids net vaut 1 000 g.
+- Une pesée recale le restant : poids pesé − poids de la bobine vide.
+- Une bobine sous son seuil d'alerte est signalée.
+- Une bobine archivée disparaît du stock et peut être restaurée.
+- La teinte choisie, dans la palette ou librement, s'affiche sur la carte de la bobine.
+- Un nom de plus de 80 caractères, ou un prix ou un seuil à 0, est refusé.
+
+### Client
+
+- Un client sans société ni nom de contact est refusé.
+- Un email au mauvais format est refusé.
+- Un nom ou prénom de contact de moins de 2 ou de plus de 20 caractères est refusé ; une société de plus de 100 caractères aussi.
+- Un client qui a des devis ne peut pas être supprimé, seulement archivé.
+- Un client créé depuis un nouveau devis apparaît dans la liste des clients.
+
+### Produit
+
+- Une ligne créée depuis un produit reprend son G-code, ses temps de main-d'œuvre et sa marge réelle.
+- Retirer un produit du catalogue ne change pas les devis qui l'utilisent.
+
+### Ligne et devis
+
+- Avec un coût de revient de 60 € et une marge réelle de 75 %, le prix de vente HT est 240 €.
+- Une marge réelle au-dessus de 95 %, ou une quantité hors de 1 à 999, est refusée.
+- Une urgence, une remise ou un acompte hors de 0 à 100 % est refusé ; un nombre de minutes négatif ou non entier aussi.
+- Un objet, un nom de produit, un modèle d'imprimante, un nom de pièce d'usure ou un emplacement de plus de 80 caractères est refusé.
+- Le coût de revient d'une ligne détaille filament, électricité, usure machine, échecs, consommables, frais fixes, main-d'œuvre par étape et autres coûts, selon les formules du domaine.
+- L'urgence majore et la remise réduit le total ; sous le prix minimum, le total vaut le prix minimum.
+- Le bénéfice net, la marge réelle, le temps passé et le gain horaire s'affichent pour chaque devis.
+- Le premier devis créé le 9 décembre 2026 porte le numéro D-20261209-01, le suivant D-20261209-02.
+- Un statut s'affiche en badge.
+
+### Cycle de vie
+
+- Après un changement de réglage, un brouillon affiche « Recalculer » ; ses prix ne changent qu'au clic.
+- Modifier un devis envoyé le passe en annulé et crée un brouillon avec un nouveau numéro.
+- Un devis envoyé dont la validité est dépassée passe en annulé et ne peut plus être marqué accepté.
+- Les prix d'un devis accepté, refusé ou annulé ne changent plus.
+- Seul un brouillon peut être supprimé.
+
+### Envoi
+
+- Le PDF contient l'en-tête, le client, le numéro, les dates, les lignes, les ajustements, le total HT, l'acompte et le solde, les conditions et la zone « Bon pour accord ».
+- Le PDF ne montre jamais le détail des coûts, la marge ni le bénéfice.
+- L'email part de l'adresse d'envoi des réglages, avec le PDF joint et un objet et un message modifiables ; l'envoi passe le devis en envoyé.
+
+### Impression
+
+- Enregistrer une impression réussie ou ratée déduit son poids de la bobine.
+- Supprimer une impression rend son poids à la bobine.
+- Les heures imprimées s'ajoutent à l'usage des pièces d'usure.
+
+### Tableau de bord
+
+- Le chiffre d'affaires d'un mois = total HT des devis acceptés ce mois-là ; un devis refusé ou annulé n'y compte pas.
+- Chaque indicateur affiche sa valeur du mois et celle du mois précédent.
+- Survoler ou toucher un mois du graphique affiche son chiffre d'affaires et son bénéfice net.
+- Les devis à suivre et les alertes de l'atelier (bobines sous le seuil, pièces d'usure à changer) s'affichent.
+- Sans données, le tableau de bord invite à créer un premier devis.
