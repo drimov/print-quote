@@ -1,5 +1,3 @@
-import { labels } from "@/lib/labels"
-
 // Tailwind only generates class names written out in full.
 export const colors = [
   { token: "background", className: "bg-background" },
@@ -60,9 +58,9 @@ export const radii = [
 ] as const
 
 export const profitability = [
-  { label: labels.designSystem.totalCost, amount: "110,70 €" },
-  { label: labels.designSystem.contributions, amount: "37,55 €" },
-  { label: labels.designSystem.paymentFees, amount: "2,66 €" }
+  { label: "Coût total", amount: "110,70 €" },
+  { label: "Cotisations, 21,2 %", amount: "37,55 €" },
+  { label: "Frais de paiement", amount: "2,66 €" }
 ] as const
 
 export const genericBadgeVariants = [

@@ -17,7 +17,7 @@ paths:
   - A large figure has a fluid size and its card may grow in height.
   - A table wider than the screen scrolls in its own box, or becomes stacked rows on a phone.
   - A `@container` query never styles its own container: the grid goes on an inner element.
-- UI labels in one shared module, error labels included (one per business error tag).
+- One shared labels module holds the display label of each domain value (status, enum value, with its badge variant when it shows as a badge) and the label of each business error tag. Any other text is written in its component.
 - After a mutation: error → `toast.error` with the tag's label, or the generic message when the tag has none; success → `toast.success`; then `router.invalidate()`.
 
 ## How to check
