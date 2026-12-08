@@ -21,6 +21,8 @@ vp build
 | Design system (Plateau PEI, et les autres directions explorées) | [Canvas](https://claude.ai/artifact/3eqF2cAz4B9VtX9DP62XJ2) |
 | Prototype (toute l'application, validé)                         | [Canvas](https://claude.ai/artifact/7ajhdn4TXqTogWDsDjfb6h) |
 
+Les fichiers `doc/visuals/**/*.dc.html` sont des exports de canvas Claude. Ils chargent `./support.js`, fourni par le runtime du canvas et absent du repository : ils ne s'ouvrent pas seuls hors de ce runtime. Pour les voir, utiliser les liens Canvas ci-dessus.
+
 ## Circuit de PR
 
 Toute PR vers `dev` passe par trois étapes, puis merge toute seule :
