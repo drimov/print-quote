@@ -112,11 +112,19 @@ function DesignSystem() {
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Badge</h2>
         <div className="flex flex-wrap gap-2">
-          <Badge variant="draft">{labels.status.draft}</Badge>
-          <Badge variant="sent">{labels.status.sent}</Badge>
-          <Badge variant="accepted">{labels.status.accepted}</Badge>
-          <Badge variant="declined">{labels.status.declined}</Badge>
-          <Badge variant="success">Succès</Badge>
+          <Badge variant={labels.status.draft.variant}>
+            {labels.status.draft.label}
+          </Badge>
+          <Badge variant={labels.status.sent.variant}>
+            {labels.status.sent.label}
+          </Badge>
+          <Badge variant={labels.status.accepted.variant}>
+            {labels.status.accepted.label}
+          </Badge>
+          <Badge variant={labels.status.declined.variant}>
+            {labels.status.declined.label}
+          </Badge>
+          <Badge variant="success">{labels.success}</Badge>
         </div>
         <div className="flex flex-wrap gap-2">
           {genericBadgeVariants.map((variant) => (
@@ -169,7 +177,9 @@ function DesignSystem() {
                 Atelier Morel, 12 pièces en PETG
               </CardDescription>
               <CardAction>
-                <Badge variant="sent">{labels.status.sent}</Badge>
+                <Badge variant={labels.status.sent.variant}>
+                  {labels.status.sent.label}
+                </Badge>
               </CardAction>
             </CardHeader>
             <CardContent className="flex flex-col gap-1">
@@ -214,7 +224,10 @@ function DesignSystem() {
           <Button variant="outline" onClick={() => toast("Message")}>
             toast
           </Button>
-          <Button variant="outline" onClick={() => toast.success("Succès")}>
+          <Button
+            variant="outline"
+            onClick={() => toast.success(labels.success)}
+          >
             toast.success
           </Button>
           <Button variant="outline" onClick={() => toast.error("Erreur")}>

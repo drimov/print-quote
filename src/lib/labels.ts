@@ -3,9 +3,11 @@
 export const labels = {
   // Quote statuses, always shown as a badge whose variant has the same name.
   status: {
-    draft: "Brouillon",
-    sent: "Envoyé",
-    accepted: "Accepté",
-    declined: "Refusé"
-  }
+    draft: { label: "Brouillon", variant: "draft" },
+    sent: { label: "Envoyé", variant: "sent" },
+    accepted: { label: "Accepté", variant: "accepted" },
+    declined: { label: "Refusé", variant: "declined" }
+  },
+  // Shown as a badge and as a toast in the design-system demo page.
+  success: "Succès"
 } as const
