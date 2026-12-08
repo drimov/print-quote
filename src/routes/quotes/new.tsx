@@ -1,0 +1,9 @@
+import { createFileRoute } from "@tanstack/react-router"
+
+export const Route = createFileRoute("/quotes/new")({
+  component: NewQuote
+})
+
+function NewQuote() {
+  return null
+}
