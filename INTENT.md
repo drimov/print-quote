@@ -43,7 +43,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 ### Imprimante
 
-- Modèle (obligatoire, 80 caractères au plus) ; prix d'achat, durée de vie en heures, puissance moyenne en W (obligatoires, supérieurs à 0) ; améliorations, valeur de revente, préchauffage en minutes (0 par défaut, 0 ou plus) ; la valeur de revente ne dépasse pas le prix d'achat + les améliorations.
+- Modèle (obligatoire, 80 caractères au plus) ; prix d'achat, durée de vie en heures, puissance moyenne en W (obligatoires, supérieurs à 0) ; améliorations, valeur de revente, préchauffage en minutes (0 par défaut, 0 ou plus).
 - **Amortissement horaire** = (prix d'achat + améliorations − valeur de revente) / durée de vie.
 - **Pièces d'usure** (buse, plateau, courroies, ventilateurs, hotend…) : nom (obligatoire, 80 caractères au plus), prix (obligatoire, 0 ou plus) et durée de vie en heures (obligatoire, supérieure à 0) ; heures déjà faites (0 par défaut, 0 ou plus, sans maximum ; pour une pièce déjà en place, modifiables ensuite). L'imprimeur en ajoute, modifie, supprime.
 - En ajoutant une imprimante, l'outil propose les pièces d'usure habituelles avec un prix et une durée de vie indicatifs, que l'imprimeur corrige.
@@ -249,7 +249,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - Avec un filament de coefficient d'usure 5, la part d'usure de la buse est multipliée par 5.
 - Une pièce d'usure qui a dépassé sa durée de vie est signalée à changer.
 - Une imprimante archivée n'est plus proposée pour un nouveau devis.
-- Un prix de pièce d'usure ou un préchauffage négatif, une durée de vie de 0 ou moins, ou une valeur de revente au-dessus du prix d'achat + améliorations est refusé.
+- Un prix de pièce d'usure ou un préchauffage négatif, ou une durée de vie de 0 ou moins, est refusé.
 - Un seuil d'alerte de bobine à 0 ou moins est refusé.
 - Avec 2 plateaux et un préchauffage de 10 min, l'électricité compte 20 min de préchauffage en plus du temps d'impression.
 
