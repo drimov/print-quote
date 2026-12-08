@@ -33,7 +33,7 @@ Every tool command is checked against its docs or its `--help` before it runs, n
 - A light and dark `theme-provider`; the neutral shadcn tokens in `src/styles.css`, which the `design-system` skill replaces.
 - The `/design-system` route: every token and every component of `src/components/ui/`.
 - `src/__tests__/theme.test.ts`: every token of `:root` exists in `.dark`.
-- The UI labels module, empty.
+- The shared labels module (domain values and business errors), empty.
 
 ## 5. End-to-end tests
 
