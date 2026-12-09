@@ -2,18 +2,25 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { formatCents } from "@/lib/format"
+import { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
 import { ClientFormDialog } from "@/routes/-components/client-form-dialog"
+import { useCurrency } from "@/routes/-components/currency"
 import type { ClientRecord, NewClient } from "@/services/clients.service"
+import type { ClientQuoteRow } from "@/services/quotes.service"
 
 export function ClientDetailScreen({
   client,
+  quotes,
   updateClient,
   archiveClient,
   restoreClient
 }: {
   client: ClientRecord
+  quotes: ClientQuoteRow[]
   updateClient: (input: NewClient) => Promise<void>
   archiveClient: () => Promise<void>
   restoreClient: () => Promise<void>
@@ -121,10 +128,15 @@ export function ClientDetailScreen({
           <h2 className="p-3.5 font-heading text-base font-bold">
             Devis du client
           </h2>
-          {/* The client's quotes come with the quote stories. */}
-          <p className="border-t p-3.5 text-sm text-muted-foreground">
-            Aucun devis pour ce client.
-          </p>
+          {quotes.length === 0 ? (
+            <p className="border-t p-3.5 text-sm text-muted-foreground">
+              Aucun devis pour ce client.
+            </p>
+          ) : (
+            quotes.map((quote) => (
+              <ClientQuote key={quote.quoteNumber} quote={quote} />
+            ))
+          )}
         </section>
       </div>
       <ClientFormDialog
@@ -137,5 +149,30 @@ export function ClientDetailScreen({
         done="Client modifié."
       />
     </>
+  )
+}
+
+// A quote of the client: number, subject, total (hidden on a phone) and status
+// badge, opening the quote (prototype).
+function ClientQuote({ quote }: { quote: ClientQuoteRow }) {
+  const currency = useCurrency()
+  const status = labels.status[quote.status]
+  return (
+    <Link
+      to="/quotes/$number"
+      params={{ number: quote.quoteNumber }}
+      className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] items-center gap-3 border-t px-3.5 py-2.5 text-sm hover:bg-muted/50 md:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto_auto]"
+    >
+      <span className="font-semibold whitespace-nowrap tabular-nums">
+        {quote.quoteNumber}
+      </span>
+      <span className="min-w-0 break-words text-muted-foreground">
+        {quote.subject}
+      </span>
+      <span className="hidden whitespace-nowrap tabular-nums md:inline">
+        {formatCents(quote.totalCents, currency)}
+      </span>
+      <Badge variant={status.variant}>{status.label}</Badge>
+    </Link>
   )
 }

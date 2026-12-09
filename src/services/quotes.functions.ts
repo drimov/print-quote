@@ -1,6 +1,12 @@
 import { createServerFn } from "@tanstack/react-start"
 
-import { createQuote, getQuote } from "@/services/quotes.service"
+import { clientIdValidator } from "@/services/clients.validator"
+import {
+  createQuote,
+  getQuote,
+  listClientQuotes,
+  listQuotes
+} from "@/services/quotes.service"
 import {
   newQuoteValidator,
   quoteNumberValidator
@@ -17,3 +23,13 @@ export const createQuoteFn = createServerFn({ method: "POST" })
 export const getQuoteFn = createServerFn({ method: "GET" })
   .validator(quoteNumberValidator)
   .handler(async ({ data }) => (await run(getQuote(data.number))) ?? null)
+
+// Every quote, in the tab of its status.
+export const listQuotesFn = createServerFn({ method: "GET" }).handler(() =>
+  run(listQuotes)
+)
+
+// A client's quotes, the latest first.
+export const listClientQuotesFn = createServerFn({ method: "GET" })
+  .validator(clientIdValidator)
+  .handler(({ data }) => run(listClientQuotes(data.id)))

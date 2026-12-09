@@ -9,9 +9,14 @@ import {
   fakeClientRows,
   resetClientsFake
 } from "@/data/clients.repository.fake"
+import { addQuote, resetQuotesFake } from "@/data/quotes.repository.fake"
 import { CurrencyProvider } from "@/routes/-components/currency"
 import { ClientDetailScreen } from "@/routes/clients/-components/client-detail-screen"
 import { ClientsScreen } from "@/routes/clients/-components/clients-screen"
+import {
+  clientQuote,
+  clientQuoteLine
+} from "@/services/__tests__/quotes-list-fixtures"
 import {
   addClient,
   archiveClient,
@@ -22,10 +27,15 @@ import {
   updateClient,
   type NewClient
 } from "@/services/clients.service"
+import { listClientQuotes, listQuotes } from "@/services/quotes.service"
 
 vi.mock(
   "@/data/clients.repository",
   () => import("@/data/clients.repository.fake")
+)
+vi.mock(
+  "@/data/quotes.repository",
+  () => import("@/data/quotes.repository.fake")
 )
 
 import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
@@ -76,6 +86,7 @@ function archiveOnOctober15(id: number) {
 
 beforeEach(() => {
   resetClientsFake()
+  resetQuotesFake()
   save.mockClear()
   restore.mockClear()
   vi.spyOn(toast, "success").mockClear()
@@ -280,9 +291,11 @@ describe("ClientDetailScreen", () => {
   async function renderDetail(id: number) {
     const client = await run(getClient(id))
     if (!client) throw new Error(`No client ${id}`)
+    const quotes = await run(listClientQuotes(id))
     return renderScreen(
       <ClientDetailScreen
         client={client}
+        quotes={quotes}
         updateClient={(fields) => edit(id, fields)}
         archiveClient={() => archive(id)}
         restoreClient={() => restore(id)}
@@ -311,6 +324,48 @@ describe("ClientDetailScreen", () => {
       screen.getByRole("heading", { name: "Devis du client" })
     ).toBeTruthy()
     expect(screen.getByText("Aucun devis pour ce client.")).toBeTruthy()
+  })
+
+  it("lists the client's quotes, each opening it, with its subject, total and status", async () => {
+    const id = await run(addClient(boutique))
+    const other = await run(addClient(garage))
+    await run(addQuote(clientQuote(id, "2026-12-09"), clientQuoteLine()))
+    await run(addQuote(clientQuote(other, "2026-12-09"), clientQuoteLine()))
+    await run(
+      addQuote(
+        { ...clientQuote(id, "2026-12-10"), subject: "Silencieux" },
+        clientQuoteLine()
+      )
+    )
+    await renderDetail(id)
+
+    const links = screen.getAllByRole("link", { name: /^D-\d{8}-\d{2}/ })
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/quotes/D-20261210-01",
+      "/quotes/D-20261209-01"
+    ])
+    const row = within(links[1] as HTMLElement)
+    expect(row.getByText("Supports de téléphone")).toBeTruthy()
+    expect(row.getByText("20,00 €")).toBeTruthy()
+    expect(row.getByText("Brouillon")).toBeTruthy()
+    expect(screen.queryByText("Aucun devis pour ce client.")).toBeNull()
+  })
+
+  it("only archives a client who has quotes, and its quotes stay", async () => {
+    const id = await run(addClient(boutique))
+    await run(addQuote(clientQuote(id, "2026-12-09"), clientQuoteLine()))
+    await renderDetail(id)
+
+    expect(screen.queryByRole("button", { name: /Supprimer/ })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Archiver" }))
+
+    await vi.waitFor(() => expect(archive).toHaveBeenCalledWith(id))
+    expect(
+      (await run(listClientQuotes(id))).map((quote) => quote.quoteNumber)
+    ).toEqual(["D-20261209-01"])
+    expect(
+      (await run(listQuotes)).quotesByTab.all.map((quote) => quote.clientName)
+    ).toEqual(["Boutique Tactical Lyon"])
   })
 
   it("edits the client's email from a prefilled form, then confirms", async () => {

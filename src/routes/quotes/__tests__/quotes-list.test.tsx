@@ -1,18 +1,66 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vite-plus/test"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
+import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
+import { addQuote, resetQuotesFake } from "@/data/quotes.repository.fake"
+import { CurrencyProvider } from "@/routes/-components/currency"
 import { QuotesListScreen } from "@/routes/quotes/-components/quotes-list-screen"
 import {
-  emptyQuotesListFixture,
-  quotesListFixture
-} from "@/routes/quotes/-components/quotes-list.fixtures"
+  clientQuote,
+  clientQuoteLine
+} from "@/services/__tests__/quotes-list-fixtures"
+import {
+  listQuotes,
+  quotesByTab,
+  type QuoteRow
+} from "@/services/quotes.service"
 
+vi.mock(
+  "@/data/quotes.repository",
+  () => import("@/data/quotes.repository.fake")
+)
+vi.mock(
+  "@/data/clients.repository",
+  () => import("@/data/clients.repository.fake")
+)
+
+import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+
+let garage: number
+
+beforeEach(async () => {
+  resetQuotesFake()
+  resetClientsFake()
+  garage = await run(
+    addClient({
+      company: "Garage Moreau",
+      contactLastName: null,
+      contactFirstName: null,
+      email: "contact@garage-moreau.fr",
+      address: null
+    })
+  )
+})
 afterEach(cleanup)
 
+async function renderList(currency = "EUR") {
+  const list = await run(listQuotes)
+  return renderScreen(
+    <CurrencyProvider currency={currency}>
+      <QuotesListScreen {...list} />
+    </CurrencyProvider>
+  )
+}
+
+const quoteLinks = () =>
+  screen.queryAllByRole("link", { name: /^D-\d{8}-\d{2}/ })
+
 describe("QuotesListScreen", () => {
-  it("lists every quote with its client, subject, amounts and status", async () => {
-    await renderScreen(<QuotesListScreen {...quotesListFixture} />)
+  it("lists every quote with its day, client, subject, amounts and status", async () => {
+    await run(addQuote(clientQuote(garage, "2026-12-09"), clientQuoteLine()))
+    await run(addQuote(clientQuote(garage, "2026-12-10"), clientQuoteLine()))
+    await renderList()
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Devis" })
@@ -26,42 +74,84 @@ describe("QuotesListScreen", () => {
       "Refusés",
       "Annulés"
     ])
+    expect(quoteLinks().map((link) => link.getAttribute("href"))).toEqual([
+      "/quotes/D-20261210-01",
+      "/quotes/D-20261209-01"
+    ])
 
-    const rows = screen.getAllByRole("link", { name: /^D-\d{8}-\d{2}/ })
-    expect(rows).toHaveLength(quotesListFixture.quotesByTab.all.length)
-
-    const accepted = screen.getByRole("link", { name: /D-20261202-01/ })
-    expect(accepted.getAttribute("href")).toBe("/quotes/D-20261202-01")
-    const row = within(accepted)
-    expect(row.getByText("2 déc.")).toBeTruthy()
-    expect(row.getByText("Boutique Tactical Lyon")).toBeTruthy()
-    expect(row.getByText("Gearbox MP7 et silencieux")).toBeTruthy()
-    expect(row.getByText("1 410,23 €")).toBeTruthy()
-    expect(row.getByText("1 156,06 €")).toBeTruthy()
-    expect(row.getByText("Accepté")).toBeTruthy()
-
-    for (const status of ["Brouillon", "Envoyé", "Refusé", "Annulé"]) {
-      expect(screen.getAllByText(status).length).toBeGreaterThan(0)
-    }
+    const row = within(screen.getByRole("link", { name: /D-20261209-01/ }))
+    expect(row.getByText("9 déc.")).toBeTruthy()
+    expect(row.getByText("Garage Moreau")).toBeTruthy()
+    expect(row.getByText("Supports de téléphone")).toBeTruthy()
+    expect(row.getByText("20,00 €")).toBeTruthy()
+    expect(row.getByText("10,00 €")).toBeTruthy()
+    expect(row.getByText("Brouillon")).toBeTruthy()
   })
 
-  it("shows the list of the chosen tab", async () => {
-    await renderScreen(<QuotesListScreen {...quotesListFixture} />)
+  it("shows the amounts in the currency of the settings", async () => {
+    await run(addQuote(clientQuote(garage, "2026-12-09"), clientQuoteLine()))
+    await renderList("CHF")
 
-    fireEvent.click(screen.getByRole("tab", { name: "Refusés" }))
+    expect(screen.getByText("20,00 CHF")).toBeTruthy()
+  })
 
-    const rows = await screen.findAllByRole("link", { name: /^D-\d{8}-\d{2}/ })
-    expect(rows.map((row) => row.getAttribute("href"))).toEqual([
-      "/quotes/D-20261114-01"
-    ])
+  it("shows only the quotes of the chosen tab, with their status badge", async () => {
+    const row = (quoteNumber: string, status: QuoteRow["status"]) => ({
+      quoteNumber,
+      issuedOn: "2026-12-09",
+      clientName: "Garage Moreau",
+      subject: "Supports de téléphone",
+      totalCents: 2000,
+      netProfitCents: 1000,
+      status
+    })
+    await renderScreen(
+      <QuotesListScreen
+        quotesByTab={quotesByTab([
+          row("D-20261209-03", "sent"),
+          row("D-20261209-02", "draft"),
+          row("D-20261209-01", "draft")
+        ])}
+      />
+    )
+
+    fireEvent.click(screen.getByRole("tab", { name: "Brouillons" }))
+    await vi.waitFor(() =>
+      expect(quoteLinks().map((link) => link.getAttribute("href"))).toEqual([
+        "/quotes/D-20261209-02",
+        "/quotes/D-20261209-01"
+      ])
+    )
+    for (const link of quoteLinks())
+      expect(within(link).getByText("Brouillon")).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("tab", { name: "Envoyés" }))
+    await vi.waitFor(() =>
+      expect(quoteLinks().map((link) => link.getAttribute("href"))).toEqual([
+        "/quotes/D-20261209-03"
+      ])
+    )
   })
 
   it("says when a tab has no quote", async () => {
-    await renderScreen(<QuotesListScreen {...emptyQuotesListFixture} />)
+    await run(addQuote(clientQuote(garage, "2026-12-09"), clientQuoteLine()))
+    await renderList()
 
-    expect(screen.getByText("Aucun devis ici.")).toBeTruthy()
+    fireEvent.click(screen.getByRole("tab", { name: "Refusés" }))
+
+    expect(await screen.findByText("Aucun devis ici.")).toBeTruthy()
+    expect(quoteLinks()).toHaveLength(0)
+  })
+
+  it("invites to create a quote when there is none", async () => {
+    await renderList()
+
     expect(
-      screen.queryAllByRole("link", { name: /^D-\d{8}-\d{2}/ })
-    ).toHaveLength(0)
+      screen.getByRole("heading", { name: "Aucun devis pour l’instant" })
+    ).toBeTruthy()
+    expect(screen.queryAllByRole("tab")).toHaveLength(0)
+    for (const link of screen.getAllByRole("link", { name: "Nouveau devis" }))
+      expect(link.getAttribute("href")).toBe("/quotes/new")
+    expect(quoteLinks()).toHaveLength(0)
   })
 })
