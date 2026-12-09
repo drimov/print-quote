@@ -1569,6 +1569,29 @@ describe("editQuoteLine", () => {
   })
 })
 
+describe("editQuoteLine, with a spool or a printer archived since", () => {
+  const unchanged = { spoolId: 1, printerId: 1, otherCostsCents: 0 }
+  let number: string
+  beforeEach(async () => {
+    resetSpoolsFake([spool, otherSpool])
+    resetPrintersFake([printer, otherPrinter], wearParts)
+    number = await createAt("2026-12-09T09:00:00Z")
+  })
+
+  it("dies on an archived spool or printer, as on an unknown one: the screen never offers them", async () => {
+    resetSpoolsFake([spool, { ...otherSpool, archivedAt: new Date() }])
+    await expectDefect(
+      editQuoteLine(number, 1, { ...unchanged, spoolId: 2 }),
+      "No spool"
+    )
+    await run(archivePrinter(2, new Date()))
+    await expectDefect(
+      editQuoteLine(number, 1, { ...unchanged, printerId: 2 }),
+      "No printer"
+    )
+  })
+})
+
 describe("setLineMinutes", () => {
   const minutes = {
     designMinutes: 30,

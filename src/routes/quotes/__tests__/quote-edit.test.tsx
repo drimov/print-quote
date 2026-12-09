@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react"
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
+import { useState } from "react"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
@@ -358,6 +359,62 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     save(piece())
     expect(await piece().findByText("Choisissez la bobine.")).toBeTruthy()
     expect(editQuoteLineFn).not.toHaveBeenCalled()
+  })
+
+  it("refuses to save a line whose printer is archived until one in service is chosen", async () => {
+    const choices: QuoteChoices = await run(listQuoteChoices)
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={await readQuote()}
+        choices={{
+          ...choices,
+          printers: choices.printers.filter((each) => each.id !== 1)
+        }}
+        adjustQuote={adjustQuoteFn}
+        editQuote={editQuoteFn}
+        editQuoteLine={editQuoteLineFn}
+        setLineMinutes={setLineMinutesFn}
+      />
+    )
+
+    await choose("Bobine", "PLA Prusament noir")
+    save(piece())
+    expect(await piece().findByText("Choisissez l’imprimante.")).toBeTruthy()
+    expect(editQuoteLineFn).not.toHaveBeenCalled()
+  })
+
+  it("keeps the minutes typed but not saved when the line is saved", async () => {
+    const choices: QuoteChoices = await run(listQuoteChoices)
+    function Refreshing() {
+      const [quote, setQuote] = useState<QuoteView>(initialQuote)
+      return (
+        <QuoteDetailScreen
+          quote={quote}
+          choices={choices}
+          adjustQuote={adjustQuoteFn}
+          editQuote={editQuoteFn}
+          editQuoteLine={async (...args) => {
+            const result = await editQuoteLineFn(...args)
+            setQuote(await readQuote())
+            return result
+          }}
+          setLineMinutes={setLineMinutesFn}
+        />
+      )
+    }
+    const initialQuote = await readQuote()
+    await renderScreen(<Refreshing />)
+
+    typeIn(labor(), "Design et réparation", "45")
+    typeIn(piece(), "Autres coûts", "5")
+    save(piece())
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Pièce enregistrée.")
+    )
+    expect(
+      (labor().getByLabelText("Design et réparation") as HTMLInputElement).value
+    ).toContain("45")
   })
 
   it("shows the quantity and the real margin without saving them", async () => {

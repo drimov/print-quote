@@ -3,7 +3,6 @@ import {
   createUpdateSchema
 } from "drizzle-orm/effect-schema"
 import { Schema, Struct } from "effect"
-import type { StandardSchemaV1 } from "effect/StandardSchema"
 
 import { quoteLines, quotes } from "@/data/schema"
 import { check, type CheckResult } from "@/services/settings.validator"
@@ -201,23 +200,6 @@ export const adjustQuoteValidator = Schema.toStandardSchemaV1(
   })
 )
 
-// The message of each refused field, by field, from a validator's issues.
-function checkWith<I, A>(
-  validator: StandardSchemaV1<I, A>,
-  input: unknown
-): CheckResult<A> {
-  const result = validator["~standard"].validate(input)
-  if (result instanceof Promise) throw new Error("Unexpected async schema")
-  if (!result.issues) return { ok: true, value: result.value }
-  const errors: Partial<Record<keyof A, string>> = {}
-  for (const issue of result.issues) {
-    const key = issue.path?.[0]
-    const field = (typeof key === "object" ? key.key : key) as keyof A
-    errors[field] ??= issue.message
-  }
-  return { ok: false, errors }
-}
-
 const quoteNumberField = Schema.String.check(Schema.isMaxLength(20))
 const lineIdField = Schema.Number.check(
   Schema.isInt(),
@@ -237,7 +219,7 @@ export type QuoteDetailsFields = typeof quoteDetailsSchema.Type
 const quoteDetailsValidator = Schema.toStandardSchemaV1(quoteDetailsSchema)
 
 export const checkQuoteDetails = (input: unknown) =>
-  checkWith(quoteDetailsValidator, input)
+  check(quoteDetailsValidator, input)
 
 // The client and the subject of the quote of this number, sent by its screen.
 export const editQuoteValidator = Schema.toStandardSchemaV1(
@@ -266,7 +248,7 @@ const quoteLineChangesValidator = Schema.toStandardSchemaV1(
 )
 
 export const checkQuoteLineChanges = (input: unknown) =>
-  checkWith(quoteLineChangesValidator, input)
+  check(quoteLineChangesValidator, input)
 
 // The changes of a line of the quote of this number, sent by its screen.
 export const editQuoteLineValidator = Schema.toStandardSchemaV1(
@@ -312,7 +294,7 @@ export type LaborMinutesFields = typeof laborMinutesSchema.Type
 const laborMinutesValidator = Schema.toStandardSchemaV1(laborMinutesSchema)
 
 export const checkLaborMinutes = (input: unknown) =>
-  checkWith(laborMinutesValidator, input)
+  check(laborMinutesValidator, input)
 
 // The labor minutes of a line of the quote of this number, sent by its screen.
 export const setLineMinutesValidator = Schema.toStandardSchemaV1(
