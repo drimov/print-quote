@@ -45,6 +45,6 @@ Points mineurs tranchés par l’agent (validation déléguée), à partir de `I
 4. **Lignes** : supprimées avec le brouillon par la cascade existante. Aucune impression ne vise une ligne de brouillon (story 31 : devis acceptés seulement), et la garde `status = 'draft'` est dans la même requête `delete`.
 5. **Brouillon issu de « Modifier »** : il se supprime ; le devis annulé qu’il remplace reste annulé, garde sa date d’annulation et perd son lien (`on delete set null`, dans la même requête, par la base). Sa note « remplacé par » disparaît.
 6. **Erreur** : un devis qui n’est plus un brouillon échoue avec `QuoteNotDraft`, libellé existant.
-7. **Tests existants** : les écrans de `quote-detail.test.tsx`, `quote-adjustments.test.tsx`, `quote-decision.test.tsx` et `quote-edit.test.tsx` reçoivent la nouvelle prop `deleteQuote` (`vi.fn()`).
+7. **Tests existants** : les écrans de `quote-detail.test.tsx`, `quote-adjustments.test.tsx`, `quote-decision.test.tsx`, `quote-edit.test.tsx`, `quote-prints.test.tsx` et `quote-recalculate.test.tsx` reçoivent la nouvelle prop `deleteQuote` (`vi.fn()`).
 8. **Fake des devis** : ses ids venaient du nombre de lignes, et auraient redonné l’id d’un devis supprimé ; ils viennent désormais d’un compteur, comme l’identité de la base.
 9. **e2e** : la spec `e2e/quotes-delete.spec.ts` est rouge sur les écrans de départ (pas d’action « Supprimer le brouillon »), verte après.

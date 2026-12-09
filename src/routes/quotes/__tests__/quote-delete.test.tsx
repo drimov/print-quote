@@ -196,6 +196,16 @@ describe("QuoteDetailScreen, deleting a draft", () => {
     expect((await run(listQuotes)).quotesByTab.all).toEqual([])
   })
 
+  it("invalidates the router after a successful deletion, as every mutation does", async () => {
+    const { router } = await renderQuote(await readQuote())
+    const invalidate = vi.spyOn(router, "invalidate")
+
+    fireEvent.click(summary().getByRole("button", { name: deleteAction }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/quotes"))
+    await waitFor(() => expect(invalidate).toHaveBeenCalled())
+  })
+
   it("offers it on a draft only: a sent, accepted, declined or cancelled quote cannot be deleted", async () => {
     const statuses: QuoteStatus[] = [
       "draft",
