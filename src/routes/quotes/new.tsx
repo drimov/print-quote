@@ -7,6 +7,7 @@ import { createQuoteFn } from "@/services/quotes.functions"
 import type { NewQuoteFields } from "@/services/quotes.validator"
 import {
   addSpoolFromSlicedFileFn,
+  findSpoolFn,
   importSlicedFileFn
 } from "@/services/sliced-file.functions"
 import type { SpoolInput } from "@/services/spool.service"
@@ -20,8 +21,14 @@ export const Route = createFileRoute("/quotes/new")({
 
 const importGcode = (form: FormData) => importSlicedFileFn({ data: form })
 
-const createSpool = (slicedFileId: number, spool: SpoolInput) =>
-  addSpoolFromSlicedFileFn({ data: { slicedFileId, spool } })
+const createSpool = (
+  slicedFileId: number,
+  spool: SpoolInput,
+  quantity: number
+) => addSpoolFromSlicedFileFn({ data: { slicedFileId, spool, quantity } })
+
+const findSpool = (slicedFileId: number, quantity: number) =>
+  findSpoolFn({ data: { slicedFileId, quantity } })
 
 const createQuote = (input: NewQuoteFields) => createQuoteFn({ data: input })
 
@@ -34,6 +41,7 @@ function NewQuotePage() {
       clients={clients}
       importGcode={importGcode}
       createSpool={createSpool}
+      findSpool={findSpool}
       createQuote={createQuote}
       addClient={addClient}
     />

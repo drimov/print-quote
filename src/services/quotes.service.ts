@@ -13,6 +13,10 @@ import {
 import type { QuoteStatus } from "@/data/schema"
 import { getSlicedFile, type SlicedFile } from "@/data/sliced-file.repository"
 import {
+  listArchivedSpools as readArchivedSpools,
+  type Spool
+} from "@/data/spool.repository"
+import {
   getClient,
   listArchivedClients,
   listClients
@@ -28,7 +32,12 @@ import {
   type WearFactors
 } from "@/services/settings.service"
 import { filamentHundredthsGrams } from "@/services/sliced-file.service"
-import { listSpools } from "@/services/spool.service"
+import {
+  filamentReference,
+  listSpools,
+  referenceKey,
+  type SpoolView
+} from "@/services/spool.service"
 
 export type LaborStep =
   | "design"
@@ -125,7 +134,84 @@ export type QuoteView = QuoteFigures & {
   // Taken from the settings when the quote was created.
   minimumPriceCents: number
   lines: QuoteLineView[]
+  // The references whose stock is short for the quote.
+  stockShortages: StockShortage[]
 }
+
+// A filament reference short for a quote: the filament its lines count and the
+// weight left on its spools, in whole grams.
+export type StockShortage = {
+  spoolName: string
+  neededGrams: number
+  remainingGrams: number
+}
+
+// A line as the stock sees it: the spool of its reference and the filament
+// it counts.
+export type LineNeed = Pick<
+  QuoteLine,
+  "spoolName" | "filamentHundredthsGrams"
+> & { spool: Pick<Spool, "material" | "brand" | "color"> }
+
+// The references the stock lacks filament for (INTENT.md, Bobine): for each
+// one, the filament its lines count against the weight left on its spools in
+// stock.
+export function stockShortages(
+  lines: readonly LineNeed[],
+  stock: readonly SpoolView[]
+): StockShortage[] {
+  const needs = new Map<string, LineNeed>()
+  for (const line of lines) {
+    const key = referenceKey(line.spool)
+    const need = needs.get(key)
+    needs.set(
+      key,
+      need
+        ? {
+            ...need,
+            filamentHundredthsGrams:
+              need.filamentHundredthsGrams + line.filamentHundredthsGrams
+          }
+        : line
+    )
+  }
+  return [...needs.values()].flatMap((need) => {
+    const { remainingGrams } = filamentReference(need.spool, stock)
+    return need.filamentHundredthsGrams > remainingGrams * 100
+      ? [
+          {
+            spoolName: need.spoolName,
+            // Rounded up: a need shown equal to the stock would not be short.
+            neededGrams: Math.ceil(need.filamentHundredthsGrams / 100),
+            remainingGrams
+          }
+        ]
+      : []
+  })
+}
+
+// Only a quote still to be printed is checked against the stock; the prints
+// of an accepted quote are deducted from it (story 31).
+const stockChecked: readonly QuoteStatus[] = ["draft", "sent"]
+
+// The stock shortages of a quote, on the stock of the moment. A line's
+// reference is read on its spool, even archived since.
+const quoteStockShortages = (quote: QuoteWithLines) =>
+  Effect.gen(function* () {
+    if (!stockChecked.includes(quote.status)) return []
+    const stock = yield* listSpools
+    const spools = [...stock, ...(yield* readArchivedSpools)]
+    const lines = yield* Effect.forEach(quote.lines, (line) =>
+      Effect.map(
+        found(
+          spools.find((spool) => spool.id === line.spoolId),
+          "spool"
+        ),
+        (spool): LineNeed => ({ ...line, spool })
+      )
+    )
+    return stockShortages(lines, stock)
+  })
 
 // What a line is calculated from: its G-code, the rates of its spool and
 // printer (as the tool shows them, to the cent; the hourly wear with the
@@ -467,11 +553,13 @@ export const createQuote = (input: NewQuoteFields) =>
       "sliced file"
     )
     yield* found(yield* getClient(input.clientId), "client")
+    const stock = yield* listSpools
     const spool = yield* found(
-      (yield* listSpools).find((each) => each.id === input.spoolId),
+      stock.find((each) => each.id === input.spoolId),
       "spool"
     )
-    const pricePerKgCents = spool.pricePerKgCents
+    // The price per kg of the last spool bought of its reference.
+    const pricePerKgCents = filamentReference(spool, stock).pricePerKgCents
     if (pricePerKgCents === null) return yield* new MissingSpoolPrice()
     const printer = yield* found(
       (yield* listPrinters).find((each) => each.id === input.printerId),
@@ -591,6 +679,7 @@ export const getQuote = (number: string) =>
       discountPercent: quote.discountPercent,
       minimumPriceCents: quote.minimumPriceCents,
       lines,
+      stockShortages: yield* quoteStockShortages(quote),
       ...quoteFigures(lines, quote)
     }
     return view

@@ -90,6 +90,44 @@ function toView(
   }
 }
 
+// A filament reference in the stock (INTENT.md, Bobine): the price per kg of
+// its last spool bought, the weight left on all its spools.
+export type FilamentReference = {
+  pricePerKgCents: number | null
+  remainingGrams: number
+}
+
+// "PETG " and "petg" are the same material, #F2701D and #f2701d the same tint.
+const sameText = (text: string) =>
+  text.trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR")
+
+// Material + brand + tint: spools of one reference share it.
+export const referenceKey = (
+  spool: Pick<Spool, "material" | "brand" | "color">
+) =>
+  [sameText(spool.material), sameText(spool.brand), sameText(spool.color)].join(
+    "|"
+  )
+
+// The reference of a spool in the stock (never an archived spool): the price
+// per kg of the last spool added, the weight left on all of them. No price and
+// no stock without a spool of the reference in the stock.
+export function filamentReference(
+  spool: Pick<Spool, "material" | "brand" | "color">,
+  stock: readonly SpoolView[]
+): FilamentReference {
+  const key = referenceKey(spool)
+  const spools = stock.filter((each) => referenceKey(each) === key)
+  const last = spools.reduce<SpoolView | undefined>(
+    (latest, each) => (latest && latest.id > each.id ? latest : each),
+    undefined
+  )
+  return {
+    pricePerKgCents: last?.pricePerKgCents ?? null,
+    remainingGrams: spools.reduce((sum, each) => sum + each.remainingGrams, 0)
+  }
+}
+
 // The stock, by name, then in the order the spools were added.
 export const listSpools = Effect.gen(function* () {
   const spools = yield* readSpools
