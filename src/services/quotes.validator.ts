@@ -376,3 +376,11 @@ export function quoteSearch(search: Record<string, unknown>): {
 } {
   return isLineId(search.line) ? { line: search.line } : {}
 }
+
+// The answer of the client to the quote of this number, marked by its screen.
+export const decideQuoteValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    number: Schema.String.check(Schema.isMaxLength(QUOTE_NUMBER_MAX_LENGTH)),
+    decision: Schema.Literals(["accepted", "declined"])
+  })
+)

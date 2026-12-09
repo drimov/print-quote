@@ -6,12 +6,14 @@ import type { QuoteEmailFields } from "@/services/quote-email.validator"
 import { getQuotePdfFn } from "@/services/quote-pdf.functions"
 import {
   adjustQuoteFn,
+  decideQuoteFn,
   editQuoteFn,
   editQuoteLineFn,
   getQuoteFn,
   listQuoteChoicesFn,
   setLineMinutesFn
 } from "@/services/quotes.functions"
+import type { QuoteDecision } from "@/services/quotes.service"
 import {
   quoteSearch,
   type LaborMinutesFields,
@@ -53,6 +55,7 @@ function QuoteDetail() {
       editQuoteLine={editQuoteLine}
       setLineMinutes={setLineMinutes}
       sendQuote={sendQuote}
+      decideQuote={decideQuote}
     />
   )
 }
@@ -77,3 +80,6 @@ const setLineMinutes = (
 
 const sendQuote = (number: string, email: QuoteEmailFields) =>
   sendQuoteFn({ data: { number, ...email } })
+
+const decideQuote = (number: string, decision: QuoteDecision) =>
+  decideQuoteFn({ data: { number, decision } })

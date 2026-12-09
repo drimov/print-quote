@@ -270,3 +270,13 @@ export function formatPlates(plates: number, plateMinutes: number) {
     plateMinutes < 60 ? `${plateMinutes} min` : formatMinutes(plateMinutes)
   return `${plates} ${plates < 2 ? "plateau" : "plateaux"} de ${time}`
 }
+
+const months = new Intl.DateTimeFormat("fr-FR", {
+  month: "long",
+  timeZone: "UTC"
+})
+
+// The name of a calendar month: "2026-12" → "décembre"
+export function formatMonth(isoMonth: string) {
+  return months.format(new Date(`${isoMonth}-01T00:00:00Z`))
+}

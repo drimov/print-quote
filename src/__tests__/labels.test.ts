@@ -32,6 +32,13 @@ describe("labels", () => {
     )
   })
 
+  it("has a label for the error of a quote no longer waiting for an answer", () => {
+    const errors: Record<string, string> = labels.errors
+    expect(errors["QuoteNotSent"]).toBe(
+      "Ce devis n’est plus en attente de réponse : il ne se marque plus accepté ni refusé."
+    )
+  })
+
   it("has a label for each support type of OrcaSlicer", () => {
     const supportTypes: Record<string, string> = labels.supportType
     expect(supportTypes).toEqual({

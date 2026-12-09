@@ -1,7 +1,8 @@
-import { Link } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import { cn } from "cn"
 import { Layers, TriangleAlert } from "lucide-react"
 import { useState } from "react"
+import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -15,12 +16,14 @@ import {
   formatDay,
   formatGrams,
   formatMinutes,
+  formatMonth,
   formatPercent,
   formatPlates,
   formatRate,
   formatShortDay
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
+import { unexpectedError } from "@/lib/messages"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   QuoteAdjustmentsPanel,
@@ -43,9 +46,11 @@ import {
 import type { QuotePdf } from "@/services/quote-pdf.service"
 import type {
   QuoteChoices,
+  QuoteDecision,
   QuoteView,
   StockShortage
 } from "@/services/quotes.service"
+import type { Result } from "@/services/result"
 
 type DialogName = "email" | "pdf"
 
@@ -53,7 +58,16 @@ type Action = {
   label: string
   variant: "default" | "outline" | "ghost"
   dialog?: DialogName
+  // The answer of the client it marks.
+  decision?: QuoteDecision
 }
+
+// Marks a sent quote accepted or declined (decideQuoteFn): the month of the
+// decision ("2026-12"), or the tag of its error.
+export type DecideQuote = (
+  number: string,
+  decision: QuoteDecision
+) => Promise<Result<{ month: string }, keyof typeof labels.errors>>
 
 // The actions of each status; recording a print comes with story 31.
 const actionsByStatus: Record<QuoteView["status"], Action[]> = {
@@ -62,8 +76,8 @@ const actionsByStatus: Record<QuoteView["status"], Action[]> = {
     { label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }
   ],
   sent: [
-    { label: "Marquer accepté", variant: "default" },
-    { label: "Marquer refusé", variant: "outline" },
+    { label: "Marquer accepté", variant: "default", decision: "accepted" },
+    { label: "Marquer refusé", variant: "outline", decision: "declined" },
     { label: "Modifier", variant: "ghost" },
     { label: "Renvoyer par email", variant: "ghost", dialog: "email" }
   ],
@@ -89,6 +103,16 @@ function shortageText({
   return `Stock ${of}${spoolName} insuffisant : ${formatGrams(neededGrams)} nécessaires, ${formatGrams(remainingGrams)} en bobine.`
 }
 
+// The toast of a decision (prototype): "D-20261209-01 accepté : il compte
+// dans le chiffre d’affaires de décembre.", "d’" before a vowel (avril, août,
+// octobre); "D-20261209-01 refusé."
+function decisionText(number: string, decision: QuoteDecision, month: string) {
+  if (decision === "declined") return `${number} refusé.`
+  const name = formatMonth(month)
+  const of = /^[aeiou]/.test(name) ? "d’" : "de "
+  return `${number} accepté : il compte dans le chiffre d’affaires ${of}${name}.`
+}
+
 export function QuoteDetailScreen({
   quote,
   selectedLineId,
@@ -98,7 +122,8 @@ export function QuoteDetailScreen({
   editQuote,
   editQuoteLine,
   setLineMinutes,
-  sendQuote
+  sendQuote,
+  decideQuote
 }: {
   quote: QuoteView
   // The line to open first, the one just added; the first line otherwise.
@@ -111,8 +136,10 @@ export function QuoteDetailScreen({
   editQuoteLine: EditQuoteLine
   setLineMinutes: SetLineMinutes
   sendQuote: SendQuote
+  decideQuote: DecideQuote
 }) {
   const currency = useCurrency()
+  const router = useRouter()
   const money = (cents: number) => formatCents(cents, currency)
   const [selected, setSelected] = useState(selectedLineId)
   // The address leads: when ?line= changes (browser back and forward), the
@@ -127,6 +154,30 @@ export function QuoteDetailScreen({
     quote.lines.find((each) => each.id === selected) ?? quote.lines[0]
   const status = labels.status[quote.status]
   const close = () => setDialog(null)
+  const [deciding, setDeciding] = useState(false)
+
+  async function decide(decision: QuoteDecision) {
+    setDeciding(true)
+    try {
+      const decided = await decideQuote(quote.quoteNumber, decision)
+      if (decided.ok)
+        toast.success(
+          decisionText(quote.quoteNumber, decision, decided.value.month)
+        )
+      else toast.error(labels.errors[decided.error])
+      await router.invalidate()
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setDeciding(false)
+    }
+  }
+
+  // Opens the dialog of an action, or marks the answer of the client.
+  const runAction = (action: Action) => {
+    if (action.dialog) setDialog(action.dialog)
+    else if (action.decision) void decide(action.decision)
+  }
   const primaryAction = actionsByStatus[quote.status][0]
   const warnings = quote.stockShortages.map(shortageText)
   const realMargin = orDash(
@@ -348,7 +399,8 @@ export function QuoteDetailScreen({
             <ActionButton
               key={action.label}
               action={action}
-              onOpen={setDialog}
+              onRun={runAction}
+              disabled={deciding}
             />
           ))}
         </aside>
@@ -379,7 +431,8 @@ export function QuoteDetailScreen({
           <div className="flex min-w-0 justify-center">
             <ActionButton
               action={primaryAction}
-              onOpen={setDialog}
+              onRun={runAction}
+              disabled={deciding}
               className="w-full md:max-w-70"
             />
           </div>
@@ -407,11 +460,13 @@ export function QuoteDetailScreen({
 // One status action; the summary column and the bottom bar share it.
 function ActionButton({
   action,
-  onOpen,
+  onRun,
+  disabled,
   className
 }: {
   action: Action
-  onOpen: (dialog: DialogName) => void
+  onRun: (action: Action) => void
+  disabled: boolean
   className?: string
 }) {
   return (
@@ -423,7 +478,8 @@ function ActionButton({
         action.variant === "outline" && "bg-card",
         className
       )}
-      onClick={() => action.dialog && onOpen(action.dialog)}
+      disabled={disabled && action.decision !== undefined}
+      onClick={() => onRun(action)}
     >
       {action.label}
     </Button>

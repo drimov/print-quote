@@ -7,10 +7,12 @@ import {
   getQuote as readQuote,
   listClientQuotes as readClientQuotes,
   listQuotes as readQuotes,
+  markQuoteDecided,
   updateQuoteAdjustments,
   updateQuoteDetails,
   updateQuoteLine,
   type NewQuoteLine,
+  type QuoteDecision,
   type QuoteAdjustments,
   type QuoteLine,
   type QuoteWithLines
@@ -1030,3 +1032,37 @@ export const listClientQuotes = (clientId: number) =>
       status: quote.status
     }))
   )
+
+// A quote that is not sent has no answer to mark (INTENT.md, Cycle de vie): a
+// page left open after it was accepted, declined or cancelled.
+export class QuoteNotSent extends Data.TaggedError("QuoteNotSent")<{}> {}
+
+// What the client answered: accepted or declined.
+export type { QuoteDecision }
+
+// Marks a sent quote accepted, at the client's signature, or declined
+// (INTENT.md, Cycle de vie), at this moment; its prices stay as they are.
+// Gives back the month of the decision in the time zone of the settings
+// ("2026-12"): an accepted quote counts in the revenue of that month. The
+// status is checked by the update itself: a quote that is not sent, or no
+// longer, fails with QuoteNotSent.
+export const decideQuote = (number: string, decision: QuoteDecision) =>
+  Effect.gen(function* () {
+    const parsed = parseQuoteNumber(number)
+    const quote = yield* found(
+      parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber)),
+      "quote"
+    )
+    const now = yield* DateTime.now
+    const updated = yield* markQuoteDecided(
+      quote.id,
+      decision,
+      DateTime.toDateUtc(now)
+    )
+    if (!updated) return yield* new QuoteNotSent()
+    const { timeZone } = (yield* getQuoteSettings).currencyAndTimeZone
+    const day = DateTime.formatIsoDate(
+      DateTime.setZoneNamedUnsafe(now, timeZone)
+    )
+    return { month: day.slice(0, 7) }
+  })

@@ -70,3 +70,37 @@ export async function createDraftQuote(
 export function centsOf(text: string) {
   return Math.round(Number(text.replace(/[^\d,]/g, "").replace(",", ".")) * 100)
 }
+
+const headerGroup = (page: Page) =>
+  page.locator("section").filter({
+    has: page.getByRole("heading", { name: "En-tête du devis PDF" })
+  })
+
+// Saves this sender address in the settings (story 3).
+export async function saveSender(page: Page, sender: string) {
+  await openPage(page, "/settings")
+  await headerGroup(page).getByLabel("Email d’envoi").fill(sender)
+  await headerGroup(page).getByRole("button", { name: "Enregistrer" }).click()
+  await expect(page.getByText("En-tête enregistré.")).toBeVisible()
+}
+
+// Sends a draft to its client from its screen, with the prefilled email
+// (story 25); the quote is then sent.
+export async function sendDraftQuote(page: Page, quoteNumber: string) {
+  await openPage(page, `/quotes/${quoteNumber}`)
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: "Envoyer au client" })
+    .click()
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Envoyer" })
+    .click()
+  await expect(page.getByText(/^Devis envoyé à /)).toBeVisible()
+  await expect(
+    page
+      .locator("header")
+      .filter({ hasText: quoteNumber })
+      .getByText("Envoyé", { exact: true })
+  ).toBeVisible()
+}
