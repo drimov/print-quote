@@ -18,18 +18,31 @@ export type FormFieldData = {
   maxLength?: number
 }
 
-// Record form in a dialog. Saving changes nothing yet: both buttons close it.
+// Record form in a dialog. Without onSubmit, saving changes nothing yet: both
+// buttons close it. With it, "Enregistrer" submits the form and the caller
+// closes the dialog once saved.
 export function FormDialog({
   open,
   onOpenChange,
   title,
+  onSubmit,
+  saving = false,
   children
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
+  onSubmit?: (form: FormData) => void
+  saving?: boolean
   children: React.ReactNode
 }) {
+  const cancel = (
+    <DialogClose
+      render={<Button variant="ghost" className="h-9 font-semibold" />}
+    >
+      Annuler
+    </DialogClose>
+  )
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -39,24 +52,55 @@ export function FormDialog({
         <DialogTitle className="text-xl leading-tight font-bold">
           {title}
         </DialogTitle>
-        {children}
-        <div className="flex justify-end gap-2 pt-1.5">
-          <DialogClose
-            render={<Button variant="ghost" className="h-9 font-semibold" />}
+        {onSubmit ? (
+          // The form only groups the fields: it lays nothing out itself.
+          <form
+            className="contents"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault()
+              onSubmit(new FormData(event.currentTarget))
+            }}
           >
-            Annuler
-          </DialogClose>
-          <DialogClose render={<Button className="h-9 px-3.5 font-semibold" />}>
-            Enregistrer
-          </DialogClose>
-        </div>
+            {children}
+            <div className="flex justify-end gap-2 pt-1.5">
+              {cancel}
+              <Button
+                type="submit"
+                disabled={saving}
+                className="h-9 px-3.5 font-semibold"
+              >
+                Enregistrer
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <>
+            {children}
+            <div className="flex justify-end gap-2 pt-1.5">
+              {cancel}
+              <DialogClose
+                render={<Button className="h-9 px-3.5 font-semibold" />}
+              >
+                Enregistrer
+              </DialogClose>
+            </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )
 }
 
-// Label on the left, input on the right; stacked on a phone.
-export function FormField({ field }: { field: FormFieldData }) {
+// Label on the left, input on the right; stacked on a phone. The input is
+// named after its id; its error, if any, shows below it.
+export function FormField({
+  field,
+  error
+}: {
+  field: FormFieldData
+  error?: string
+}) {
   return (
     <div className="grid gap-1 text-sm md:grid-cols-[minmax(0,1fr)_190px] md:items-center md:gap-2">
       <Label
@@ -67,10 +111,21 @@ export function FormField({ field }: { field: FormFieldData }) {
       </Label>
       <Input
         id={field.id}
+        name={field.id}
         defaultValue={field.value}
         placeholder={field.placeholder}
         maxLength={field.maxLength}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${field.id}-error` : undefined}
       />
+      {error && (
+        <p
+          id={`${field.id}-error`}
+          className="text-[13px] text-destructive md:col-span-2"
+        >
+          {error}
+        </p>
+      )}
     </div>
   )
 }

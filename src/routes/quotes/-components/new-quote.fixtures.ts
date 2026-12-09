@@ -1,11 +1,11 @@
 // Static data of the new quote mockup, taken from the prototype, already formatted for display.
 
 import type { FormFieldData } from "@/routes/-components/form-dialog"
-import type { Swatch } from "@/routes/-components/spool-form-dialog"
 import {
-  spoolForm,
-  swatches
-} from "@/routes/spools/-components/spools.fixtures"
+  spoolFormFields as spoolForm,
+  spoolPalette as swatches,
+  type Swatch
+} from "@/routes/-components/spool-form-dialog"
 
 // The spool the G-code's filament profile (material, brand, color) leads to.
 export type GcodeSpool =

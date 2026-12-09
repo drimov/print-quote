@@ -2,8 +2,10 @@ import { describe, expect, it } from "vite-plus/test"
 
 import {
   formatCents,
+  formatGrams,
   formatMinutes,
   parseCents,
+  parseGrams,
   parseMinutes
 } from "@/lib/format"
 
@@ -36,5 +38,21 @@ describe("durations", () => {
     expect(parseMinutes("0 h 45 min")).toBe(45)
     expect(parseMinutes("2 h 75")).toBeUndefined()
     expect(parseMinutes("deux heures")).toBeUndefined()
+  })
+})
+
+describe("weights", () => {
+  it("formats grams with plain spaces", () => {
+    expect(formatGrams(1000)).toBe("1 000 g")
+    expect(formatGrams(150)).toBe("150 g")
+  })
+
+  it("reads whole grams, with or without spaces and unit", () => {
+    expect(parseGrams("1 000 g")).toBe(1000)
+    expect(parseGrams("750g")).toBe(750)
+    expect(parseGrams("150")).toBe(150)
+    expect(parseGrams("0")).toBe(0)
+    expect(parseGrams("12,5 g")).toBeUndefined()
+    expect(parseGrams("un kilo")).toBeUndefined()
   })
 })

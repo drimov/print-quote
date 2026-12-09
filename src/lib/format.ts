@@ -37,3 +37,17 @@ export function parseMinutes(text: string): number | undefined {
   if (minutes > 59) return undefined
   return Number(match[1]) * 60 + minutes
 }
+
+const grams = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 })
+
+// 1000 → "1 000 g"
+export function formatGrams(weight: number) {
+  return `${plainSpaces(grams.format(weight))} g`
+}
+
+// "1 000 g", "750g", "150" → 1000, 750, 150; undefined when it is not whole grams.
+export function parseGrams(text: string): number | undefined {
+  const cleaned = text.replace(/[\s  ]/g, "").replace(/g$/i, "")
+  if (!/^-?\d+$/.test(cleaned)) return undefined
+  return Number(cleaned)
+}

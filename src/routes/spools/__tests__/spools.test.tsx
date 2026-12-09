@@ -1,41 +1,122 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vite-plus/test"
+import { toast } from "sonner"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
+import { fakeSpoolRows, resetSpoolsFake } from "@/data/spool.repository.fake"
 import { SpoolsScreen } from "@/routes/spools/-components/spools-screen"
-import {
-  emptySpoolsFixture,
-  spoolsFixture
-} from "@/routes/spools/-components/spools.fixtures"
+import { addSpool, listSpools, type SpoolInput } from "@/services/spool.service"
 
+vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
+
+import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+
+const spool = (
+  id: number,
+  material: string,
+  brand: string,
+  colorName: string,
+  color: string,
+  purchasePriceCents: number,
+  netWeightGrams = 1000
+) => ({
+  id,
+  material,
+  brand,
+  colorName,
+  color,
+  netWeightGrams,
+  purchasePriceCents,
+  alertThresholdGrams: 150
+})
+
+const stock = [
+  spool(1, "ASA", "Polymaker", "noir", "#1c1e20", 2650),
+  spool(2, "ABS", "Artillery", "turquoise", "#26a69a", 1890),
+  spool(3, "PETG", "Prusament", "noir galaxie", "#2b2b33", 2999, 100)
+]
+
+const save = vi.fn((input: SpoolInput) => run(addSpool(input)))
+
+async function renderSpools() {
+  const spools = await run(listSpools)
+  return renderScreen(<SpoolsScreen spools={spools} addSpool={save} />)
+}
+
+const card = (name: string) => {
+  const article = screen.getByText(name).closest("article")
+  if (!article) throw new Error(`Missing card ${name}`)
+  return within(article)
+}
+
+async function openNewSpool() {
+  fireEvent.click(screen.getByRole("button", { name: "Ajouter une bobine" }))
+  expect(await screen.findByText("Nouvelle bobine")).toBeTruthy()
+  return within(screen.getByRole("dialog"))
+}
+
+function fill(
+  dialog: ReturnType<typeof within>,
+  values: Record<string, string>
+) {
+  for (const [label, value] of Object.entries(values))
+    fireEvent.change(dialog.getByLabelText(label), { target: { value } })
+}
+
+beforeEach(() => {
+  resetSpoolsFake(stock)
+  save.mockClear()
+  vi.spyOn(toast, "success").mockClear()
+})
 afterEach(cleanup)
 
 describe("SpoolsScreen", () => {
-  it("shows each spool with its remaining weight and price", async () => {
-    await renderScreen(<SpoolsScreen {...spoolsFixture} />)
+  it("shows each spool with its remaining weight and price per kg", async () => {
+    await renderSpools()
 
     expect(screen.getByRole("heading", { name: "Bobines" })).toBeTruthy()
-    expect(screen.getByText("ABS Artillery turquoise")).toBeTruthy()
-    expect(screen.queryByText(/Étagère/)).toBeNull()
-    expect(screen.getByText("642 g restants")).toBeTruthy()
-    expect(screen.getAllByText("sur 1 000 g")).toHaveLength(6)
-    expect(screen.getByText("18,90 € le kg, alerte sous 150 g")).toBeTruthy()
-    expect(screen.getAllByRole("button", { name: "Peser" })).toHaveLength(6)
+    const abs = card("ABS Artillery turquoise")
+    expect(abs.getByText("1 000 g restants")).toBeTruthy()
+    expect(abs.getByText("sur 1 000 g")).toBeTruthy()
+    expect(abs.getByText("18,90 € le kg, alerte sous 150 g")).toBeTruthy()
+    expect(screen.getAllByRole("button", { name: "Peser" })).toHaveLength(3)
   })
 
-  it("opens the archives", async () => {
-    await renderScreen(<SpoolsScreen {...spoolsFixture} />)
+  it("lists the spools by name", async () => {
+    await renderSpools()
 
-    fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
-    expect(screen.getByText("PLA Sunlu rouge")).toBeTruthy()
+    expect(
+      screen.getAllByRole("article").map((article) => article.textContent)
+    ).toEqual([
+      expect.stringContaining("ABS Artillery turquoise"),
+      expect.stringContaining("ASA Polymaker noir"),
+      expect.stringContaining("PETG Prusament noir galaxie")
+    ])
+  })
+
+  it("flags a spool under its alert threshold to buy again", async () => {
+    await renderSpools()
+
+    expect(
+      card("PETG Prusament noir galaxie").getByText("à racheter")
+    ).toBeTruthy()
+    expect(card("ABS Artillery turquoise").queryByText("à racheter")).toBeNull()
+  })
+
+  it("shows the tint of each spool on its card", async () => {
+    await renderSpools()
+
+    const tint = screen
+      .getByText("ABS Artillery turquoise")
+      .closest("article")
+      ?.querySelector("circle")
+    expect(tint?.getAttribute("fill")).toBe("#26a69a")
   })
 
   it("opens the new spool form: material, brand, weight, price, threshold, then the color", async () => {
-    await renderScreen(<SpoolsScreen {...spoolsFixture} />)
+    await renderSpools()
 
-    fireEvent.click(screen.getByRole("button", { name: "Ajouter une bobine" }))
-    expect(await screen.findByText("Nouvelle bobine")).toBeTruthy()
-    const dialog = within(screen.getByRole("dialog"))
+    const dialog = await openNewSpool()
     expect(dialog.getAllByRole("textbox").map((input) => input.id)).toEqual([
       "f-mat",
       "f-brand",
@@ -61,25 +142,152 @@ describe("SpoolsScreen", () => {
     expect(dialog.getByText("Choisie : Bleu")).toBeTruthy()
   })
 
-  it("asks a color name for a color out of the palette", async () => {
-    await renderScreen(<SpoolsScreen {...spoolsFixture} />)
+  it("names the spool after a palette color, then confirms", async () => {
+    resetSpoolsFake()
+    await renderSpools()
 
-    fireEvent.click(screen.getByRole("button", { name: "Ajouter une bobine" }))
-    await screen.findByText("Nouvelle bobine")
-    fireEvent.change(screen.getByLabelText("Choisir une autre couleur"), {
+    const dialog = await openNewSpool()
+    fill(dialog, {
+      Matériau: "PETG",
+      Marque: "Prusament",
+      "Prix d’achat": "29,99 €"
+    })
+    fireEvent.click(dialog.getByRole("button", { name: "Bleu" }))
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Bobine ajoutée.")
+    )
+    expect(save).toHaveBeenCalledWith({
+      material: "PETG",
+      brand: "Prusament",
+      colorName: "bleu",
+      color: "#1e66d0",
+      netWeightGrams: 1000,
+      purchasePriceCents: 2999,
+      alertThresholdGrams: 150
+    })
+    expect(fakeSpoolRows()).toHaveLength(1)
+  })
+
+  it("saves a spool without weight at 1 000 g, priced per kg from it", async () => {
+    resetSpoolsFake()
+    await renderSpools()
+
+    const dialog = await openNewSpool()
+    fill(dialog, {
+      Matériau: "PETG",
+      Marque: "Prusament",
+      "Poids de filament": "",
+      "Prix d’achat": "29,99"
+    })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty("netWeightGrams")
+    cleanup()
+    await renderSpools()
+    const petg = card("PETG Prusament orange")
+    expect(petg.getByText("sur 1 000 g")).toBeTruthy()
+    expect(petg.getByText("29,99 € le kg, alerte sous 150 g")).toBeTruthy()
+  })
+
+  it("saves a color out of the palette with its typed name", async () => {
+    resetSpoolsFake()
+    await renderSpools()
+
+    const dialog = await openNewSpool()
+    fill(dialog, {
+      Matériau: "PLA",
+      Marque: "Sunlu",
+      "Prix d’achat": "16,99"
+    })
+    fireEvent.change(dialog.getByLabelText("Choisir une autre couleur"), {
       target: { value: "#7b4fd6" }
     })
-    const colorName = screen.getByLabelText(
+    expect(dialog.queryByText(/Choisie :/)).toBeNull()
+    const colorName = dialog.getByLabelText(
       "Nom de la couleur"
     ) as HTMLInputElement
     expect(colorName.placeholder).toBe("noir galaxie")
-    expect(screen.queryByText(/Choisie :/)).toBeNull()
+    fireEvent.change(colorName, { target: { value: "violet aubergine" } })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        colorName: "violet aubergine",
+        color: "#7b4fd6"
+      })
+    )
+    cleanup()
+    await renderSpools()
+    expect(screen.getByText("PLA Sunlu violet aubergine")).toBeTruthy()
   })
 
-  it("opens the edit form filled with the spool", async () => {
-    await renderScreen(<SpoolsScreen {...spoolsFixture} />)
+  it("refuses a color out of the palette without a name", async () => {
+    await renderSpools()
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Modifier" })[1]!)
+    const dialog = await openNewSpool()
+    fill(dialog, { Matériau: "PLA", Marque: "Sunlu", "Prix d’achat": "16,99" })
+    fireEvent.change(dialog.getByLabelText("Choisir une autre couleur"), {
+      target: { value: "#7b4fd6" }
+    })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      await dialog.findByText("Le nom de la couleur est obligatoire.")
+    ).toBeTruthy()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it("refuses a name of more than 80 characters in all", async () => {
+    await renderSpools()
+
+    const dialog = await openNewSpool()
+    fill(dialog, {
+      Matériau: "PETG",
+      Marque: "x".repeat(80),
+      "Prix d’achat": "29,99"
+    })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      await dialog.findByText(
+        "Matériau, marque et couleur : 80 caractères au plus en tout."
+      )
+    ).toBeTruthy()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it("refuses a price or a threshold of 0", async () => {
+    await renderSpools()
+
+    const dialog = await openNewSpool()
+    fill(dialog, {
+      Matériau: "PETG",
+      Marque: "Prusament",
+      "Prix d’achat": "0",
+      "Seuil d’alerte": "0 g"
+    })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      await dialog.findByText("Le prix d’achat doit être supérieur à 0.")
+    ).toBeTruthy()
+    expect(
+      dialog.getByText("Le seuil d’alerte doit être supérieur à 0.")
+    ).toBeTruthy()
+    expect(save).not.toHaveBeenCalled()
+    expect(screen.getByRole("dialog")).toBeTruthy()
+  })
+
+  it("opens the edit form filled with the spool, without saving it yet", async () => {
+    await renderSpools()
+
+    fireEvent.click(
+      card("ABS Artillery turquoise").getByRole("button", { name: "Modifier" })
+    )
     expect(
       await screen.findByText("Modifier : ABS Artillery turquoise")
     ).toBeTruthy()
@@ -93,12 +301,16 @@ describe("SpoolsScreen", () => {
     expect(
       (screen.getByLabelText("Prix d’achat") as HTMLInputElement).value
     ).toBe("18,90 €")
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }))
+    expect(save).not.toHaveBeenCalled()
   })
 
   it("keeps the color name of a spool out of the palette", async () => {
-    await renderScreen(<SpoolsScreen {...spoolsFixture} />)
+    await renderSpools()
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Modifier" })[0]!)
+    fireEvent.click(
+      card("ASA Polymaker noir").getByRole("button", { name: "Modifier" })
+    )
     expect(
       await screen.findByText("Modifier : ASA Polymaker noir")
     ).toBeTruthy()
@@ -108,7 +320,7 @@ describe("SpoolsScreen", () => {
   })
 
   it("opens the weighing form", async () => {
-    await renderScreen(<SpoolsScreen {...spoolsFixture} />)
+    await renderSpools()
 
     fireEvent.click(screen.getAllByRole("button", { name: "Peser" })[0]!)
     expect(await screen.findByText("Peser une bobine")).toBeTruthy()
@@ -121,7 +333,8 @@ describe("SpoolsScreen", () => {
   })
 
   it("shows the empty state", async () => {
-    await renderScreen(<SpoolsScreen {...emptySpoolsFixture} />)
+    resetSpoolsFake()
+    await renderSpools()
 
     expect(screen.getByText(/Aucune bobine\./)).toBeTruthy()
   })
