@@ -112,6 +112,13 @@ export function QuoteDetailScreen({
   const currency = useCurrency()
   const money = (cents: number) => formatCents(cents, currency)
   const [selected, setSelected] = useState(selectedLineId)
+  // The address leads: when ?line= changes (browser back and forward), the
+  // open piece follows it.
+  const [followed, setFollowed] = useState(selectedLineId)
+  if (followed !== selectedLineId) {
+    setFollowed(selectedLineId)
+    setSelected(selectedLineId)
+  }
   const [dialog, setDialog] = useState<DialogName | null>(null)
   const line =
     quote.lines.find((each) => each.id === selected) ?? quote.lines[0]
