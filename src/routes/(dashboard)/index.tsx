@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { DashboardScreen } from "@/routes/(dashboard)/-components/dashboard-screen"
-import { dashboardFixture } from "@/routes/(dashboard)/-components/dashboard.fixtures"
+import { getDashboardFn } from "@/services/dashboard.functions"
 
 export const Route = createFileRoute("/(dashboard)/")({
-  loader: () => dashboardFixture,
+  loader: () => getDashboardFn(),
   component: DashboardPage
 })
 
