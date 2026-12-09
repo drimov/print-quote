@@ -12,7 +12,8 @@ Argument: the issue number ($ARGUMENTS).
 Skip the issue, and say why, when:
 
 - it is not labelled `bug` or `review`;
-- a branch `fix/issue-$ARGUMENTS` or an open PR closing it already exists.
+- a branch `fix/issue-$ARGUMENTS` or an open PR closing it already exists;
+- `dev` already does every item it asks: close it, citing the PR that did.
 
 ## 2. Fix in TDD
 
