@@ -12,17 +12,31 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { InlineField } from "@/routes/-components/form-dialog"
+import { FixedCostsPanel } from "@/routes/settings/-components/fixed-costs-panel"
 import type {
   LaborStepGroup,
   SettingGroup,
   SettingSelect,
   SettingsData
 } from "@/routes/settings/-components/settings.fixtures"
+import type {
+  FixedCostsInput,
+  FixedCostsView
+} from "@/services/settings.service"
 
 const panel =
   "mb-4 flex break-inside-avoid flex-col gap-2 rounded-lg border bg-card p-4"
 
-export function SettingsScreen({ intro, groups, printTimeNote }: SettingsData) {
+export function SettingsScreen({
+  intro,
+  groups,
+  printTimeNote,
+  fixedCosts,
+  saveFixedCosts
+}: SettingsData & {
+  fixedCosts: FixedCostsView | null
+  saveFixedCosts: (input: FixedCostsInput) => Promise<void>
+}) {
   const [rounded, setRounded] = useState(false)
 
   return (
@@ -34,7 +48,16 @@ export function SettingsScreen({ intro, groups, printTimeNote }: SettingsData) {
         <p className="text-sm text-muted-foreground">{intro}</p>
       </div>
       <div className="columns-[3_300px] gap-x-4">
-        {groups.map((group) => (
+        {/* The PDF header comes first, then the fixed costs, as on the prototype. */}
+        {groups.slice(0, 1).map((group) => (
+          <SettingGroupPanel key={group.title} group={group} />
+        ))}
+        <FixedCostsPanel
+          key={JSON.stringify(fixedCosts)}
+          fixedCosts={fixedCosts}
+          saveFixedCosts={saveFixedCosts}
+        />
+        {groups.slice(1).map((group) => (
           <SettingGroupPanel key={group.title} group={group} />
         ))}
         <section className={panel}>

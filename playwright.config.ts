@@ -1,4 +1,12 @@
+import { existsSync } from "node:fs"
+
 import { defineConfig, devices } from "@playwright/test"
+
+// The e2e tests write to the test database (TEST_DATABASE_URL), never to the development one.
+if (existsSync(".env.local")) process.loadEnvFile(".env.local")
+const testDatabaseUrl = process.env.TEST_DATABASE_URL
+if (!testDatabaseUrl) throw new Error("TEST_DATABASE_URL is required")
+const testDatabase = { DATABASE_URL: testDatabaseUrl }
 
 const baseURL = "http://localhost:3000"
 const prodURL = "http://localhost:4173"
@@ -6,6 +14,7 @@ const prodURL = "http://localhost:4173"
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./e2e/.results",
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
@@ -27,11 +36,13 @@ export default defineConfig({
     {
       command: "vp dev --port 3000",
       url: baseURL,
+      env: testDatabase,
       reuseExistingServer: !process.env.CI
     },
     {
       command: "vp build && vp preview --port 4173 --strictPort",
       url: prodURL,
+      env: testDatabase,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000
     }

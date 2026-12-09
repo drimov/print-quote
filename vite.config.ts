@@ -1,9 +1,14 @@
+import { existsSync } from "node:fs"
+
 import tailwindcss from "@tailwindcss/vite"
 import { devtools } from "@tanstack/devtools-vite"
 import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 import viteReact from "@vitejs/plugin-react"
 import { nitro } from "nitro/vite"
 import { defineConfig, lazyPlugins } from "vite-plus"
+
+// Local secrets (DATABASE_URL, TEST_DATABASE_URL) for the dev server and the tests; never versioned.
+if (existsSync(".env.local")) process.loadEnvFile(".env.local")
 
 const config = defineConfig({
   fmt: {
