@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
+import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
+import { Button } from "@/components/ui/button"
 import {
   electricityExample,
   fixedCostsExample,
@@ -715,6 +717,36 @@ describe("QuoteDetailScreen, several pieces", () => {
         {...saving}
       />
     )
+
+    expect(panelOf("4 × cable-clip")).toBeTruthy()
+    expect(
+      screen
+        .getByRole("button", { name: /4 × cable-clip/ })
+        .getAttribute("aria-pressed")
+    ).toBe("true")
+  })
+
+  it("follows the piece of the address when it changes on the same quote", async () => {
+    const draft = await twoPieceQuote()
+    function Browsing() {
+      const [line, setLine] = useState(1)
+      return (
+        <>
+          <Button onClick={() => setLine(2)}>go-to-line-2</Button>
+          <QuoteDetailScreen
+            quote={draft}
+            pdf={pdf}
+            choices={choices}
+            selectedLineId={line}
+            {...saving}
+          />
+        </>
+      )
+    }
+    await renderScreen(<Browsing />)
+
+    expect(panelOf("10 × phone-stand")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "go-to-line-2" }))
 
     expect(panelOf("4 × cable-clip")).toBeTruthy()
     expect(
