@@ -43,13 +43,13 @@ Elle n'a pas d'authentification : voir la dernière case de « Avant la premièr
 
 ### Variables d'environnement
 
-| Variable         | Rôle                                                                                                                       | Obligatoire                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `DATABASE_URL`   | connexion PostgreSQL, `postgres://utilisateur:mot-de-passe@hôte:5432/base`                                                 | oui : sans elle, le serveur ne démarre pas |
-| `RESEND_API_KEY` | clé API Resend : les devis partent par email depuis l'adresse d'envoi des réglages, qui doit appartenir au domaine vérifié | non                                        |
-| `SMTP_URL`       | serveur SMTP, pour le dev, l'e2e et la CI (Mailpit) ; Resend l'emporte quand les deux sont définies                        | non, à ne pas définir en production        |
-| `PORT`           | port d'écoute du serveur (`NITRO_PORT` aussi accepté)                                                                      | non, 3000 par défaut                       |
-| `HOST`           | adresse d'écoute (`NITRO_HOST` aussi accepté)                                                                              | non                                        |
+| Variable         | Rôle                                                                                                                       | Obligatoire                                                                |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `DATABASE_URL`   | connexion PostgreSQL, `postgres://utilisateur:mot-de-passe@hôte:5432/base`                                                 | oui : sans elle, le serveur démarre mais toute page qui lit la base échoue |
+| `RESEND_API_KEY` | clé API Resend : les devis partent par email depuis l'adresse d'envoi des réglages, qui doit appartenir au domaine vérifié | non                                                                        |
+| `SMTP_URL`       | serveur SMTP, pour le dev, l'e2e et la CI (Mailpit) ; Resend l'emporte quand les deux sont définies                        | non, à ne pas définir en production                                        |
+| `PORT`           | port d'écoute du serveur (`NITRO_PORT` aussi accepté)                                                                      | non, 3000 par défaut                                                       |
+| `HOST`           | adresse d'écoute (`NITRO_HOST` aussi accepté)                                                                              | non                                                                        |
 
 Les variables de dev (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `TEST_DATABASE_URL`) ne servent pas en production. Aucune clé ne va dans le repository : elles se mettent dans les variables de l'hébergeur.
 
