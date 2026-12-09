@@ -163,7 +163,8 @@ const saving = {
   editQuote: vi.fn(),
   editQuoteLine: vi.fn(),
   setLineMinutes: vi.fn(),
-  sendQuote: vi.fn()
+  sendQuote: vi.fn(),
+  reviseQuote: vi.fn()
 }
 
 let quote: QuoteView

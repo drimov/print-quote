@@ -10,6 +10,7 @@ import {
   editQuoteLineFn,
   getQuoteFn,
   listQuoteChoicesFn,
+  reviseQuoteFn,
   setLineMinutesFn
 } from "@/services/quotes.functions"
 import {
@@ -53,6 +54,7 @@ function QuoteDetail() {
       editQuoteLine={editQuoteLine}
       setLineMinutes={setLineMinutes}
       sendQuote={sendQuote}
+      reviseQuote={reviseQuote}
     />
   )
 }
@@ -77,3 +79,5 @@ const setLineMinutes = (
 
 const sendQuote = (number: string, email: QuoteEmailFields) =>
   sendQuoteFn({ data: { number, ...email } })
+
+const reviseQuote = (number: string) => reviseQuoteFn({ data: { number } })

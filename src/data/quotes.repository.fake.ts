@@ -24,7 +24,15 @@ export const addQuote: typeof Real.addQuote = (quote, line) =>
     const dayNumber = (counters.get(quote.issuedOn) ?? 0) + 1
     counters.set(quote.issuedOn, dayNumber)
     const id = quoteRows.length + 1
-    quoteRows.push({ id, ...quote, dayNumber, status: "draft", sentAt: null })
+    quoteRows.push({
+      id,
+      ...quote,
+      dayNumber,
+      status: "draft",
+      sentAt: null,
+      cancelledAt: null,
+      replacedById: null
+    })
     lineRows.push({ id: lineRows.length + 1, quoteId: id, ...line })
     return dayNumber
   })
@@ -129,4 +137,41 @@ export const markQuoteSent: typeof Real.markQuoteSent = (id, sentAt) =>
         row.id === id ? { ...row, status: "sent", sentAt } : row
       )
     return draft
+  })
+
+export const replaceSentQuote: typeof Real.replaceSentQuote = (
+  id,
+  issuedOn,
+  cancelledAt
+) =>
+  Effect.sync(() => {
+    const sent = quoteRows.find((row) => row.id === id && row.status === "sent")
+    if (!sent) return undefined
+    const dayNumber = (counters.get(issuedOn) ?? 0) + 1
+    counters.set(issuedOn, dayNumber)
+    const copyId = quoteRows.length + 1
+    quoteRows.push({
+      ...sent,
+      id: copyId,
+      issuedOn,
+      dayNumber,
+      status: "draft",
+      sentAt: null,
+      cancelledAt: null,
+      replacedById: null
+    })
+    for (const line of lineRows.filter((row) => row.quoteId === id))
+      lineRows.push({ ...line, id: lineRows.length + 1, quoteId: copyId })
+    quoteRows = quoteRows.map((row) =>
+      row.id === id
+        ? { ...row, status: "cancelled", cancelledAt, replacedById: copyId }
+        : row
+    )
+    return dayNumber
+  })
+
+export const getQuoteDay: typeof Real.getQuoteDay = (id) =>
+  Effect.sync(() => {
+    const quote = quoteRows.find((row) => row.id === id)
+    return quote && { issuedOn: quote.issuedOn, dayNumber: quote.dayNumber }
   })

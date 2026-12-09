@@ -13,6 +13,7 @@ import {
   listClientQuotes,
   listQuoteChoices,
   listQuotes,
+  reviseQuote,
   setLineMinutes
 } from "@/services/quotes.service"
 import {
@@ -106,3 +107,9 @@ export const listQuotesFn = createServerFn({ method: "GET" }).handler(() =>
 export const listClientQuotesFn = createServerFn({ method: "GET" })
   .validator(clientIdValidator)
   .handler(({ data }) => run(listClientQuotes(data.id)))
+
+// Modifies a sent quote: cancels it and copies it into a draft; gives back the
+// draft's number, or the tag of a quote no longer sent.
+export const reviseQuoteFn = createServerFn({ method: "POST" })
+  .validator(quoteNumberValidator)
+  .handler(({ data }) => run(toResult(reviseQuote(data.number))))

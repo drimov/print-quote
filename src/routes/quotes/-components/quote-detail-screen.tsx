@@ -1,7 +1,8 @@
-import { Link } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import { cn } from "cn"
 import { Layers, TriangleAlert } from "lucide-react"
 import { useState } from "react"
+import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -21,6 +22,7 @@ import {
   formatShortDay
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
+import { unexpectedError } from "@/lib/messages"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   QuoteAdjustmentsPanel,
@@ -46,6 +48,7 @@ import type {
   QuoteView,
   StockShortage
 } from "@/services/quotes.service"
+import type { Result } from "@/services/result"
 
 type DialogName = "email" | "pdf"
 
@@ -53,7 +56,15 @@ type Action = {
   label: string
   variant: "default" | "outline" | "ghost"
   dialog?: DialogName
+  // Modifies the sent quote into a new draft.
+  revise?: true
 }
+
+// Modifies a sent quote (reviseQuoteFn): the number of its draft copy, or the
+// tag of its error.
+export type ReviseQuote = (
+  number: string
+) => Promise<Result<string, keyof typeof labels.errors>>
 
 // The actions of each status; recording a print comes with story 31.
 const actionsByStatus: Record<QuoteView["status"], Action[]> = {
@@ -64,7 +75,7 @@ const actionsByStatus: Record<QuoteView["status"], Action[]> = {
   sent: [
     { label: "Marquer accepté", variant: "default" },
     { label: "Marquer refusé", variant: "outline" },
-    { label: "Modifier", variant: "ghost" },
+    { label: "Modifier", variant: "ghost", revise: true },
     { label: "Renvoyer par email", variant: "ghost", dialog: "email" }
   ],
   accepted: [
@@ -98,7 +109,8 @@ export function QuoteDetailScreen({
   editQuote,
   editQuoteLine,
   setLineMinutes,
-  sendQuote
+  sendQuote,
+  reviseQuote
 }: {
   quote: QuoteView
   // The line to open first, the one just added; the first line otherwise.
@@ -111,7 +123,9 @@ export function QuoteDetailScreen({
   editQuoteLine: EditQuoteLine
   setLineMinutes: SetLineMinutes
   sendQuote: SendQuote
+  reviseQuote: ReviseQuote
 }) {
+  const router = useRouter()
   const currency = useCurrency()
   const money = (cents: number) => formatCents(cents, currency)
   const [selected, setSelected] = useState(selectedLineId)
@@ -123,10 +137,38 @@ export function QuoteDetailScreen({
     setSelected(selectedLineId)
   }
   const [dialog, setDialog] = useState<DialogName | null>(null)
+  const [revising, setRevising] = useState(false)
   const line =
     quote.lines.find((each) => each.id === selected) ?? quote.lines[0]
   const status = labels.status[quote.status]
   const close = () => setDialog(null)
+
+  // « Modifier » on a sent quote: it is cancelled, and its draft copy opens.
+  async function revise() {
+    setRevising(true)
+    try {
+      const revised = await reviseQuote(quote.quoteNumber)
+      if (revised.ok) {
+        toast.success(
+          `${quote.quoteNumber} annulé. Brouillon ${revised.value} créé pour le modifier, à renvoyer.`
+        )
+        await router.navigate({
+          to: "/quotes/$number",
+          params: { number: revised.value }
+        })
+      } else toast.error(labels.errors[revised.error])
+      await router.invalidate()
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setRevising(false)
+    }
+  }
+
+  const onAction = (action: Action) => {
+    if (action.dialog) setDialog(action.dialog)
+    else if (action.revise) void revise()
+  }
   const primaryAction = actionsByStatus[quote.status][0]
   const warnings = quote.stockShortages.map(shortageText)
   const realMargin = orDash(
@@ -203,6 +245,21 @@ export function QuoteDetailScreen({
           {formatDay(quote.validUntil)}.
         </p>
       </header>
+
+      {quote.replacement && (
+        <output className="block rounded-lg border border-dashed border-status-cancelled px-3 py-2.5 font-semibold text-muted-foreground">
+          Annulé le {formatShortDay(quote.replacement.cancelledOn)} : remplacé
+          par{" "}
+          <Link
+            to="/quotes/$number"
+            params={{ number: quote.replacement.quoteNumber }}
+            className="text-foreground underline underline-offset-2"
+          >
+            {quote.replacement.quoteNumber}
+          </Link>
+          .
+        </output>
+      )}
 
       {warnings.map((warning) => (
         <output
@@ -348,7 +405,8 @@ export function QuoteDetailScreen({
             <ActionButton
               key={action.label}
               action={action}
-              onOpen={setDialog}
+              onAction={onAction}
+              disabled={revising}
             />
           ))}
         </aside>
@@ -379,7 +437,8 @@ export function QuoteDetailScreen({
           <div className="flex min-w-0 justify-center">
             <ActionButton
               action={primaryAction}
-              onOpen={setDialog}
+              onAction={onAction}
+              disabled={revising}
               className="w-full md:max-w-70"
             />
           </div>
@@ -407,11 +466,13 @@ export function QuoteDetailScreen({
 // One status action; the summary column and the bottom bar share it.
 function ActionButton({
   action,
-  onOpen,
+  onAction,
+  disabled,
   className
 }: {
   action: Action
-  onOpen: (dialog: DialogName) => void
+  onAction: (action: Action) => void
+  disabled: boolean
   className?: string
 }) {
   return (
@@ -423,7 +484,8 @@ function ActionButton({
         action.variant === "outline" && "bg-card",
         className
       )}
-      onClick={() => action.dialog && onOpen(action.dialog)}
+      disabled={disabled}
+      onClick={() => onAction(action)}
     >
       {action.label}
     </Button>

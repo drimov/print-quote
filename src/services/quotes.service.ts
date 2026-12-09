@@ -5,12 +5,15 @@ import {
   addQuote,
   addQuoteLine as insertQuoteLine,
   getQuote as readQuote,
+  getQuoteDay,
   listClientQuotes as readClientQuotes,
   listQuotes as readQuotes,
   updateQuoteAdjustments,
   updateQuoteDetails,
   updateQuoteLine,
+  replaceSentQuote,
   type NewQuoteLine,
+  type Quote,
   type QuoteAdjustments,
   type QuoteLine,
   type QuoteWithLines
@@ -160,6 +163,9 @@ export type QuoteView = QuoteFigures & {
   lines: QuoteLineView[]
   // The references whose stock is short for the quote.
   stockShortages: StockShortage[]
+  // A quote modified after it was sent: the day it was cancelled and the
+  // number of the draft that replaces it; null for any other quote.
+  replacement: QuoteReplacement | null
 }
 
 // A filament reference short for a quote: the filament its lines count and the
@@ -792,6 +798,7 @@ export const getQuote = (number: string) =>
       minimumPriceCents: quote.minimumPriceCents,
       lines,
       stockShortages: yield* quoteStockShortages(quote),
+      replacement: yield* quoteReplacement(quote),
       ...quoteFigures(lines, quote)
     }
     return view
@@ -1030,3 +1037,62 @@ export const listClientQuotes = (clientId: number) =>
       status: quote.status
     }))
   )
+
+// The day it is now in the time zone of the settings, and that moment.
+const today = Effect.gen(function* () {
+  const { timeZone } = (yield* getQuoteSettings).currencyAndTimeZone
+  const now = yield* DateTime.now
+  return {
+    day: DateTime.formatIsoDate(DateTime.setZoneNamedUnsafe(now, timeZone)),
+    now: DateTime.toDateUtc(now)
+  }
+})
+
+// A quote that is no longer sent is not modified into a new version
+// (INTENT.md, Cycle de vie): a page left open after it changed.
+export class QuoteNotSent extends Data.TaggedError("QuoteNotSent")<{}> {}
+
+// Modifies a sent quote (INTENT.md, Cycle de vie): it is cancelled, and a
+// draft copy of it is created, its lines as they were calculated (« Recalculer
+// », story 30, takes the new settings), numbered on the day of the settings'
+// time zone; gives back the copy's number, to modify and send again.
+export const reviseQuote = (number: string) =>
+  Effect.gen(function* () {
+    const parsed = parseQuoteNumber(number)
+    const quote = yield* found(
+      parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber)),
+      "quote"
+    )
+    if (quote.status !== "sent") return yield* new QuoteNotSent()
+    const { day, now } = yield* today
+    // The status is checked again by the copy: a quote changed in between is kept.
+    const dayNumber = yield* replaceSentQuote(quote.id, day, now)
+    if (dayNumber === undefined) return yield* new QuoteNotSent()
+    return formatQuoteNumber(day, dayNumber)
+  })
+
+// The day a replaced quote was cancelled, in the time zone of the settings,
+// and the number of the draft that replaces it.
+export type QuoteReplacement = { cancelledOn: string; quoteNumber: string }
+
+function quoteReplacement(quote: Quote) {
+  return Effect.gen(function* () {
+    if (quote.replacedById === null) return null
+    const copy = yield* found(
+      yield* getQuoteDay(quote.replacedById),
+      "replacement"
+    )
+    const cancelledAt = yield* found(quote.cancelledAt, "cancellation")
+    const { timeZone } = (yield* getQuoteSettings).currencyAndTimeZone
+    const replacement: QuoteReplacement = {
+      cancelledOn: DateTime.formatIsoDate(
+        DateTime.setZoneNamedUnsafe(
+          DateTime.fromDateUnsafe(cancelledAt),
+          timeZone
+        )
+      ),
+      quoteNumber: formatQuoteNumber(copy.issuedOn, copy.dayNumber)
+    }
+    return replacement
+  })
+}
