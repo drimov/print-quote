@@ -726,5 +726,75 @@ describe.each(implementations)(
       })
       expect(await run(repository.getQuoteDay(9999))).toBeUndefined()
     })
+
+    it("deletes a draft with its lines, and nothing else", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const first = await run(repository.getQuote("2026-12-09", 1))
+      if (!first) throw new Error("The quote was not added")
+      await run(
+        repository.addQuoteLine(first.id, { ...line(), name: "cable-clip" })
+      )
+      const second = await run(repository.getQuote("2026-12-09", 2))
+
+      expect(await run(repository.deleteDraftQuote(first.id))).toBe(true)
+
+      expect(await run(repository.getQuote("2026-12-09", 1))).toBeUndefined()
+      const left = await run(repository.listQuotes)
+      expect(left).toEqual([second])
+      expect(
+        left.flatMap((each) => each.lines).map((each) => each.quoteId)
+      ).not.toContain(first.id)
+    })
+
+    it("deletes a draft only, and says whether it did", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const sent = await run(repository.getQuote("2026-12-09", 1))
+      if (!sent) throw new Error("The quote was not added")
+      await send(sent.id)
+
+      expect(await run(repository.deleteDraftQuote(sent.id))).toBe(false)
+      expect(await run(repository.getQuote("2026-12-09", 1))).toEqual({
+        ...sent,
+        status: "sent"
+      })
+      expect(await run(repository.deleteDraftQuote(9999))).toBe(false)
+    })
+
+    it("never gives the rank of a deleted draft again", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const second = await run(repository.getQuote("2026-12-09", 2))
+      if (!second) throw new Error("The quote was not added")
+      await run(repository.deleteDraftQuote(second.id))
+
+      expect(await run(repository.addQuote(quote("2026-12-09"), line()))).toBe(
+        3
+      )
+      expect(await run(repository.getQuote("2026-12-09", 2))).toBeUndefined()
+      expect(
+        (await run(repository.getQuote("2026-12-09", 3)))?.lines
+      ).toHaveLength(1)
+    })
+
+    it("deletes the draft copy of a replaced quote, which stays cancelled without pointing to it", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const sent = await run(repository.getQuote("2026-12-09", 1))
+      if (!sent) throw new Error("The quote was not added")
+      await send(sent.id)
+      const cancelledAt = new Date("2026-12-10T08:30:00Z")
+      await run(repository.replaceSentQuote(sent.id, "2026-12-10", cancelledAt))
+      const copy = await run(repository.getQuote("2026-12-10", 1))
+      if (!copy) throw new Error("The quote was not replaced")
+
+      expect(await run(repository.deleteDraftQuote(copy.id))).toBe(true)
+
+      expect(await run(repository.getQuote("2026-12-10", 1))).toBeUndefined()
+      expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
+        status: "cancelled",
+        cancelledAt,
+        replacedById: null
+      })
+    })
   }
 )

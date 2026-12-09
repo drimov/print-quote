@@ -382,3 +382,21 @@ export const cancelExpiredQuotes = (
     )
     return cancelled.length
   })
+
+// Deletes a quote, only while it is a draft (INTENT.md, Cycle de vie), in one
+// statement; says whether a quote was deleted. Its lines go with it, and a
+// cancelled quote it replaced no longer points to it (both by the database).
+// Its rank of the day is never given again: the day counter keeps it.
+export const deleteDraftQuote = (
+  id: number
+): Effect.Effect<boolean, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const deleted = yield* Effect.promise(() =>
+      db
+        .delete(quotes)
+        .where(and(eq(quotes.id, id), eq(quotes.status, "draft")))
+        .returning({ id: quotes.id })
+    )
+    return deleted.length > 0
+  })
