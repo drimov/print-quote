@@ -1,12 +1,13 @@
 import { getTableName, is, sql } from "drizzle-orm"
 import { PgTable } from "drizzle-orm/pg-core"
-import { Effect, Layer } from "effect"
+import { DateTime, Effect, Layer } from "effect"
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 
 import { Database, openDatabase, type Db } from "@/data/database"
-import { resetDatabase } from "@/data/reset"
+import { assertResettable, resetDatabase, reseedDatabase } from "@/data/reset"
 import * as schema from "@/data/schema"
-import { seedDatabase } from "@/data/seed"
+import { idOf, quoteScenarios, seedDatabase } from "@/data/seed"
+import { quoteSettingsSeed } from "@/data/settings.seed"
 import { getDashboard } from "@/services/dashboard.service"
 import { listProducts } from "@/services/products.service"
 import { listQuotes } from "@/services/quotes.service"
@@ -95,5 +96,82 @@ describe("reset", () => {
       sql`select count(*) from drizzle.__drizzle_migrations`
     )
     expect(Number(migrations.rows[0]?.count)).toBeGreaterThan(0)
+  })
+})
+
+describe("reseed", () => {
+  it("leaves the database as it was when the seed fails midway", async () => {
+    await resetDatabase(db)
+    await seedDatabase(db)
+    const before = await rowCounts()
+
+    await expect(
+      reseedDatabase(db, async (tx) => {
+        await seedDatabase(tx)
+        throw new Error("seed failed")
+      })
+    ).rejects.toThrow("seed failed")
+
+    expect(await rowCounts()).toEqual(before)
+  })
+})
+
+describe("reset guard", () => {
+  const test = "postgres://u:p@localhost:5432/print_test"
+
+  it("refuses the test database under another spelling of its host", () => {
+    expect(() =>
+      assertResettable("postgres://u:p@127.0.0.1/print_test", test)
+    ).toThrow("test database")
+  })
+
+  it("accepts another database of the same server", () => {
+    expect(() =>
+      assertResettable("postgres://u:p@localhost:5432/print_dev", test)
+    ).not.toThrow()
+  })
+
+  it("accepts the same name on another port", () => {
+    expect(() =>
+      assertResettable("postgres://u:p@localhost:5433/print_test", test)
+    ).not.toThrow()
+  })
+
+  it("refuses a database that is not local", () => {
+    expect(() =>
+      assertResettable("postgres://u:p@db.example.com:5432/print_dev", test)
+    ).toThrow("not a local database")
+  })
+})
+
+describe("seed moments", () => {
+  it("keeps the quotes of today in the current month just after midnight on the 1st", () => {
+    const { timeZone } = quoteSettingsSeed
+    const monthStart = DateTime.startOf(
+      DateTime.makeZonedUnsafe(new Date("2026-03-15T12:00:00Z"), { timeZone }),
+      "month"
+    )
+    const now = DateTime.toDateUtc(DateTime.add(monthStart, { minutes: 5 }))
+
+    const decided = quoteScenarios(now).flatMap((scenario) =>
+      scenario.decided &&
+      scenario.createdAt > new Date(now.getTime() - 3600e3 * 3)
+        ? [scenario.decided.at]
+        : []
+    )
+    expect(decided.length).toBeGreaterThan(0)
+    for (const at of decided)
+      expect(at.getTime()).toBeGreaterThanOrEqual(
+        DateTime.toEpochMillis(monthStart)
+      )
+  })
+})
+
+describe("seed names", () => {
+  it("names the missing entry instead of falling back to id 0", () => {
+    expect(idOf({ orange: 3 }, "orange", "spool")).toBe(3)
+    expect(() => idOf({ orange: 3 }, "ornage", "spool")).toThrow(
+      'The seed has no spool "ornage"'
+    )
   })
 })

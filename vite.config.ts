@@ -111,7 +111,7 @@ const config = defineConfig({
             {
               group: ["**/*.seed"],
               message:
-                "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
             }
           ]
         }
@@ -155,7 +155,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/data/**"],
@@ -248,7 +248,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/components/**", "@/routes/**"],
@@ -323,7 +323,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/components/**", "@/routes/**"],
@@ -369,7 +369,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/components/**", "@/routes/**"],
@@ -421,7 +421,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/components/**", "@/routes/**"],
@@ -551,7 +551,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/components/**", "@/routes/**"],
@@ -601,7 +601,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 }
               ]
             }

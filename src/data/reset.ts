@@ -19,16 +19,49 @@ export async function resetDatabase(db: Db) {
   )
 }
 
+// Empties then seeds in one transaction: a seed that fails midway leaves the
+// database as it was, never emptied and half filled.
+export async function reseedDatabase(db: Db, seed = seedDatabase) {
+  await db.transaction(async (tx) => {
+    // A transaction offers the same queries as the database.
+    const inTransaction = tx as unknown as Db
+    await resetDatabase(inTransaction)
+    await seed(inTransaction)
+  })
+}
+
+const localHosts = new Set(["localhost", "127.0.0.1", "::1", "[::1]"])
+
+// Host, port and database of a connection string; "localhost" and 127.0.0.1
+// are the same machine.
+function target(url: string) {
+  const { hostname, port, pathname } = new URL(url)
+  const host = hostname === "localhost" ? "127.0.0.1" : hostname
+  return { host, port: port || "5432", database: pathname }
+}
+
+// The reset only runs on a local database that is not the tests' one.
+export function assertResettable(url: string, testUrl?: string) {
+  const { host, port, database } = target(url)
+  if (!localHosts.has(host))
+    throw new Error(
+      `DATABASE_URL is not a local database (${host}): reset refused`
+    )
+  if (testUrl) {
+    const test = target(testUrl)
+    if (test.host === host && test.port === port && test.database === database)
+      throw new Error("DATABASE_URL is the test database: reset refused")
+  }
+}
+
 if (import.meta.main) {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error("DATABASE_URL is required")
   // The tests empty their own database: the reset never targets it.
-  if (url === process.env.TEST_DATABASE_URL)
-    throw new Error("DATABASE_URL is the test database: reset refused")
+  assertResettable(url, process.env.TEST_DATABASE_URL)
   const db = openDatabase(url)
   try {
-    await resetDatabase(db)
-    await seedDatabase(db)
+    await reseedDatabase(db)
   } finally {
     await db.$client.end()
   }
