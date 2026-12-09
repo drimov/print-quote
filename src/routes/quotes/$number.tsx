@@ -13,6 +13,7 @@ import {
   editQuoteLineFn,
   getQuoteFn,
   listQuoteChoicesFn,
+  recalculateQuoteFn,
   reviseQuoteFn,
   setLineMinutesFn
 } from "@/services/quotes.functions"
@@ -63,6 +64,7 @@ function QuoteDetail() {
       decideQuote={decideQuote}
       prints={prints}
       recordPrint={recordPrint}
+      recalculateQuote={recalculateQuote}
     />
   )
 }
@@ -94,3 +96,6 @@ const decideQuote = (number: string, decision: QuoteDecision) =>
 
 const recordPrint = (number: string, fields: PrintFields) =>
   recordPrintFn({ data: { number, ...fields } })
+
+const recalculateQuote = (number: string) =>
+  recalculateQuoteFn({ data: { number } })

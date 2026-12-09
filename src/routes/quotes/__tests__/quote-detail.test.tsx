@@ -165,6 +165,7 @@ const saving = {
   setLineMinutes: vi.fn(),
   sendQuote: vi.fn(),
   reviseQuote: vi.fn(),
+  recalculateQuote: vi.fn(),
   decideQuote: vi.fn()
 }
 
@@ -415,11 +416,16 @@ describe("QuoteDetailScreen", () => {
     const warning =
       "Stock de PETG Prusament orange insuffisant : 200 g nécessaires, 150 g en bobine."
 
-    expect(screen.getByRole("status").textContent).toBe(warning)
-    const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
-    fireEvent.click(bar.getByLabelText(warning))
+    // A spool of 150 g costs more per kg: the draft also offers « Recalculer ».
     expect(
-      await screen.findByText(warning, {
+      screen.getAllByRole("status").map((status) => status.textContent)
+    ).toContain(warning)
+    // The bar's warning starts with the stock's, then the settings'.
+    const first = (text: string) => text.startsWith(warning)
+    const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
+    fireEvent.click(bar.getByLabelText(first))
+    expect(
+      await screen.findByText(first, {
         selector: "[data-slot=popover-content]"
       })
     ).toBeTruthy()

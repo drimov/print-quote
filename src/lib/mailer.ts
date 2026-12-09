@@ -30,6 +30,16 @@ const notSent = <A>(effect: Effect.Effect<A, unknown>) =>
     Effect.asVoid
   )
 
+// The `from` string of Resend: a name holding a special character is quoted
+// (and its quotes and backslashes escaped), as nodemailer does for SMTP.
+const fromHeader = ({ name, address }: MailMessage["from"]) => {
+  if (!name) return address
+  const display = /[<>,;:@()[\]\\".]/.test(name)
+    ? `"${name.replace(/[\\"]/g, "\\$&")}"`
+    : name
+  return `${display} <${address}>`
+}
+
 // Production: sends through the Resend API with the key of RESEND_API_KEY.
 const resendMailer = (apiKey: Redacted.Redacted<string>): MailerShape => {
   const resend = new Resend(Redacted.value(apiKey))
@@ -39,7 +49,7 @@ const resendMailer = (apiKey: Redacted.Redacted<string>): MailerShape => {
         Effect.tryPromise({
           try: () =>
             resend.emails.send({
-              from: from.name ? `${from.name} <${from.address}>` : from.address,
+              from: fromHeader(from),
               to,
               subject,
               text,
