@@ -1,0 +1,124 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5e0cca44-fa26-4f7d-b59d-2c1f4049d173",
+  "prevIds": [
+    "65ba16c4-daa1-4f23-91e2-789b6508fdfd"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "quotes",
+        "cancelledAt"
+      ],
+      "writes": [
+        "s|col|public.quotes.cancelledAt",
+        "n|col|public.quotes.cancelledAt",
+        "e|col|public.quotes.cancelledAt"
+      ],
+      "reads": [
+        "n|tbl|public.quotes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "quotes",
+        "replacedById"
+      ],
+      "writes": [
+        "s|col|public.quotes.replacedById",
+        "n|col|public.quotes.replacedById",
+        "e|col|public.quotes.replacedById"
+      ],
+      "reads": [
+        "n|tbl|public.quotes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "quotes"
+      ],
+      "writes": [
+        "s|fk|public.quotes.quotes_replacedById_quotes_id_fkey",
+        "n|fk|public.quotes.quotes_replacedById_quotes_id_fkey",
+        "e|fk|public.quotes.quotes_replacedById_quotes_id_fkey",
+        "n|con|public.quotes.quotes_replacedById_quotes_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.quotes",
+        "n|sch|public",
+        "n|tbl|public.quotes",
+        "n|sch|public",
+        "n|col|public.quotes.replacedById",
+        "n|col|public.quotes.id",
+        "e|uniqueness|public.quotes.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quotes",
+        "name": "cancelledAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quotes",
+        "name": "replacedById",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quotes",
+        "name": "quotes_replacedById_quotes_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "replacedById"
+        ],
+        "schemaTo": "public",
+        "tableTo": "quotes",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

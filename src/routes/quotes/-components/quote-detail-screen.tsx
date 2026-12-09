@@ -60,7 +60,15 @@ type Action = {
   dialog?: DialogName
   // The answer of the client it marks.
   decision?: QuoteDecision
+  // Modifies the sent quote into a new draft.
+  revise?: true
 }
+
+// Modifies a sent quote (reviseQuoteFn): the number of its draft copy, or the
+// tag of its error.
+export type ReviseQuote = (
+  number: string
+) => Promise<Result<string, keyof typeof labels.errors>>
 
 // Marks a sent quote accepted or declined (decideQuoteFn): the month of the
 // decision ("2026-12"), or the tag of its error.
@@ -78,7 +86,7 @@ const actionsByStatus: Record<QuoteView["status"], Action[]> = {
   sent: [
     { label: "Marquer accepté", variant: "default", decision: "accepted" },
     { label: "Marquer refusé", variant: "outline", decision: "declined" },
-    { label: "Modifier", variant: "ghost" },
+    { label: "Modifier", variant: "ghost", revise: true },
     { label: "Renvoyer par email", variant: "ghost", dialog: "email" }
   ],
   accepted: [
@@ -123,7 +131,8 @@ export function QuoteDetailScreen({
   editQuoteLine,
   setLineMinutes,
   sendQuote,
-  decideQuote
+  decideQuote,
+  reviseQuote
 }: {
   quote: QuoteView
   // The line to open first, the one just added; the first line otherwise.
@@ -137,6 +146,7 @@ export function QuoteDetailScreen({
   setLineMinutes: SetLineMinutes
   sendQuote: SendQuote
   decideQuote: DecideQuote
+  reviseQuote: ReviseQuote
 }) {
   const currency = useCurrency()
   const router = useRouter()
@@ -154,10 +164,11 @@ export function QuoteDetailScreen({
     quote.lines.find((each) => each.id === selected) ?? quote.lines[0]
   const status = labels.status[quote.status]
   const close = () => setDialog(null)
-  const [deciding, setDeciding] = useState(false)
+  // An answer being marked, or the quote being modified.
+  const [running, setRunning] = useState(false)
 
   async function decide(decision: QuoteDecision) {
-    setDeciding(true)
+    setRunning(true)
     try {
       const decided = await decideQuote(quote.quoteNumber, decision)
       if (decided.ok)
@@ -169,14 +180,38 @@ export function QuoteDetailScreen({
     } catch {
       toast.error(unexpectedError)
     } finally {
-      setDeciding(false)
+      setRunning(false)
     }
   }
 
-  // Opens the dialog of an action, or marks the answer of the client.
+  // « Modifier » on a sent quote: it is cancelled, and its draft copy opens.
+  async function revise() {
+    setRunning(true)
+    try {
+      const revised = await reviseQuote(quote.quoteNumber)
+      if (revised.ok) {
+        toast.success(
+          `${quote.quoteNumber} annulé. Brouillon ${revised.value} créé pour le modifier, à renvoyer.`
+        )
+        await router.navigate({
+          to: "/quotes/$number",
+          params: { number: revised.value }
+        })
+      } else toast.error(labels.errors[revised.error])
+      await router.invalidate()
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  // Opens the dialog of an action, marks the answer of the client, or
+  // modifies the sent quote.
   const runAction = (action: Action) => {
     if (action.dialog) setDialog(action.dialog)
     else if (action.decision) void decide(action.decision)
+    else if (action.revise) void revise()
   }
   const primaryAction = actionsByStatus[quote.status][0]
   const warnings = quote.stockShortages.map(shortageText)
@@ -254,6 +289,21 @@ export function QuoteDetailScreen({
           {formatDay(quote.validUntil)}.
         </p>
       </header>
+
+      {quote.replacement && (
+        <output className="block rounded-lg border border-dashed border-status-cancelled px-3 py-2.5 font-semibold text-muted-foreground">
+          Annulé le {formatShortDay(quote.replacement.cancelledOn)} : remplacé
+          par{" "}
+          <Link
+            to="/quotes/$number"
+            params={{ number: quote.replacement.quoteNumber }}
+            className="text-foreground underline underline-offset-2"
+          >
+            {quote.replacement.quoteNumber}
+          </Link>
+          .
+        </output>
+      )}
 
       {warnings.map((warning) => (
         <output
@@ -400,7 +450,7 @@ export function QuoteDetailScreen({
               key={action.label}
               action={action}
               onRun={runAction}
-              disabled={deciding}
+              disabled={running}
             />
           ))}
         </aside>
@@ -432,7 +482,7 @@ export function QuoteDetailScreen({
             <ActionButton
               action={primaryAction}
               onRun={runAction}
-              disabled={deciding}
+              disabled={running}
               className="w-full md:max-w-70"
             />
           </div>
@@ -478,7 +528,9 @@ function ActionButton({
         action.variant === "outline" && "bg-card",
         className
       )}
-      disabled={disabled && action.decision !== undefined}
+      disabled={
+        disabled && (action.decision !== undefined || action.revise === true)
+      }
       onClick={() => onRun(action)}
     >
       {action.label}
