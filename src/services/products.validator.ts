@@ -1,5 +1,5 @@
 import { createInsertSchema } from "drizzle-orm/effect-schema"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
 import { products } from "@/data/schema"
 import type { CheckResult } from "@/services/settings.validator"
@@ -31,7 +31,8 @@ const laborMinutes = (schema: Schema.Number) =>
 
 // A new product, from its table (INTENT.md, Produit du catalogue): name
 // required, 80 characters at most; the sliced file of its plate's G-code; whole
-// labor minutes of 0 or more; a real margin in whole percent, from 0 to 95.
+// labor minutes of 0 or more; a real margin in whole percent, from 0 to 95. The
+// archiving time is left out: no form archives a product.
 export const newProductSchema = createInsertSchema(products, {
   name: (schema) =>
     schema.check(
@@ -61,11 +62,27 @@ export const newProductSchema = createInsertSchema(products, {
         { message: "La marge réelle va de 0 à 95 %." }
       )
     )
-})
+}).mapFields(Struct.omit(["archivedAt"]))
 
 export type NewProductFields = typeof newProductSchema.Type
 
 export const newProductValidator = Schema.toStandardSchemaV1(newProductSchema)
+
+// A product id: a whole number of the integer column (1 to 2 147 483 647).
+const productIdSchema = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: 2_147_483_647 })
+)
+
+export const productIdValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({ id: productIdSchema })
+)
+
+// An edited product: its id and the fields of the product form, its G-code
+// included.
+export const updateProductValidator = Schema.toStandardSchemaV1(
+  newProductSchema.mapFields(Struct.assign({ id: productIdSchema }))
+)
 
 // Checks the form before sending it: the message of each refused field, by field.
 export function checkProduct(input: unknown): CheckResult<NewProductFields> {

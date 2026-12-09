@@ -2,8 +2,9 @@ import { expect, test } from "@playwright/test"
 
 import { openPage } from "./helpers"
 
-// The products table is emptied by the global setup: these tests run one after
-// the other, the empty catalog first.
+// The products table is shared by the whole app (story 22's spec adds products
+// too): the empty catalog is checked in the screen tests only. These tests run
+// one after the other.
 test.describe.configure({ mode: "serial" })
 
 // A small OrcaSlicer G-code: PETG Prusament, 2 copies of phone-stand.stl, Voron 2.4 350.
@@ -17,19 +18,6 @@ const minuteLabels = [
   "Finition (par pièce), minutes",
   "Contrôle qualité (par pièce), minutes"
 ]
-
-test("with no product, the catalog invites to add one", async ({ page }) => {
-  await openPage(page, "/products")
-
-  await expect(
-    page.getByText(
-      "Aucun produit. Ajoutez-en un avec le G-code de son plateau et sa marge réelle."
-    )
-  ).toBeVisible()
-  await expect(
-    page.getByRole("button", { name: "Ajouter un produit" })
-  ).toBeVisible()
-})
 
 test("a product saved with its G-code and margin appears in the catalog with its print settings", async ({
   page
@@ -87,5 +75,6 @@ test("a product without a name, or with a margin above 95 %, is refused", async 
   ).toBeVisible()
   await expect(form.getByText("La marge réelle va de 0 à 95 %.")).toBeVisible()
   await form.getByRole("button", { name: "Annuler" }).click()
-  await expect(page.getByRole("article")).toHaveCount(1)
+  await expect(form).toBeHidden()
+  await expect(page.getByText("Produit ajouté.")).toHaveCount(0)
 })

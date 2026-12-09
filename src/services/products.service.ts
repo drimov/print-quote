@@ -1,18 +1,35 @@
-import { Effect } from "effect"
+import { DateTime, Effect } from "effect"
 
 import {
   addProduct as insertProduct,
-  listProducts as readProducts
+  archiveProduct as archiveProductRow,
+  listArchivedProducts as readArchivedProducts,
+  listProducts as readProducts,
+  restoreProduct as restoreProductRow,
+  updateProduct as writeProduct
 } from "@/data/products.repository"
 import type { NewProductFields } from "@/services/products.validator"
 
 // A product as the form and its server function check it.
 export type NewProduct = NewProductFields
+// An existing product, with its new values.
+export type ProductUpdate = NewProduct & { id: number }
+
+export type ArchivedProductRow = {
+  id: number
+  name: string
+  // The day it was archived, as "12 oct.".
+  archivedOn: string
+}
 
 // A product of the catalog, ready to show on its card.
 export type ProductRow = {
   id: number
   name: string
+  // The sliced file of its plate's G-code, and the name of the file read: the
+  // edit form starts from them.
+  slicedFileId: number
+  fileName: string
   // Material and brand of the G-code's filament ("PETG Prusament"): the spool
   // is chosen on the quote line.
   filament: string
@@ -27,14 +44,23 @@ export type ProductRow = {
   layerHeightMicrons: number
   infillPercent: number
   wallLoops: number
+  // The labor minutes of each step, as saved.
+  designMinutes: number
+  slicerMinutes: number
+  launchMinutes: number
+  removalMinutes: number
+  finishingMinutes: number
+  qualityMinutes: number
   realMarginPercent: number
 }
 
-// The catalog, in the order the products were added.
+// The catalog, without the archived products, in the order they were added.
 export const listProducts = Effect.map(readProducts, (products) =>
   products.map(({ slicedFile: file, ...product }): ProductRow => ({
     id: product.id,
     name: product.name,
+    slicedFileId: product.slicedFileId,
+    fileName: file.fileName,
     filament: `${file.material} ${file.brand}`,
     gramsPerPieceHundredths: Math.round(
       file.filamentHundredthsGrams / file.copies
@@ -45,9 +71,45 @@ export const listProducts = Effect.map(readProducts, (products) =>
     layerHeightMicrons: file.layerHeightMicrons,
     infillPercent: file.infillPercent,
     wallLoops: file.wallLoops,
+    designMinutes: product.designMinutes,
+    slicerMinutes: product.slicerMinutes,
+    launchMinutes: product.launchMinutes,
+    removalMinutes: product.removalMinutes,
+    finishingMinutes: product.finishingMinutes,
+    qualityMinutes: product.qualityMinutes,
     realMarginPercent: product.realMarginPercent
   }))
 )
 
 // Adds a product to the catalog; gives back its id.
 export const addProduct = (input: NewProduct) => insertProduct(input)
+
+// Replaces a product's name, G-code, minutes and margin: the next quotes take
+// the new values (story 23: a quote keeps the values it was made with).
+export const updateProduct = ({ id, ...fields }: ProductUpdate) =>
+  writeProduct(id, fields)
+
+// Takes a product out of the catalog now: it is archived, its row stays.
+export const archiveProduct = ({ id }: { id: number }) =>
+  Effect.flatMap(DateTime.now, (now) =>
+    archiveProductRow(id, DateTime.toDateUtc(now))
+  )
+
+export const restoreProduct = ({ id }: { id: number }) => restoreProductRow(id)
+
+// Dates are shown in the workshop's time zone: Europe/Paris, the default of
+// INTENT.md, until the time zone setting exists.
+const archivingDay = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Europe/Paris"
+})
+
+// The archives, the latest archived product first.
+export const listArchivedProducts = Effect.map(readArchivedProducts, (rows) =>
+  rows.map((product): ArchivedProductRow => ({
+    id: product.id,
+    name: product.name,
+    archivedOn: archivingDay.format(product.archivedAt)
+  }))
+)
