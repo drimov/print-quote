@@ -42,6 +42,12 @@ describe("checkProduct", () => {
     })
   })
 
+  it("refuses a name made only of spaces", () => {
+    expect(errorsOf({ ...product, name: "   " })).toEqual({
+      name: "Le nom est obligatoire, 80 caractères au plus."
+    })
+  })
+
   it("accepts a name of 80 characters and refuses one of 81", () => {
     expect(checkProduct({ ...product, name: "a".repeat(80) }).ok).toBe(true)
     expect(errorsOf({ ...product, name: "a".repeat(81) })).toEqual({
