@@ -67,18 +67,11 @@ export function QuoteLinePanel({ line }: { line: QuoteLine }) {
             />
           </QuoteField>
           <QuoteField id="l-other" label="Autres coûts" className={wideField}>
-            <span className="flex min-w-0 gap-1.5">
-              <FieldInput
-                aria-label="Libellé des autres coûts"
-                placeholder="Libellé, ex. inserts laiton"
-                className="min-w-0 font-normal"
-              />
-              <FieldInput
-                id="l-other"
-                defaultValue="0,00 €"
-                className="w-22.5 flex-none"
-              />
-            </span>
+            <FieldInput
+              id="l-other"
+              defaultValue="0,00 €"
+              className="max-w-30 justify-self-end"
+            />
           </QuoteField>
         </div>
         <dl className="flex flex-col text-sm">
@@ -134,27 +127,35 @@ export function QuoteLinePanel({ line }: { line: QuoteLine }) {
         </Table>
       </div>
 
-      <section className="rounded-lg border border-border bg-card">
-        <h3 className="bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">
+      <section
+        aria-labelledby="labor-title"
+        className="rounded-lg border border-border bg-card"
+      >
+        <h3
+          id="labor-title"
+          className="bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground"
+        >
           Main-d’œuvre, par étape
         </h3>
-        {line.laborSteps.map((step) => (
-          <div
-            key={step.label}
-            className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-t border-border px-3 py-2 text-sm"
-          >
-            <span className="min-w-0">{step.label}</span>
-            <span className="text-right font-semibold whitespace-nowrap tabular-nums">
-              {step.amount}
-            </span>
-            <span className="col-span-full flex items-center gap-1.5 text-[13px] text-muted-foreground">
-              <FieldInput
-                aria-label={`Minutes, ${step.label}`}
-                defaultValue={step.minutes}
-                className="h-7 w-19"
-              />
-              à {step.rate}
-            </span>
+        {line.laborGroups.map((group) => (
+          <div key={group.title}>
+            <h4 className="mt-1.5 px-3 py-1.5 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase">
+              {group.title}
+            </h4>
+            {group.steps.map((step) => (
+              <div
+                key={step.label}
+                className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-t border-border px-3 py-2 text-sm"
+              >
+                <span className="min-w-0">{step.label}</span>
+                <span className="text-right font-semibold whitespace-nowrap tabular-nums">
+                  {step.amount}
+                </span>
+                <span className="col-span-full text-[13px] text-muted-foreground tabular-nums">
+                  {step.minutes} à {step.rate}
+                </span>
+              </div>
+            ))}
           </div>
         ))}
       </section>

@@ -1,10 +1,23 @@
 import type { FormFieldData } from "@/routes/-components/form-dialog"
 
+export type LaborStepSetting = {
+  label: string
+  minutesId: string
+  minutes: string
+  rateId: string
+  rate: string
+}
+
+// Steps of one frequency: once per batch, per plate or per piece.
+export type LaborStepGroup = { title: string; steps: LaborStepSetting[] }
+
 export type SettingGroup = {
   title: string
   // Labels above the fields (the PDF header) instead of on their left.
   stacked: boolean
   fields: FormFieldData[]
+  // Minutes and rate of each labor step, when the group sets them.
+  laborSteps: LaborStepGroup[] | null
   note: string | null
   legalNotice: string | null
 }
@@ -21,6 +34,19 @@ const field = (id: string, label: string, value: string): FormFieldData => ({
   value
 })
 
+const step = (
+  index: number,
+  label: string,
+  minutes: string,
+  rate: string
+): LaborStepSetting => ({
+  label,
+  minutesId: `s-m${index}`,
+  minutes,
+  rateId: `s-r${index}`,
+  rate
+})
+
 const group = (
   title: string,
   fields: FormFieldData[],
@@ -29,6 +55,7 @@ const group = (
   title,
   fields,
   stacked: false,
+  laborSteps: null,
   note: null,
   legalNotice: null,
   ...extra
@@ -66,14 +93,30 @@ export const settingsFixture: SettingsData = {
         note: "Soit 1,40 € ajoutés par heure d’impression (280,50 € ÷ 200 h)."
       }
     ),
-    group("Main-d’œuvre, taux horaire par étape", [
-      field("s-l1", "Design et réparation (par lot)", "30 €/h"),
-      field("s-l2", "Préparation dans le slicer (par lot)", "30 €/h"),
-      field("s-l3", "Lancement (par plateau)", "30 €/h"),
-      field("s-l4", "Retrait et supports (par pièce)", "30 €/h"),
-      field("s-l5", "Finition (par pièce)", "30 €/h"),
-      field("s-l6", "Contrôle qualité (par pièce)", "60 €/h")
-    ]),
+    group("Main-d’œuvre par étape", [], {
+      laborSteps: [
+        {
+          title: "Une fois par lot",
+          steps: [
+            step(0, "Design et réparation", "0 min", "30 €/h"),
+            step(1, "Préparation dans le slicer", "10 min", "30 €/h")
+          ]
+        },
+        {
+          title: "À chaque plateau",
+          steps: [step(2, "Lancement", "5 min", "30 €/h")]
+        },
+        {
+          title: "À chaque pièce",
+          steps: [
+            step(3, "Retrait et supports", "3 min", "30 €/h"),
+            step(4, "Finition", "5 min", "30 €/h"),
+            step(5, "Contrôle qualité", "2 min", "60 €/h")
+          ]
+        }
+      ],
+      note: "Les minutes servent pour une pièce ponctuelle ; un produit du catalogue a les siennes."
+    }),
     group("Électricité et consommables", [
       field("s-kwh", "Prix du kWh", "0,1948 €"),
       field("s-cons", "Consommables (colle, alcool…) par heure", "0,10 €")

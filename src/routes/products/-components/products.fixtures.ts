@@ -9,6 +9,8 @@ export type Product = {
   printer: string
   plateTime: string
   copiesPerPlate: number
+  // Layer height, infill, walls.
+  settings: string
   realMargin: string
   unitPrice: string
 }
@@ -62,6 +64,7 @@ export const productsFixture: ProductsData = {
       printer: "Voron 2.4 350",
       plateTime: "1 h 13",
       copiesPerPlate: 1,
+      settings: "0,20 mm · 25 % · 4 parois",
       realMargin: "33 %",
       unitPrice: "20,28 €"
     },
@@ -73,6 +76,7 @@ export const productsFixture: ProductsData = {
       printer: "Voron 2.4 350",
       plateTime: "3 h 12",
       copiesPerPlate: 2,
+      settings: "0,20 mm · 15 % · 3 parois",
       realMargin: "50 %",
       unitPrice: "29,39 €"
     },
@@ -84,6 +88,7 @@ export const productsFixture: ProductsData = {
       printer: "Voron 2.4 350",
       plateTime: "6 h 30",
       copiesPerPlate: 1,
+      settings: "0,16 mm · 30 % · 4 parois",
       realMargin: "70 %",
       unitPrice: "136,47 €"
     },
@@ -95,6 +100,7 @@ export const productsFixture: ProductsData = {
       printer: "Voron 2.4 350",
       plateTime: "5 h 48",
       copiesPerPlate: 1,
+      settings: "0,16 mm · 40 % · 5 parois",
       realMargin: "89 %",
       unitPrice: "340,21 €"
     }

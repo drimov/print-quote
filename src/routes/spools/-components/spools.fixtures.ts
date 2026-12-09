@@ -1,5 +1,6 @@
 import type { FormFieldData } from "@/routes/-components/form-dialog"
 import type { ArchivedItem } from "@/routes/-components/list-page-header"
+import type { Swatch } from "@/routes/-components/spool-form-dialog"
 
 export type Spool = {
   id: string
@@ -13,9 +14,9 @@ export type Spool = {
   pricePerKg: string
   alertThreshold: string
   belowThreshold: boolean
+  // Values the edit form opens with, by field id.
+  formValues: Record<string, string>
 }
-
-export type Swatch = { hex: string; label: string }
 
 export type SpoolsData = {
   spools: Spool[]
@@ -31,12 +32,14 @@ const archived: ArchivedItem[] = [
   { name: "PLA Sunlu rouge", note: "vide, archivée le 2 déc." }
 ]
 
-const spoolForm: FormFieldData[] = [
+export const spoolForm: FormFieldData[] = [
+  { id: "f-mat", label: "Matériau", maxLength: 80, placeholder: "PETG" },
+  { id: "f-brand", label: "Marque", maxLength: 80, placeholder: "Prusament" },
   {
-    id: "f-ref",
-    label: "Matériau, marque, nom de couleur",
+    id: "f-colname",
+    label: "Nom de la couleur",
     maxLength: 80,
-    placeholder: "PETG Prusament orange"
+    placeholder: "orange"
   },
   { id: "f-net", label: "Poids net de filament", value: "1 000 g" },
   { id: "f-price", label: "Prix d’achat", placeholder: "29,99 €" },
@@ -59,7 +62,7 @@ const weighingForm: FormFieldData[] = [
   { id: "f-t", label: "Poids de la bobine vide", value: "210 g" }
 ]
 
-const swatches: Swatch[] = [
+export const swatches: Swatch[] = [
   { hex: "#f4f4f0", label: "Blanc" },
   { hex: "#2b2b33", label: "Noir" },
   { hex: "#8b8f93", label: "Gris" },
@@ -76,7 +79,7 @@ const swatches: Swatch[] = [
 
 const spool = (
   id: string,
-  filamentReference: string,
+  [material, brand, colorName]: [string, string, string],
   color: string,
   remaining: string,
   remainingWidth: string,
@@ -85,7 +88,7 @@ const spool = (
   belowThreshold = false
 ): Spool => ({
   id,
-  filamentReference,
+  filamentReference: `${material} ${brand} ${colorName}`,
   color,
   location,
   remaining,
@@ -93,14 +96,15 @@ const spool = (
   netWeight: "1 000 g",
   pricePerKg,
   alertThreshold: "150 g",
-  belowThreshold
+  belowThreshold,
+  formValues: { "f-mat": material, "f-brand": brand, "f-colname": colorName }
 })
 
 export const spoolsFixture: SpoolsData = {
   spools: [
     spool(
       "s1",
-      "ASA Polymaker noir",
+      ["ASA", "Polymaker", "noir"],
       "#1c1e20",
       "410 g",
       "41%",
@@ -109,7 +113,7 @@ export const spoolsFixture: SpoolsData = {
     ),
     spool(
       "s2",
-      "ABS Artillery turquoise",
+      ["ABS", "Artillery", "turquoise"],
       "#26a69a",
       "642 g",
       "64.2%",
@@ -118,7 +122,7 @@ export const spoolsFixture: SpoolsData = {
     ),
     spool(
       "s3",
-      "PETG Prusament noir galaxie",
+      ["PETG", "Prusament", "noir galaxie"],
       "#2b2b33",
       "118 g",
       "11.8%",
@@ -128,7 +132,7 @@ export const spoolsFixture: SpoolsData = {
     ),
     spool(
       "s4",
-      "PETG Prusament noir galaxie",
+      ["PETG", "Prusament", "noir galaxie"],
       "#2b2b33",
       "1 000 g",
       "100%",
@@ -137,7 +141,7 @@ export const spoolsFixture: SpoolsData = {
     ),
     spool(
       "s5",
-      "PETG Prusament gris",
+      ["PETG", "Prusament", "gris"],
       "#8b8f93",
       "905 g",
       "90.5%",
@@ -146,7 +150,7 @@ export const spoolsFixture: SpoolsData = {
     ),
     spool(
       "s6",
-      "PLA Sunlu blanc",
+      ["PLA", "Sunlu", "blanc"],
       "#f4f4f0",
       "1 000 g",
       "100%",

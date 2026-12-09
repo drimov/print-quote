@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
-import { Layers } from "lucide-react"
+import { Layers, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
@@ -15,8 +15,15 @@ import type {
   QuoteDetail,
   QuoteStatus
 } from "@/routes/quotes/-components/quote-detail.fixtures"
-import { FieldInput, QuoteField } from "@/routes/quotes/-components/quote-field"
+import {
+  FieldInput,
+  OptionSelect,
+  QuoteField
+} from "@/routes/quotes/-components/quote-field"
 import { QuoteLinePanel } from "@/routes/quotes/-components/quote-line-panel"
+
+// Label above its control, across the whole width.
+const stacked = "grid-cols-1 gap-1"
 
 type DialogName = "email" | "pdf" | "print"
 
@@ -55,6 +62,7 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
   const line = quote.lines[selected] ?? quote.lines[0]
   const status = labels.status[quote.status]
   const close = () => setDialog(null)
+  const primaryAction = actionsByStatus[quote.status][0]
 
   return (
     <>
@@ -106,6 +114,22 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
       <div className="@container">
         <div className="grid items-start gap-4 @2xl:grid-cols-[minmax(0,1fr)_290px] @4xl:grid-cols-[300px_minmax(0,1fr)_290px]">
           <section className="flex min-w-0 flex-col gap-2.5 @2xl:col-span-full @4xl:col-span-1">
+            <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5">
+              <QuoteField id="q-client" label="Client" className={stacked}>
+                <OptionSelect
+                  id="q-client"
+                  options={[quote.clientName]}
+                  defaultValue={quote.clientName}
+                />
+              </QuoteField>
+              <QuoteField id="q-title" label="Objet" className={stacked}>
+                <FieldInput
+                  id="q-title"
+                  defaultValue={quote.subject}
+                  maxLength={80}
+                />
+              </QuoteField>
+            </div>
             <h2 className="font-heading text-base font-bold">Pièces</h2>
             {quote.lines.map((piece, index) => (
               <Button
@@ -188,23 +212,12 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
                   defaultValue={quote.adjustments.leadTime}
                 />
               </QuoteField>
-              <QuoteField
-                id="q-title"
-                label="Objet"
-                className="grid-cols-1 gap-1"
-              >
-                <FieldInput
-                  id="q-title"
-                  defaultValue={quote.subject}
-                  maxLength={80}
-                />
-              </QuoteField>
             </div>
           </section>
 
           {line && <QuoteLinePanel key={selected} line={line} />}
 
-          <aside className="order-first flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 @2xl:order-none">
+          <aside className="order-last flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 lg:sticky lg:top-0 @2xl:order-none">
             <div>
               <p className="text-[13px] text-muted-foreground">Total HT</p>
               <p className="font-heading text-[clamp(28px,8cqi,36px)] leading-tight font-bold whitespace-nowrap tabular-nums">
@@ -249,18 +262,11 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
               </dl>
             </div>
             {actionsByStatus[quote.status].map((action) => (
-              <Button
+              <ActionButton
                 key={action.label}
-                variant={action.variant}
-                size="lg"
-                className={cn(
-                  "font-semibold",
-                  action.variant === "outline" && "bg-card"
-                )}
-                onClick={() => action.dialog && setDialog(action.dialog)}
-              >
-                {action.label}
-              </Button>
+                action={action}
+                onOpen={setDialog}
+              />
             ))}
             {quote.prints.length > 0 && (
               <div className="flex flex-col gap-1 text-[13px]">
@@ -288,9 +294,77 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
         </div>
       </div>
 
+      {primaryAction && (
+        <section
+          aria-label="Résumé du devis"
+          className="sticky bottom-0 z-10 -mx-4 -mb-5 grid items-center gap-3 border-t border-border bg-card px-4 py-2.5 shadow-[0_-6px_18px_rgb(0_0_0/0.12)] sm:-mx-7 sm:-mb-6 sm:grid-cols-2 sm:px-5 lg:hidden"
+        >
+          <div className="flex min-w-0 flex-wrap items-center justify-around gap-x-2.5 gap-y-1.5 sm:justify-center sm:gap-x-4">
+            <div className="flex min-w-0 flex-col">
+              <span className="text-xs text-muted-foreground">Total HT</span>
+              <span className="font-heading text-[22px] leading-[1.1] font-bold whitespace-nowrap tabular-nums">
+                {quote.total}
+              </span>
+            </div>
+            <div className="flex flex-col px-2.5 py-1.5 pei-plate [--cut-size:8px] corner-cut">
+              <span className="text-[11px] font-semibold">Bénéfice net</span>
+              <span className="font-heading text-[15px] font-bold whitespace-nowrap tabular-nums">
+                {quote.netProfit} · {quote.realMargin}
+              </span>
+            </div>
+            {quote.issues && (
+              <span
+                title={quote.issues}
+                className="inline-flex cursor-help text-status-declined"
+              >
+                <TriangleAlert
+                  aria-hidden
+                  className="size-5"
+                  strokeWidth={2.2}
+                />
+                <span className="sr-only">{quote.issues}</span>
+              </span>
+            )}
+          </div>
+          <div className="flex min-w-0 justify-center">
+            <ActionButton
+              action={primaryAction}
+              onOpen={setDialog}
+              className="w-full sm:max-w-70"
+            />
+          </div>
+        </section>
+      )}
+
       <EmailDialog quote={quote} open={dialog === "email"} onClose={close} />
       <PdfDialog quote={quote} open={dialog === "pdf"} onClose={close} />
       <PrintDialog quote={quote} open={dialog === "print"} onClose={close} />
     </>
+  )
+}
+
+// One status action; the summary column and the bottom bar share it.
+function ActionButton({
+  action,
+  onOpen,
+  className
+}: {
+  action: Action
+  onOpen: (dialog: DialogName) => void
+  className?: string
+}) {
+  return (
+    <Button
+      variant={action.variant}
+      size="lg"
+      className={cn(
+        "font-semibold",
+        action.variant === "outline" && "bg-card",
+        className
+      )}
+      onClick={() => action.dialog && onOpen(action.dialog)}
+    >
+      {action.label}
+    </Button>
   )
 }

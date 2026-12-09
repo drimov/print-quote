@@ -23,6 +23,9 @@ export type LaborStep = {
   rate: string
 }
 
+// Steps of one frequency: once per batch, per plate or per piece.
+export type LaborGroup = { title: string; steps: LaborStep[] }
+
 export type QuoteLine = {
   name: string
   quantity: string
@@ -36,7 +39,7 @@ export type QuoteLine = {
   unitPrice: string
   costPrice: string
   costs: CostItem[]
-  laborSteps: LaborStep[]
+  laborGroups: LaborGroup[]
 }
 
 export type Figure = { label: string; value: string }
@@ -51,6 +54,8 @@ export type QuoteDetail = {
   settingsChanged: boolean
   stockWarning: string | null
   cancelNote: string | null
+  // What the summary bar's warning icon says: missing stock, or a draft to recalculate.
+  issues: string | null
   lines: QuoteLine[]
   adjustments: {
     rushSurcharge: string
@@ -89,6 +94,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
     settingsChanged: true,
     stockWarning: null,
     cancelNote: null,
+    issues: "Réglages modifiés depuis le calcul : à recalculer.",
     lines: [
       {
         name: "1-barrel-short",
@@ -139,36 +145,51 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             chart: "chart-5"
           }
         ],
-        laborSteps: [
+        laborGroups: [
           {
-            label: "Préparation dans le slicer (par lot)",
-            amount: "5,00 €",
-            minutes: "10 min",
-            rate: "30 €/h"
+            title: "Une fois par lot",
+            steps: [
+              {
+                label: "Préparation dans le slicer",
+                amount: "5,00 €",
+                minutes: "10 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Lancement (par plateau)",
-            amount: "2,50 €",
-            minutes: "5 min",
-            rate: "30 €/h"
+            title: "À chaque plateau",
+            steps: [
+              {
+                label: "Lancement",
+                amount: "2,50 €",
+                minutes: "5 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Retrait et supports (par pièce)",
-            amount: "1,00 €",
-            minutes: "2 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Finition (par pièce)",
-            amount: "1,50 €",
-            minutes: "3 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Contrôle qualité (par pièce)",
-            amount: "1,00 €",
-            minutes: "1 min",
-            rate: "60 €/h"
+            title: "À chaque pièce",
+            steps: [
+              {
+                label: "Retrait et supports",
+                amount: "1,00 €",
+                minutes: "2 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Finition",
+                amount: "1,50 €",
+                minutes: "3 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Contrôle qualité",
+                amount: "1,00 €",
+                minutes: "1 min",
+                rate: "60 €/h"
+              }
+            ]
           }
         ]
       }
@@ -239,6 +260,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
     settingsChanged: false,
     stockWarning: null,
     cancelNote: null,
+    issues: null,
     lines: [
       {
         name: "Gearbox MP7",
@@ -289,36 +311,51 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             chart: "chart-5"
           }
         ],
-        laborSteps: [
+        laborGroups: [
           {
-            label: "Préparation dans le slicer (par lot)",
-            amount: "7,50 €",
-            minutes: "15 min",
-            rate: "30 €/h"
+            title: "Une fois par lot",
+            steps: [
+              {
+                label: "Préparation dans le slicer",
+                amount: "7,50 €",
+                minutes: "15 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Lancement (par plateau)",
-            amount: "10,00 €",
-            minutes: "20 min",
-            rate: "30 €/h"
+            title: "À chaque plateau",
+            steps: [
+              {
+                label: "Lancement",
+                amount: "10,00 €",
+                minutes: "20 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Retrait et supports (par pièce)",
-            amount: "12,00 €",
-            minutes: "24 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Finition (par pièce)",
-            amount: "24,00 €",
-            minutes: "48 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Contrôle qualité (par pièce)",
-            amount: "20,00 €",
-            minutes: "20 min",
-            rate: "60 €/h"
+            title: "À chaque pièce",
+            steps: [
+              {
+                label: "Retrait et supports",
+                amount: "12,00 €",
+                minutes: "24 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Finition",
+                amount: "24,00 €",
+                minutes: "48 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Contrôle qualité",
+                amount: "20,00 €",
+                minutes: "20 min",
+                rate: "60 €/h"
+              }
+            ]
           }
         ]
       },
@@ -371,36 +408,51 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             chart: "chart-5"
           }
         ],
-        laborSteps: [
+        laborGroups: [
           {
-            label: "Préparation dans le slicer (par lot)",
-            amount: "5,00 €",
-            minutes: "10 min",
-            rate: "30 €/h"
+            title: "Une fois par lot",
+            steps: [
+              {
+                label: "Préparation dans le slicer",
+                amount: "5,00 €",
+                minutes: "10 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Lancement (par plateau)",
-            amount: "12,50 €",
-            minutes: "25 min",
-            rate: "30 €/h"
+            title: "À chaque plateau",
+            steps: [
+              {
+                label: "Lancement",
+                amount: "12,50 €",
+                minutes: "25 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Retrait et supports (par pièce)",
-            amount: "20,00 €",
-            minutes: "40 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Finition (par pièce)",
-            amount: "25,00 €",
-            minutes: "50 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Contrôle qualité (par pièce)",
-            amount: "20,00 €",
-            minutes: "20 min",
-            rate: "60 €/h"
+            title: "À chaque pièce",
+            steps: [
+              {
+                label: "Retrait et supports",
+                amount: "20,00 €",
+                minutes: "40 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Finition",
+                amount: "25,00 €",
+                minutes: "50 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Contrôle qualité",
+                amount: "20,00 €",
+                minutes: "20 min",
+                rate: "60 €/h"
+              }
+            ]
           }
         ]
       }
@@ -472,6 +524,8 @@ export const quoteDetails: Record<string, QuoteDetail> = {
     stockWarning:
       "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en bobine.",
     cancelNote: null,
+    issues:
+      "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en bobine.",
     lines: [
       {
         name: "Canon court classique",
@@ -522,36 +576,51 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             chart: "chart-5"
           }
         ],
-        laborSteps: [
+        laborGroups: [
           {
-            label: "Préparation dans le slicer (par lot)",
-            amount: "5,00 €",
-            minutes: "10 min",
-            rate: "30 €/h"
+            title: "Une fois par lot",
+            steps: [
+              {
+                label: "Préparation dans le slicer",
+                amount: "5,00 €",
+                minutes: "10 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Lancement (par plateau)",
-            amount: "100,00 €",
-            minutes: "200 min",
-            rate: "30 €/h"
+            title: "À chaque plateau",
+            steps: [
+              {
+                label: "Lancement",
+                amount: "100,00 €",
+                minutes: "3 h 20",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Retrait et supports (par pièce)",
-            amount: "40,00 €",
-            minutes: "80 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Finition (par pièce)",
-            amount: "60,00 €",
-            minutes: "120 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Contrôle qualité (par pièce)",
-            amount: "40,00 €",
-            minutes: "40 min",
-            rate: "60 €/h"
+            title: "À chaque pièce",
+            steps: [
+              {
+                label: "Retrait et supports",
+                amount: "40,00 €",
+                minutes: "1 h 20",
+                rate: "30 €/h"
+              },
+              {
+                label: "Finition",
+                amount: "60,00 €",
+                minutes: "2 h",
+                rate: "30 €/h"
+              },
+              {
+                label: "Contrôle qualité",
+                amount: "40,00 €",
+                minutes: "40 min",
+                rate: "60 €/h"
+              }
+            ]
           }
         ]
       }
@@ -622,6 +691,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
     settingsChanged: false,
     stockWarning: null,
     cancelNote: null,
+    issues: null,
     lines: [
       {
         name: "Support de lampe tactique",
@@ -672,42 +742,57 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             chart: "chart-5"
           }
         ],
-        laborSteps: [
+        laborGroups: [
           {
-            label: "Design et réparation (par lot)",
-            amount: "10,00 €",
-            minutes: "20 min",
-            rate: "30 €/h"
+            title: "Une fois par lot",
+            steps: [
+              {
+                label: "Design et réparation",
+                amount: "10,00 €",
+                minutes: "20 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Préparation dans le slicer",
+                amount: "5,00 €",
+                minutes: "10 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Préparation dans le slicer (par lot)",
-            amount: "5,00 €",
-            minutes: "10 min",
-            rate: "30 €/h"
+            title: "À chaque plateau",
+            steps: [
+              {
+                label: "Lancement",
+                amount: "2,50 €",
+                minutes: "5 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Lancement (par plateau)",
-            amount: "2,50 €",
-            minutes: "5 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Retrait et supports (par pièce)",
-            amount: "2,00 €",
-            minutes: "4 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Finition (par pièce)",
-            amount: "4,00 €",
-            minutes: "8 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Contrôle qualité (par pièce)",
-            amount: "2,00 €",
-            minutes: "2 min",
-            rate: "60 €/h"
+            title: "À chaque pièce",
+            steps: [
+              {
+                label: "Retrait et supports",
+                amount: "2,00 €",
+                minutes: "4 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Finition",
+                amount: "4,00 €",
+                minutes: "8 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Contrôle qualité",
+                amount: "2,00 €",
+                minutes: "2 min",
+                rate: "60 €/h"
+              }
+            ]
           }
         ]
       }
@@ -778,6 +863,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
     settingsChanged: false,
     stockWarning: null,
     cancelNote: "Annulé le 1 déc. : remplacé par D-20261201-01.",
+    issues: null,
     lines: [
       {
         name: "Canon court classique",
@@ -828,36 +914,51 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             chart: "chart-5"
           }
         ],
-        laborSteps: [
+        laborGroups: [
           {
-            label: "Préparation dans le slicer (par lot)",
-            amount: "5,00 €",
-            minutes: "10 min",
-            rate: "30 €/h"
+            title: "Une fois par lot",
+            steps: [
+              {
+                label: "Préparation dans le slicer",
+                amount: "5,00 €",
+                minutes: "10 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Lancement (par plateau)",
-            amount: "75,00 €",
-            minutes: "150 min",
-            rate: "30 €/h"
+            title: "À chaque plateau",
+            steps: [
+              {
+                label: "Lancement",
+                amount: "75,00 €",
+                minutes: "2 h 30",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Retrait et supports (par pièce)",
-            amount: "30,00 €",
-            minutes: "60 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Finition (par pièce)",
-            amount: "45,00 €",
-            minutes: "90 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Contrôle qualité (par pièce)",
-            amount: "30,00 €",
-            minutes: "30 min",
-            rate: "60 €/h"
+            title: "À chaque pièce",
+            steps: [
+              {
+                label: "Retrait et supports",
+                amount: "30,00 €",
+                minutes: "1 h",
+                rate: "30 €/h"
+              },
+              {
+                label: "Finition",
+                amount: "45,00 €",
+                minutes: "1 h 30",
+                rate: "30 €/h"
+              },
+              {
+                label: "Contrôle qualité",
+                amount: "30,00 €",
+                minutes: "30 min",
+                rate: "60 €/h"
+              }
+            ]
           }
         ]
       }
@@ -930,6 +1031,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
     settingsChanged: false,
     stockWarning: null,
     cancelNote: null,
+    issues: null,
     lines: [
       {
         name: "Gearbox Vector",
@@ -980,36 +1082,51 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             chart: "chart-5"
           }
         ],
-        laborSteps: [
+        laborGroups: [
           {
-            label: "Préparation dans le slicer (par lot)",
-            amount: "7,50 €",
-            minutes: "15 min",
-            rate: "30 €/h"
+            title: "Une fois par lot",
+            steps: [
+              {
+                label: "Préparation dans le slicer",
+                amount: "7,50 €",
+                minutes: "15 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Lancement (par plateau)",
-            amount: "5,00 €",
-            minutes: "10 min",
-            rate: "30 €/h"
+            title: "À chaque plateau",
+            steps: [
+              {
+                label: "Lancement",
+                amount: "5,00 €",
+                minutes: "10 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Retrait et supports (par pièce)",
-            amount: "6,00 €",
-            minutes: "12 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Finition (par pièce)",
-            amount: "15,00 €",
-            minutes: "30 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Contrôle qualité (par pièce)",
-            amount: "10,00 €",
-            minutes: "10 min",
-            rate: "60 €/h"
+            title: "À chaque pièce",
+            steps: [
+              {
+                label: "Retrait et supports",
+                amount: "6,00 €",
+                minutes: "12 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Finition",
+                amount: "15,00 €",
+                minutes: "30 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Contrôle qualité",
+                amount: "10,00 €",
+                minutes: "10 min",
+                rate: "60 €/h"
+              }
+            ]
           }
         ]
       },
@@ -1062,42 +1179,57 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             chart: "chart-5"
           }
         ],
-        laborSteps: [
+        laborGroups: [
           {
-            label: "Design et réparation (par lot)",
-            amount: "15,00 €",
-            minutes: "30 min",
-            rate: "30 €/h"
+            title: "Une fois par lot",
+            steps: [
+              {
+                label: "Design et réparation",
+                amount: "15,00 €",
+                minutes: "30 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Préparation dans le slicer",
+                amount: "5,00 €",
+                minutes: "10 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Préparation dans le slicer (par lot)",
-            amount: "5,00 €",
-            minutes: "10 min",
-            rate: "30 €/h"
+            title: "À chaque plateau",
+            steps: [
+              {
+                label: "Lancement",
+                amount: "5,00 €",
+                minutes: "10 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Lancement (par plateau)",
-            amount: "5,00 €",
-            minutes: "10 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Retrait et supports (par pièce)",
-            amount: "6,00 €",
-            minutes: "12 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Finition (par pièce)",
-            amount: "9,00 €",
-            minutes: "18 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Contrôle qualité (par pièce)",
-            amount: "6,00 €",
-            minutes: "6 min",
-            rate: "60 €/h"
+            title: "À chaque pièce",
+            steps: [
+              {
+                label: "Retrait et supports",
+                amount: "6,00 €",
+                minutes: "12 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Finition",
+                amount: "9,00 €",
+                minutes: "18 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Contrôle qualité",
+                amount: "6,00 €",
+                minutes: "6 min",
+                rate: "60 €/h"
+              }
+            ]
           }
         ]
       }
@@ -1169,6 +1301,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
     settingsChanged: false,
     stockWarning: null,
     cancelNote: null,
+    issues: null,
     lines: [
       {
         name: "Silencieux",
@@ -1219,36 +1352,51 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             chart: "chart-5"
           }
         ],
-        laborSteps: [
+        laborGroups: [
           {
-            label: "Préparation dans le slicer (par lot)",
-            amount: "5,00 €",
-            minutes: "10 min",
-            rate: "30 €/h"
+            title: "Une fois par lot",
+            steps: [
+              {
+                label: "Préparation dans le slicer",
+                amount: "5,00 €",
+                minutes: "10 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Lancement (par plateau)",
-            amount: "32,50 €",
-            minutes: "65 min",
-            rate: "30 €/h"
+            title: "À chaque plateau",
+            steps: [
+              {
+                label: "Lancement",
+                amount: "32,50 €",
+                minutes: "1 h 05",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Retrait et supports (par pièce)",
-            amount: "50,00 €",
-            minutes: "100 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Finition (par pièce)",
-            amount: "62,50 €",
-            minutes: "125 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Contrôle qualité (par pièce)",
-            amount: "50,00 €",
-            minutes: "50 min",
-            rate: "60 €/h"
+            title: "À chaque pièce",
+            steps: [
+              {
+                label: "Retrait et supports",
+                amount: "50,00 €",
+                minutes: "1 h 40",
+                rate: "30 €/h"
+              },
+              {
+                label: "Finition",
+                amount: "62,50 €",
+                minutes: "2 h 05",
+                rate: "30 €/h"
+              },
+              {
+                label: "Contrôle qualité",
+                amount: "50,00 €",
+                minutes: "50 min",
+                rate: "60 €/h"
+              }
+            ]
           }
         ]
       }
@@ -1319,6 +1467,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
     settingsChanged: false,
     stockWarning: null,
     cancelNote: null,
+    issues: null,
     lines: [
       {
         name: "Engrenage de mixeur",
@@ -1369,42 +1518,57 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             chart: "chart-5"
           }
         ],
-        laborSteps: [
+        laborGroups: [
           {
-            label: "Design et réparation (par lot)",
-            amount: "12,50 €",
-            minutes: "25 min",
-            rate: "30 €/h"
+            title: "Une fois par lot",
+            steps: [
+              {
+                label: "Design et réparation",
+                amount: "12,50 €",
+                minutes: "25 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Préparation dans le slicer",
+                amount: "2,50 €",
+                minutes: "5 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Préparation dans le slicer (par lot)",
-            amount: "2,50 €",
-            minutes: "5 min",
-            rate: "30 €/h"
+            title: "À chaque plateau",
+            steps: [
+              {
+                label: "Lancement",
+                amount: "2,50 €",
+                minutes: "5 min",
+                rate: "30 €/h"
+              }
+            ]
           },
           {
-            label: "Lancement (par plateau)",
-            amount: "2,50 €",
-            minutes: "5 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Retrait et supports (par pièce)",
-            amount: "0,50 €",
-            minutes: "1 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Finition (par pièce)",
-            amount: "1,00 €",
-            minutes: "2 min",
-            rate: "30 €/h"
-          },
-          {
-            label: "Contrôle qualité (par pièce)",
-            amount: "1,00 €",
-            minutes: "1 min",
-            rate: "60 €/h"
+            title: "À chaque pièce",
+            steps: [
+              {
+                label: "Retrait et supports",
+                amount: "0,50 €",
+                minutes: "1 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Finition",
+                amount: "1,00 €",
+                minutes: "2 min",
+                rate: "30 €/h"
+              },
+              {
+                label: "Contrôle qualité",
+                amount: "1,00 €",
+                minutes: "1 min",
+                rate: "60 €/h"
+              }
+            ]
           }
         ]
       }

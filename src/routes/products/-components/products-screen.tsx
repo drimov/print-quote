@@ -69,6 +69,9 @@ function ProductCard({ product }: { product: Product }) {
         {product.printer}, plateau de {product.plateTime} pour{" "}
         {product.copiesPerPlate} pièce(s)
       </p>
+      <p className="text-[13px] text-muted-foreground">
+        Réglages : {product.settings}
+      </p>
       <div className="flex justify-between gap-2 border-t pt-2 text-sm">
         <span className="text-muted-foreground">Marge réelle</span>
         <span className="font-bold whitespace-nowrap tabular-nums">
