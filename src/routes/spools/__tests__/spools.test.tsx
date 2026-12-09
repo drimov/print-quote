@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { renderScreen } from "@/__tests__/render-screen"
 import { fakeSpoolRows, resetSpoolsFake } from "@/data/spool.repository.fake"
 import { SpoolsScreen } from "@/routes/spools/-components/spools-screen"
-import { addSpool, listSpools, type SpoolInput } from "@/services/spool.service"
+import {
+  addSpool,
+  listSpools,
+  weighSpool,
+  type SpoolInput,
+  type WeighingInput
+} from "@/services/spool.service"
 
 vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
 
@@ -37,10 +43,13 @@ const stock = [
 ]
 
 const save = vi.fn((input: SpoolInput) => run(addSpool(input)))
+const weigh = vi.fn((input: WeighingInput) => run(weighSpool(input)))
 
 async function renderSpools() {
   const spools = await run(listSpools)
-  return renderScreen(<SpoolsScreen spools={spools} addSpool={save} />)
+  return renderScreen(
+    <SpoolsScreen spools={spools} addSpool={save} weighSpool={weigh} />
+  )
 }
 
 const card = (name: string) => {
@@ -55,6 +64,12 @@ async function openNewSpool() {
   return within(screen.getByRole("dialog"))
 }
 
+async function openWeighing(name: string) {
+  fireEvent.click(card(name).getByRole("button", { name: "Peser" }))
+  expect(await screen.findByText("Peser une bobine")).toBeTruthy()
+  return within(screen.getByRole("dialog"))
+}
+
 function fill(
   dialog: ReturnType<typeof within>,
   values: Record<string, string>
@@ -66,6 +81,7 @@ function fill(
 beforeEach(() => {
   resetSpoolsFake(stock)
   save.mockClear()
+  weigh.mockClear()
   vi.spyOn(toast, "success").mockClear()
 })
 afterEach(cleanup)
@@ -319,17 +335,113 @@ describe("SpoolsScreen", () => {
     ).toBe("noir")
   })
 
-  it("opens the weighing form", async () => {
+  it("asks the empty spool weight at the first weighing", async () => {
     await renderSpools()
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Peser" })[0]!)
-    expect(await screen.findByText("Peser une bobine")).toBeTruthy()
-    expect(screen.getByLabelText("Poids pesé (bobine comprise)")).toBeTruthy()
-    const empty = screen.getByLabelText(
+    const dialog = await openWeighing("ABS Artillery turquoise")
+    expect(dialog.getByLabelText("Poids pesé (bobine comprise)")).toBeTruthy()
+    const empty = dialog.getByLabelText(
+      "Poids de la bobine vide"
+    ) as HTMLInputElement
+    expect(empty.value).toBe("")
+    expect(empty.placeholder).toBe("210 g")
+    expect(empty.readOnly).toBe(false)
+  })
+
+  it("refuses a weighing without the empty spool weight", async () => {
+    await renderSpools()
+
+    const dialog = await openWeighing("ABS Artillery turquoise")
+    fill(dialog, { "Poids pesé (bobine comprise)": "620 g" })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      await dialog.findByText("Poids obligatoire, par exemple 210 g.")
+    ).toBeTruthy()
+    expect(weigh).not.toHaveBeenCalled()
+  })
+
+  it("leaves 410 g after weighing 620 g with an empty spool of 210 g", async () => {
+    await renderSpools()
+
+    const dialog = await openWeighing("ABS Artillery turquoise")
+    fill(dialog, {
+      "Poids pesé (bobine comprise)": "620 g",
+      "Poids de la bobine vide": "210 g"
+    })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Stock recalé : poids pesé moins poids à vide."
+      )
+    )
+    expect(weigh).toHaveBeenCalledWith({
+      spoolId: 2,
+      weighedGrams: 620,
+      emptySpoolGrams: 210
+    })
+    cleanup()
+    await renderSpools()
+    expect(
+      card("ABS Artillery turquoise").getByText("410 g restants")
+    ).toBeTruthy()
+  })
+
+  it("prefills the empty spool weight with the last one kept, editable, and keeps the new one", async () => {
+    resetSpoolsFake(stock, [
+      {
+        id: 1,
+        spoolId: 2,
+        weighedGrams: 800,
+        emptySpoolGrams: 210,
+        weighedAt: new Date("2026-12-01T10:00:00Z")
+      }
+    ])
+    await renderSpools()
+
+    let dialog = await openWeighing("ABS Artillery turquoise")
+    const empty = dialog.getByLabelText(
       "Poids de la bobine vide"
     ) as HTMLInputElement
     expect(empty.value).toBe("210 g")
-    expect(empty.readOnly).toBe(false)
+    fill(dialog, {
+      "Poids pesé (bobine comprise)": "600 g",
+      "Poids de la bobine vide": "190 g"
+    })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(weigh).toHaveBeenCalledWith({
+      spoolId: 2,
+      weighedGrams: 600,
+      emptySpoolGrams: 190
+    })
+
+    cleanup()
+    await renderSpools()
+    dialog = await openWeighing("ABS Artillery turquoise")
+    expect(
+      (dialog.getByLabelText("Poids de la bobine vide") as HTMLInputElement)
+        .value
+    ).toBe("190 g")
+  })
+
+  it("flags a spool under its alert threshold after weighing", async () => {
+    await renderSpools()
+
+    const dialog = await openWeighing("ABS Artillery turquoise")
+    fill(dialog, {
+      "Poids pesé (bobine comprise)": "300 g",
+      "Poids de la bobine vide": "210 g"
+    })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled())
+
+    cleanup()
+    await renderSpools()
+    const abs = card("ABS Artillery turquoise")
+    expect(abs.getByText("90 g restants")).toBeTruthy()
+    expect(abs.getByText("à racheter")).toBeTruthy()
   })
 
   it("shows the empty state", async () => {
