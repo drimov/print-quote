@@ -1,0 +1,186 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b95b0f2b-0a7a-43dc-b0fc-8ad261d8d5b1",
+  "prevIds": [
+    "c3607f75-81ad-46d6-bb8b-73b98542afe7"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "weighings"
+      ],
+      "writes": [
+        "s|tbl|public.weighings",
+        "n|tbl|public.weighings",
+        "e|tbl|public.weighings",
+        "n|rel|public.weighings",
+        "n|type|public.weighings",
+        "n|rel|public.weighings_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "weighings"
+      ],
+      "writes": [
+        "s|fk|public.weighings.weighings_spoolId_spools_id_fkey",
+        "n|fk|public.weighings.weighings_spoolId_spools_id_fkey",
+        "e|fk|public.weighings.weighings_spoolId_spools_id_fkey",
+        "n|con|public.weighings.weighings_spoolId_spools_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.weighings",
+        "n|sch|public",
+        "n|tbl|public.spools",
+        "n|sch|public",
+        "n|col|public.weighings.spoolId",
+        "n|col|public.spools.id",
+        "e|uniqueness|public.spools.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "weighings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "weighings",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "weighings_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "weighings",
+        "name": "spoolId",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "weighings",
+        "name": "weighedGrams",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "weighings",
+        "name": "emptySpoolGrams",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "weighings",
+        "name": "weighedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "weighings",
+        "name": "weighings_spoolId_spools_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "spoolId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "spools",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "weighings",
+        "name": "weighings_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

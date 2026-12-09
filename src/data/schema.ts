@@ -1,4 +1,4 @@
-import { integer, pgTable, text } from "drizzle-orm/pg-core"
+import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core"
 
 // The workshop settings: a single row (id 1). Amounts in cents, durations in minutes.
 export const settings = pgTable("settings", {
@@ -52,4 +52,17 @@ export const spools = pgTable("spools", {
   netWeightGrams: integer().notNull().default(defaultNetWeightGrams),
   purchasePriceCents: integer().notNull(),
   alertThresholdGrams: integer().notNull().default(defaultAlertThresholdGrams)
+})
+
+// Each weighing of a spool: remaining = weighed weight - empty spool weight
+// (INTENT.md, Bobine). The last one sets the remaining weight; weighedAt orders
+// it against the prints recorded later. Weights in whole grams.
+export const weighings = pgTable("weighings", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  spoolId: integer()
+    .notNull()
+    .references(() => spools.id),
+  weighedGrams: integer().notNull(),
+  emptySpoolGrams: integer().notNull(),
+  weighedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 })

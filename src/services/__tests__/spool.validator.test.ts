@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { checkSpool, spoolName } from "@/services/spool.validator"
+import {
+  checkSpool,
+  checkWeighing,
+  spoolName
+} from "@/services/spool.validator"
 
 const valid = {
   material: "PETG",
@@ -89,5 +93,54 @@ describe("checkSpool", () => {
       ok: false,
       errors: { color: "Couleur invalide." }
     })
+  })
+})
+
+describe("checkWeighing", () => {
+  const weighing = { spoolId: 1, weighedGrams: 620, emptySpoolGrams: 210 }
+
+  it("accepts a weighed weight and an empty spool weight in grams", () => {
+    expect(checkWeighing(weighing)).toEqual({ ok: true, value: weighing })
+  })
+
+  it("accepts an empty spool of 0 g, and one as heavy as the weighed weight", () => {
+    expect(checkWeighing({ ...weighing, emptySpoolGrams: 0 }).ok).toBe(true)
+    expect(checkWeighing({ ...weighing, emptySpoolGrams: 620 }).ok).toBe(true)
+  })
+
+  it("asks the empty spool weight", () => {
+    const { spoolId, weighedGrams } = weighing
+    const result = checkWeighing({ spoolId, weighedGrams })
+    expect(result.ok).toBe(false)
+    expect(result.ok || result.errors.emptySpoolGrams).toBeTruthy()
+  })
+
+  it("refuses a weighed weight of 0", () => {
+    expect(checkWeighing({ ...weighing, weighedGrams: 0 })).toEqual({
+      ok: false,
+      errors: { weighedGrams: "Le poids pesé doit être supérieur à 0." }
+    })
+  })
+
+  it("refuses a negative empty spool weight", () => {
+    expect(checkWeighing({ ...weighing, emptySpoolGrams: -1 })).toEqual({
+      ok: false,
+      errors: { emptySpoolGrams: "Le poids de la bobine vide vaut 0 ou plus." }
+    })
+  })
+
+  it("refuses an empty spool heavier than the weighed weight", () => {
+    expect(checkWeighing({ ...weighing, emptySpoolGrams: 621 })).toEqual({
+      ok: false,
+      errors: {
+        emptySpoolGrams:
+          "La bobine vide ne peut pas peser plus que le poids pesé."
+      }
+    })
+  })
+
+  it("refuses weights that are not whole grams", () => {
+    const result = checkWeighing({ ...weighing, weighedGrams: 620.5 })
+    expect(result.ok).toBe(false)
   })
 })
