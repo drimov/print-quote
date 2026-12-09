@@ -72,7 +72,7 @@ function readForm(texts: Texts, currency: string) {
     priceCents: read(
       "priceCents",
       parseCents(texts.priceCents, currency),
-      "Montant invalide, par exemple 25 €."
+      `Montant invalide, par exemple ${formatCents(2500, currency)}.`
     ),
     lifetimeMinutes: read(
       "lifetimeMinutes",

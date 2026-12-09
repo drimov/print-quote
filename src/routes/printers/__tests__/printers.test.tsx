@@ -171,6 +171,19 @@ describe("PrintersScreen", () => {
     ).toBeTruthy()
   })
 
+  it("gives the examples of invalid amounts in the currency of the settings", async () => {
+    await renderPrinters("CHF")
+
+    const form = await openForm()
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      (await form.findAllByText("Montant invalide, par exemple 1 200,00 CHF."))
+        .length
+    ).toBeGreaterThan(0)
+    expect(form.queryByText(/€/)).toBeNull()
+  })
+
   it("warns about a part close to its end of life and one to change, only them", async () => {
     resetPrintersFake(
       [

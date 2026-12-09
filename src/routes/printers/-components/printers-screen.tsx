@@ -2,7 +2,12 @@ import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { toast } from "sonner"
 
-import { parseCents, parseMinutes, parseWholeNumber } from "@/lib/format"
+import {
+  formatCents,
+  parseCents,
+  parseMinutes,
+  parseWholeNumber
+} from "@/lib/format"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   FormDialog,
@@ -104,7 +109,7 @@ function readForm(texts: Texts, currency: string) {
     if (value === undefined) errors[name] = message
     return value ?? 0
   }
-  const amount = "Montant invalide, par exemple 1 200 €."
+  const amount = `Montant invalide, par exemple ${formatCents(120000, currency)}.`
   const values = {
     model: texts.model.trim(),
     purchasePriceCents: read(

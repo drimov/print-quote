@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
 import { fakeSpoolRows, resetSpoolsFake } from "@/data/spool.repository.fake"
+import { CurrencyProvider } from "@/routes/-components/currency"
 import { SpoolsScreen } from "@/routes/spools/-components/spools-screen"
 import {
   addSpool,
@@ -45,10 +46,12 @@ const stock = [
 const save = vi.fn((input: SpoolInput) => run(addSpool(input)))
 const weigh = vi.fn((input: WeighingInput) => run(weighSpool(input)))
 
-async function renderSpools() {
+async function renderSpools(currency = "EUR") {
   const spools = await run(listSpools)
   return renderScreen(
-    <SpoolsScreen spools={spools} addSpool={save} weighSpool={weigh} />
+    <CurrencyProvider currency={currency}>
+      <SpoolsScreen spools={spools} addSpool={save} weighSpool={weigh} />
+    </CurrencyProvider>
   )
 }
 
@@ -96,6 +99,28 @@ describe("SpoolsScreen", () => {
     expect(abs.getByText("sur 1 000 g")).toBeTruthy()
     expect(abs.getByText("18,90 € le kg, alerte sous 150 g")).toBeTruthy()
     expect(screen.getAllByRole("button", { name: "Peser" })).toHaveLength(3)
+  })
+
+  it("shows the prices in the currency of the settings", async () => {
+    await renderSpools("CHF")
+
+    expect(
+      card("ABS Artillery turquoise").getByText(
+        "18,90 CHF le kg, alerte sous 150 g"
+      )
+    ).toBeTruthy()
+  })
+
+  it("gives the example of an invalid price in the currency of the settings", async () => {
+    await renderSpools("CHF")
+
+    const dialog = await openNewSpool()
+    fill(dialog, { Matériau: "PETG", Marque: "Prusament", "Prix d’achat": "x" })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      await dialog.findByText("Montant invalide, par exemple 29,99 CHF.")
+    ).toBeTruthy()
   })
 
   it("lists the spools by name", async () => {

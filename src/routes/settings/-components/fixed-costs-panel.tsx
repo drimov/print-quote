@@ -58,7 +58,8 @@ function readForm(texts: Record<Field, string>, currency: string) {
   for (const field of costFields) {
     values[field.name] = parseCents(texts[field.name], currency)
     if (values[field.name] === undefined)
-      errors[field.name] = "Montant invalide, par exemple 150,00 €."
+      errors[field.name] =
+        `Montant invalide, par exemple ${formatCents(15000, currency)}.`
   }
   values.printMinutesPerMonth = parseMinutes(texts.printMinutesPerMonth)
   if (values.printMinutesPerMonth === undefined)
