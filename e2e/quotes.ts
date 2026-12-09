@@ -84,6 +84,15 @@ export async function saveSender(page: Page, sender: string) {
   await expect(page.getByText("En-tête enregistré.")).toBeVisible()
 }
 
+// Keeps the sender address of the settings, so as not to change the one
+// another spec checks (e2e/quotes-send.spec.ts); saves this one only when
+// there is none.
+export async function ensureSender(page: Page, sender: string) {
+  await openPage(page, "/settings")
+  const field = headerGroup(page).getByLabel("Email d’envoi")
+  if ((await field.inputValue()) === "") await saveSender(page, sender)
+}
+
 // Sends a draft to its client from its screen, with the prefilled email
 // (story 25); the quote is then sent.
 export async function sendDraftQuote(page: Page, quoteNumber: string) {
