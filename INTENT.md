@@ -57,7 +57,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 - En ajoutant une imprimante, l'outil propose les pièces d'usure habituelles avec un prix et une durée de vie indicatifs, que l'imprimeur corrige.
 - **Usure horaire** = somme, pour chaque pièce d'usure, de son prix / sa durée de vie. La part de la buse est multipliée par le coefficient d'usure du matériau imprimé.
 - L'imprimeur note chaque remplacement (date, prix). La durée de vie réelle d'une pièce = heures imprimées entre deux remplacements ; après plusieurs remplacements, leur moyenne remplace la valeur indicative.
-- L'outil prévient quand une pièce approche de sa fin de vie (heures restantes), sur la fiche de l'imprimante et au tableau de bord. Une pièce qui a dépassé sa durée de vie est signalée à changer.
+- L'outil prévient quand une pièce approche de sa fin de vie, quand il lui reste 10 % de sa durée de vie ou moins (heures restantes affichées), sur la fiche de l'imprimante et au tableau de bord. Une pièce qui a dépassé sa durée de vie est signalée à changer.
 - Une imprimante vendue s'archive.
 
 ### Bobine

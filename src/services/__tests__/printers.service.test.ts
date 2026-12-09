@@ -1,12 +1,21 @@
 import { Effect } from "effect"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
-import { resetPrintersFake } from "@/data/printers.repository.fake"
+import {
+  fakeWearPartRows,
+  resetPrintersFake
+} from "@/data/printers.repository.fake"
 import {
   addPrinter,
+  addWearPart,
+  deleteWearPart,
   hourlyDepreciationCents,
+  hourlyWearCents,
   listPrinters,
-  MissingLifetime
+  MissingLifetime,
+  MissingWearPartLifetime,
+  updateWearPart,
+  wearPartStatus
 } from "@/services/printers.service"
 
 vi.mock(
@@ -25,6 +34,22 @@ const voron = {
   powerWatts: 180,
   preheatMinutes: 10
 }
+
+const hours = (count: number) => count * 60
+const part = (name: string, euros: number, life: number, used: number) => ({
+  name,
+  priceCents: euros * 100,
+  lifetimeMinutes: hours(life),
+  usedMinutes: hours(used)
+})
+// The wear parts of the prototype's Voron.
+const voronParts = [
+  part("Buse", 12, 480, 455),
+  part("Plateau PEI", 45, 1500, 620),
+  part("Courroies", 30, 3000, 1840),
+  part("Ventilateurs", 25, 2000, 1210),
+  part("Hotend", 60, 4000, 2390)
+]
 
 beforeEach(() => resetPrintersFake())
 
@@ -58,24 +83,192 @@ describe("hourlyDepreciationCents", () => {
   })
 })
 
+describe("hourlyWearCents", () => {
+  it("adds up price / lifetime of each part: 0,09 € per hour for the prototype's Voron", () => {
+    expect(Effect.runSync(hourlyWearCents(voronParts))).toEqual(9)
+  })
+
+  it("rounds the sum once, not each part", () => {
+    // 0,4 + 0,4 cent per hour: 1 cent together, 0 for each part on its own.
+    const thin = { priceCents: 4, lifetimeMinutes: 600 }
+    expect(Effect.runSync(hourlyWearCents([thin]))).toEqual(0)
+    expect(Effect.runSync(hourlyWearCents([thin, thin]))).toEqual(1)
+  })
+
+  it("is 0 without any wear part", () => {
+    expect(Effect.runSync(hourlyWearCents([]))).toEqual(0)
+  })
+
+  it("fails with a typed MissingWearPartLifetime error for a part without a lifetime", () => {
+    const exit = Effect.runSyncExit(
+      hourlyWearCents([
+        voronParts[0]!,
+        { ...voronParts[1]!, lifetimeMinutes: 0 }
+      ])
+    )
+
+    expect(exit._tag).toBe("Failure")
+    expect(JSON.stringify(exit)).toContain("MissingWearPartLifetime")
+    expect(new MissingWearPartLifetime()._tag).toBe("MissingWearPartLifetime")
+  })
+})
+
+describe("wearPartStatus", () => {
+  it.each([
+    ["far from its lifetime", 0, "ok"],
+    ["just above 10 % of its lifetime left", 431, "ok"],
+    ["10 % of its lifetime left", 432, "endOfLife"],
+    ["444 h done out of 480 h", 444, "endOfLife"],
+    ["one hour left", 479, "endOfLife"],
+    ["its lifetime reached", 480, "toChange"],
+    ["its lifetime passed", 500, "toChange"]
+  ])("is %s → %s", (_case, used, status) => {
+    expect(
+      wearPartStatus({ lifetimeMinutes: hours(480), usedMinutes: hours(used) })
+    ).toBe(status)
+  })
+})
+
 describe("printers service", () => {
   it("has no printer before the first one is added", async () => {
     expect(await run(listPrinters)).toEqual([])
   })
 
   it("lists an added printer with its hourly depreciation", async () => {
-    await run(addPrinter(voron))
+    await run(addPrinter({ ...voron, wearParts: [] }))
 
     expect(await run(listPrinters)).toEqual([
-      { id: 1, ...voron, hourlyDepreciationCents: 19 }
+      {
+        id: 1,
+        ...voron,
+        hourlyDepreciationCents: 19,
+        hourlyWearCents: 0,
+        hourlyCostCents: 19,
+        wearParts: []
+      }
     ])
   })
 
-  it("shows no hourly depreciation for a printer without a lifetime", async () => {
+  it("shows no hourly depreciation nor cost for a printer without a lifetime", async () => {
     resetPrintersFake([{ ...voron, lifetimeMinutes: 0 }])
 
     expect(await run(listPrinters)).toEqual([
-      { id: 1, ...voron, lifetimeMinutes: 0, hourlyDepreciationCents: null }
+      {
+        id: 1,
+        ...voron,
+        lifetimeMinutes: 0,
+        hourlyDepreciationCents: null,
+        hourlyWearCents: 0,
+        hourlyCostCents: null,
+        wearParts: []
+      }
     ])
+  })
+
+  it("adds a printer with the wear parts kept from the usual ones", async () => {
+    await run(addPrinter({ ...voron, wearParts: voronParts.slice(0, 2) }))
+
+    expect(fakeWearPartRows()).toEqual([
+      { id: 1, printerId: 1, ...voronParts[0] },
+      { id: 2, printerId: 1, ...voronParts[1] }
+    ])
+  })
+
+  it("lists each printer with its wear parts, their state, its hourly wear and cost", async () => {
+    resetPrintersFake(
+      [voron, { ...voron, model: "Prusa MK4S" }],
+      [
+        ...voronParts.map((wearPart) => ({ printerId: 1, ...wearPart })),
+        { printerId: 2, ...part("Buse", 15, 500, 520) }
+      ]
+    )
+
+    const [first, second] = await run(listPrinters)
+
+    expect(first?.hourlyWearCents).toBe(9)
+    expect(first?.hourlyCostCents).toBe(28)
+    expect(
+      first?.wearParts.map(({ name, remainingMinutes, status }) => [
+        name,
+        remainingMinutes,
+        status
+      ])
+    ).toEqual([
+      ["Buse", hours(25), "endOfLife"],
+      ["Plateau PEI", hours(880), "ok"],
+      ["Courroies", hours(1160), "ok"],
+      ["Ventilateurs", hours(790), "ok"],
+      ["Hotend", hours(1610), "ok"]
+    ])
+    expect(second?.wearParts).toEqual([
+      {
+        id: 6,
+        printerId: 2,
+        ...part("Buse", 15, 500, 520),
+        remainingMinutes: hours(-20),
+        status: "toChange"
+      }
+    ])
+    expect(second?.hourlyWearCents).toBe(3)
+  })
+
+  it("shows no hourly wear nor cost when a wear part has no lifetime", async () => {
+    resetPrintersFake([voron], [{ printerId: 1, ...part("Buse", 12, 0, 0) }])
+
+    const [printer] = await run(listPrinters)
+
+    expect(printer?.hourlyWearCents).toBeNull()
+    expect(printer?.hourlyCostCents).toBeNull()
+  })
+
+  it("adds a wear part with 444 h done out of 480 h, close to its end of life", async () => {
+    resetPrintersFake([voron])
+
+    await run(addWearPart({ printerId: 1, ...part("Buse", 12, 480, 444) }))
+
+    const [printer] = await run(listPrinters)
+    expect(printer?.wearParts).toEqual([
+      {
+        id: 1,
+        printerId: 1,
+        ...part("Buse", 12, 480, 444),
+        remainingMinutes: hours(36),
+        status: "endOfLife"
+      }
+    ])
+  })
+
+  it("updates a wear part", async () => {
+    resetPrintersFake(
+      [voron],
+      voronParts.map((wearPart) => ({ printerId: 1, ...wearPart }))
+    )
+
+    await run(updateWearPart({ id: 1, ...part("Buse", 24, 480, 0) }))
+
+    expect(fakeWearPartRows()[0]).toEqual({
+      id: 1,
+      printerId: 1,
+      ...part("Buse", 24, 480, 0)
+    })
+  })
+
+  it("deletes a wear part, and the hourly wear is computed again", async () => {
+    resetPrintersFake(
+      [voron],
+      voronParts.map((wearPart) => ({ printerId: 1, ...wearPart }))
+    )
+
+    await run(deleteWearPart({ id: 1 }))
+
+    const [printer] = await run(listPrinters)
+    expect(printer?.wearParts.map(({ name }) => name)).toEqual([
+      "Plateau PEI",
+      "Courroies",
+      "Ventilateurs",
+      "Hotend"
+    ])
+    // 0,0925 − 0,025 = 0,0675 € per hour.
+    expect(printer?.hourlyWearCents).toBe(7)
   })
 })

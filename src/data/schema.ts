@@ -65,6 +65,20 @@ export const printers = pgTable("printers", {
   preheatMinutes: integer().notNull()
 })
 
+// The wear parts of a printer (nozzle, bed, belts…), removed with it. Price in
+// cents, lifetime and hours already done in minutes. The name's 80 characters
+// are checked by the form schema.
+export const wearParts = pgTable("wear_parts", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  printerId: integer()
+    .notNull()
+    .references(() => printers.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  priceCents: integer().notNull(),
+  lifetimeMinutes: integer().notNull(),
+  usedMinutes: integer().notNull()
+})
+
 // A new spool's filament weight and alert threshold when none is entered (INTENT.md, Bobine).
 export const defaultNetWeightGrams = 1000
 export const defaultAlertThresholdGrams = 150

@@ -33,6 +33,13 @@ export function formatMinutes(minutes: number) {
     : `${hours} h ${String(rest).padStart(2, "0")}`
 }
 
+// Hours done out of the lifetime: 26640, 28800 → "444 / 480 h";
+// 26670, 28800 → "444 h 30 / 480 h".
+export function formatUsage(usedMinutes: number, lifetimeMinutes: number) {
+  const used = formatMinutes(usedMinutes)
+  return `${usedMinutes % 60 === 0 ? used.slice(0, -2) : used} / ${formatMinutes(lifetimeMinutes)}`
+}
+
 // "200", "200 h", "200 h 30", "200h30", "0 h 45 min", "8 000 h" → minutes;
 // undefined otherwise.
 export function parseMinutes(text: string): number | undefined {

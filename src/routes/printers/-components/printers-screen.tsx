@@ -2,26 +2,35 @@ import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { toast } from "sonner"
 
-import {
-  formatCents,
-  formatMinutes,
-  formatWholeNumber,
-  parseCents,
-  parseMinutes,
-  parseWholeNumber
-} from "@/lib/format"
+import { parseCents, parseMinutes, parseWholeNumber } from "@/lib/format"
 import {
   FormDialog,
   FormField,
-  InlineField,
   type FormFieldData
 } from "@/routes/-components/form-dialog"
 import {
   EmptyPanel,
   ListPageHeader
 } from "@/routes/-components/list-page-header"
-import type { PrinterInput, PrinterView } from "@/services/printers.service"
-import { checkPrinter } from "@/services/printers.validator"
+import { PrinterCard } from "@/routes/printers/-components/printer-card"
+import {
+  initialUsualParts,
+  readUsualParts,
+  UsualWearParts
+} from "@/routes/printers/-components/usual-wear-parts"
+import { WearPartDialog } from "@/routes/printers/-components/wear-part-dialog"
+import type {
+  NewPrinterInput,
+  PrinterInput,
+  PrinterView,
+  WearPartInput,
+  WearPartUpdate,
+  WearPartView
+} from "@/services/printers.service"
+import {
+  checkPrinter,
+  type WearPartFields
+} from "@/services/printers.validator"
 
 type Field = keyof PrinterInput
 
@@ -132,43 +141,97 @@ function readForm(texts: Texts) {
   return checkPrinter(values)
 }
 
+// The wear part dialog: a new part for a printer, or the part to edit.
+type PartDialog =
+  | { printerId: number; part: null }
+  | { printerId: number; part: WearPartView }
+
 export function PrintersScreen({
   printers,
-  addPrinter
+  addPrinter,
+  addWearPart,
+  updateWearPart,
+  deleteWearPart
 }: {
   printers: PrinterView[]
-  addPrinter: (input: PrinterInput) => Promise<void>
+  addPrinter: (input: NewPrinterInput) => Promise<void>
+  addWearPart: (input: WearPartInput) => Promise<void>
+  updateWearPart: (input: WearPartUpdate) => Promise<void>
+  deleteWearPart: (input: { id: number }) => Promise<void>
 }) {
   const router = useRouter()
   const [formOpen, setFormOpen] = useState(false)
   const [texts, setTexts] = useState(emptyTexts)
   const [errors, setErrors] = useState<Errors>({})
+  const [usualParts, setUsualParts] = useState(initialUsualParts)
   const [saving, setSaving] = useState(false)
+  const [partDialog, setPartDialog] = useState<PartDialog | null>(null)
+  // Remounts the wear part form each time it opens, with its own values.
+  const [partDialogKey, setPartDialogKey] = useState(0)
+
+  // Runs a mutation: confirms it and reloads the printers, or shows the
+  // generic message. True once done.
+  async function mutate(action: () => Promise<void>, done: string) {
+    try {
+      await action()
+      toast.success(done)
+      await router.invalidate()
+      return true
+    } catch {
+      toast.error("Une erreur inattendue est survenue.")
+      return false
+    }
+  }
 
   function openForm() {
     setTexts(emptyTexts)
     setErrors({})
+    setUsualParts(initialUsualParts())
     setFormOpen(true)
   }
 
   async function save() {
     const result = readForm(texts)
-    if (!result.ok) {
-      setErrors(result.errors)
-      return
-    }
-    setErrors({})
+    const parts = readUsualParts(usualParts)
+    setErrors(result.ok ? {} : result.errors)
+    if (!parts.ok) setUsualParts(parts.rows)
+    if (!result.ok || !parts.ok) return
     setSaving(true)
     try {
-      await addPrinter(result.value)
-      toast.success("Imprimante ajoutée.")
-      setFormOpen(false)
-      await router.invalidate()
-    } catch {
-      toast.error("Une erreur inattendue est survenue.")
+      const saved = await mutate(
+        () => addPrinter({ ...result.value, wearParts: parts.parts }),
+        "Imprimante ajoutée."
+      )
+      if (saved) setFormOpen(false)
     } finally {
       setSaving(false)
     }
+  }
+
+  function openPartDialog(dialog: PartDialog) {
+    setPartDialogKey((key) => key + 1)
+    setPartDialog(dialog)
+  }
+
+  function savePart(fields: WearPartFields) {
+    if (!partDialog) return Promise.resolve(false)
+    const { printerId, part } = partDialog
+    return part
+      ? mutate(
+          () => updateWearPart({ id: part.id, ...fields }),
+          "Pièce d’usure modifiée."
+        )
+      : mutate(
+          () => addWearPart({ printerId, ...fields }),
+          "Pièce d’usure ajoutée."
+        )
+  }
+
+  function deletePart(part: WearPartView) {
+    void mutate(
+      () => deleteWearPart({ id: part.id }),
+      `${part.name} supprimée de la liste des pièces d’usure.`
+    )
   }
 
   return (
@@ -183,7 +246,17 @@ export function PrintersScreen({
       {printers.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           {printers.map((printer) => (
-            <PrinterCard key={printer.id} printer={printer} />
+            <PrinterCard
+              key={printer.id}
+              printer={printer}
+              onAddPart={() =>
+                openPartDialog({ printerId: printer.id, part: null })
+              }
+              onEditPart={(part) =>
+                openPartDialog({ printerId: printer.id, part })
+              }
+              onDeletePart={deletePart}
+            />
           ))}
         </div>
       ) : (
@@ -208,45 +281,17 @@ export function PrintersScreen({
             error={errors[field.name]}
           />
         ))}
+        <UsualWearParts rows={usualParts} onChange={setUsualParts} />
       </FormDialog>
+      <WearPartDialog
+        key={partDialogKey}
+        open={partDialog !== null}
+        part={partDialog?.part ?? null}
+        onOpenChange={(open) => {
+          if (!open) setPartDialog(null)
+        }}
+        save={savePart}
+      />
     </>
-  )
-}
-
-// The saved values, shown read-only until editing comes (story 5). The wear
-// parts come with story 6: until then the hourly cost is the depreciation.
-function PrinterCard({ printer }: { printer: PrinterView }) {
-  const id = `p${printer.id}`
-  const fields: FormFieldData[] = [
-    ["buy", "Prix d’achat", formatCents(printer.purchasePriceCents)],
-    ["up", "Améliorations", formatCents(printer.upgradesCents)],
-    ["resale", "Valeur de revente", formatCents(printer.resaleValueCents)],
-    ["life", "Durée de vie", formatMinutes(printer.lifetimeMinutes)],
-    ["w", "Puissance moyenne", formatWholeNumber(printer.powerWatts, "W")],
-    ["pre", "Préchauffage", formatWholeNumber(printer.preheatMinutes, "min")]
-  ].map(([key, label, value]) => ({
-    id: `${id}-${key}`,
-    label: label ?? "",
-    value,
-    readOnly: true
-  }))
-  const depreciation =
-    printer.hourlyDepreciationCents === null
-      ? "—"
-      : `${formatCents(printer.hourlyDepreciationCents)}/h`
-
-  return (
-    <article className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-4 corner-cut">
-      <h2 className="min-w-0 font-heading text-lg font-bold break-words">
-        {printer.model}
-      </h2>
-      {fields.map((field) => (
-        <InlineField key={field.id} field={field} />
-      ))}
-      <p className="rounded-lg px-3 py-2.5 text-sm pei-plate">
-        <b className="whitespace-nowrap tabular-nums">{depreciation}</b> :
-        amortissement {depreciation}
-      </p>
-    </article>
   )
 }
