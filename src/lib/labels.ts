@@ -16,6 +16,11 @@ export const labels = {
   },
   // Outcome of a print, chosen in the print dialog.
   printOutcome: { succeeded: "Réussie", failed: "Ratée" },
+  // Business error tags, translated for the user.
+  errors: {
+    MissingLifetime:
+      "La durée de vie de l'imprimante est nulle : renseignez-la pour calculer l'amortissement."
+  },
   // Shown as a badge and as a toast in the design-system demo page.
   success: "Succès"
 } as const

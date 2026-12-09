@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect"
+import { Data, Effect } from "effect"
 
 import {
   addPrinter as insertPrinter,
@@ -13,24 +13,32 @@ export type PrinterInput = NewPrinter
 // null without a lifetime to spread its cost over.
 export type PrinterView = Printer & { hourlyDepreciationCents: number | null }
 
+// The printer has no lifetime to spread its cost over.
+export class MissingLifetime extends Data.TaggedError("MissingLifetime")<{}> {}
+
 // Hourly depreciation = (purchase price + upgrades − resale value) / lifetime,
-// to the cent per hour. None without a lifetime.
+// to the cent per hour. Fails with MissingLifetime without a lifetime.
 export function hourlyDepreciationCents(
   printer: PrinterInput
-): Option.Option<number> {
-  if (printer.lifetimeMinutes <= 0) return Option.none()
+): Effect.Effect<number, MissingLifetime> {
+  if (printer.lifetimeMinutes <= 0) return Effect.fail(new MissingLifetime())
   const costCents =
     printer.purchasePriceCents +
     printer.upgradesCents -
     printer.resaleValueCents
-  return Option.some(Math.round((costCents * 60) / printer.lifetimeMinutes))
+  return Effect.succeed(Math.round((costCents * 60) / printer.lifetimeMinutes))
 }
 
-export const listPrinters = Effect.map(readPrinters, (printers) =>
-  printers.map((printer): PrinterView => ({
-    ...printer,
-    hourlyDepreciationCents: Option.getOrNull(hourlyDepreciationCents(printer))
-  }))
+export const listPrinters = Effect.flatMap(readPrinters, (printers) =>
+  Effect.forEach(printers, (printer) =>
+    hourlyDepreciationCents(printer).pipe(
+      Effect.catchTag("MissingLifetime", () => Effect.succeed(null)),
+      Effect.map((hourlyDepreciationCents): PrinterView => ({
+        ...printer,
+        hourlyDepreciationCents
+      }))
+    )
+  )
 )
 
 export const addPrinter = (input: PrinterInput) => insertPrinter(input)
