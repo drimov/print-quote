@@ -43,6 +43,32 @@ export const addQuote = (
     )
   })
 
+// Adds a line to a quote, only while it is a draft, in one transaction; gives
+// back the line's id, or undefined when the quote is no longer a draft.
+export const addQuoteLine = (
+  quoteId: number,
+  line: NewQuoteLine
+): Effect.Effect<number | undefined, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    return yield* Effect.promise(() =>
+      db.transaction(async (tx) => {
+        // The quote stays a draft until the line is added.
+        const [draft] = await tx
+          .select({ id: quotes.id })
+          .from(quotes)
+          .where(and(eq(quotes.id, quoteId), eq(quotes.status, "draft")))
+          .for("update")
+        if (!draft) return undefined
+        const [added] = await tx
+          .insert(quoteLines)
+          .values({ ...line, quoteId })
+          .returning({ id: quoteLines.id })
+        return added?.id
+      })
+    )
+  })
+
 // The quote of this day and rank, with its lines; undefined when there is none.
 export const getQuote = (
   issuedOn: string,

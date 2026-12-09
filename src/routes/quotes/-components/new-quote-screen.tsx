@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import { Layers, TriangleAlert } from "lucide-react"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
@@ -44,11 +44,15 @@ import type { ClientRow, NewClient } from "@/services/clients.service"
 import type { ProductRow } from "@/services/products.service"
 import type {
   NewProductQuoteFields,
-  NewQuoteFields
+  NewProductQuoteLineFields,
+  NewQuoteFields,
+  NewQuoteLineFields
 } from "@/services/quotes.validator"
 import {
   checkNewProductQuote,
+  checkNewProductQuoteLine,
   checkNewQuote,
+  checkNewQuoteLine,
   isQuoteQuantity
 } from "@/services/quotes.validator"
 import type { Result } from "@/services/result"
@@ -90,6 +94,30 @@ export type CreateProductQuote = (
 // (productSlicedFileFn).
 export type ProductSlicedFile = (productId: number) => Promise<SlicedFileView>
 
+// Adds a one-off part to the draft of this number (addQuoteLineFn); gives back
+// the line's id, or the tag of the error that stops it.
+export type AddQuoteLine = (
+  number: string,
+  input: NewQuoteLineFields
+) => Promise<Result<number, keyof typeof labels.errors>>
+
+// Adds a product of the catalog to the draft of this number
+// (addProductQuoteLineFn).
+export type AddProductQuoteLine = (
+  number: string,
+  input: NewProductQuoteLineFields
+) => Promise<Result<number, keyof typeof labels.errors>>
+
+// The draft a piece is added to (story 19): its client and subject are the
+// quote's, not asked again.
+export type AddTo = {
+  quoteNumber: string
+  clientName: string
+  subject: string
+  addQuoteLine: AddQuoteLine
+  addProductQuoteLine: AddProductQuoteLine
+}
+
 // Adds a client (addClientFn); gives back its id.
 export type AddClient = (input: NewClient) => Promise<number>
 
@@ -113,6 +141,7 @@ const clientField =
 const fieldLabel = "font-normal leading-[1.45] text-muted-foreground"
 
 export function NewQuoteScreen({
+  addTo,
   clients,
   products,
   importGcode,
@@ -123,6 +152,8 @@ export function NewQuoteScreen({
   createProductQuote,
   addClient
 }: {
+  // The draft a piece is added to; none for a new quote.
+  addTo?: AddTo
   clients: ClientRow[]
   // The products of the catalog: never an archived one.
   products: ProductRow[]
@@ -198,7 +229,28 @@ export function NewQuoteScreen({
 
   return (
     <>
-      <h1 className="text-[30px] leading-[1.45] font-bold">Nouveau devis</h1>
+      {addTo ? (
+        <header className="flex flex-col gap-1">
+          <h1 className="text-[30px] leading-[1.45] font-bold">
+            Ajouter une pièce
+          </h1>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p className="min-w-0 break-words text-muted-foreground">
+              Au devis {addTo.quoteNumber} : {addTo.clientName}, {addTo.subject}
+              .
+            </p>
+            <Link
+              to="/quotes/$number"
+              params={{ number: addTo.quoteNumber }}
+              className="text-sm font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              Retour au devis
+            </Link>
+          </div>
+        </header>
+      ) : (
+        <h1 className="text-[30px] leading-[1.45] font-bold">Nouveau devis</h1>
+      )}
       <div className="flex flex-col gap-1.5">
         <span className="text-sm text-muted-foreground">Cette pièce est</span>
         <div className="flex flex-wrap gap-1.5">
@@ -239,6 +291,7 @@ export function NewQuoteScreen({
         {kind === "product" || slicedFile ? (
           <QuoteForm
             key={kind}
+            addTo={addTo}
             clients={clients}
             slicedFileId={slicedFile?.id ?? null}
             partName={kind === "oneOff" ? (slicedFile?.partName ?? "") : ""}
@@ -672,7 +725,7 @@ const quantityMessage = "La quantité va de 1 à 999, en nombre entier."
 const marginMessage = "La marge réelle va de 0 à 95 %."
 
 // Reads the typed texts: a quantity or a margin that is not a whole number is
-// refused here; the quote is then checked against the schema shared with the
+// refused here; the piece is then checked against the schema shared with the
 // server. A client, spool or printer not chosen is sent as 0, which it refuses.
 function readForm(
   texts: Texts,
@@ -692,7 +745,7 @@ function readForm(
     if (value === undefined) errors[name] = message
     return value ?? 0
   }
-  const result = checkNewQuote({
+  const input = {
     clientId: picked.clientId ?? 0,
     subject: texts.subject.trim(),
     slicedFileId: picked.slicedFileId,
@@ -709,12 +762,8 @@ function readForm(
       parsePercent(texts.realMarginPercent),
       marginMessage
     )
-  })
-  if (result.ok && Object.keys(errors).length === 0) return result
-  return {
-    ok: false as const,
-    errors: { ...(result.ok ? {} : result.errors), ...errors }
   }
+  return { input, errors }
 }
 
 // Reads the form of a product of the catalog: its quantity typed, the rest
@@ -729,18 +778,32 @@ function readProductForm(
   }
 ) {
   const quantity = parseWholeNumber(texts.quantity, "pièces")
-  const result = checkNewProductQuote({
+  const errors: Errors = {}
+  if (quantity === undefined) errors.quantity = quantityMessage
+  const input = {
     clientId: picked.clientId ?? 0,
     subject: texts.subject.trim(),
     productId: picked.productId ?? 0,
     spoolId: picked.spoolId ?? 0,
     printerId: picked.printerId ?? 0,
     quantity: quantity ?? 0
-  })
-  if (result.ok && quantity !== undefined) return result
-  const errors: Errors = result.ok ? {} : result.errors
-  if (quantity === undefined) errors.quantity = quantityMessage
-  return { ok: false as const, errors }
+  }
+  return { input, errors }
+}
+
+// Where the screen goes once the piece is calculated: the quote, opened on
+// the line added to it.
+type Opened = { number: string; line?: number; done: string }
+
+type Sent = Promise<Result<Opened, keyof typeof labels.errors>>
+
+// The answer of a server function, turned into where it opens.
+async function opening<A>(
+  sent: Promise<Result<A, keyof typeof labels.errors>>,
+  open: (value: A) => Opened
+): Sent {
+  const result = await sent
+  return result.ok ? { ok: true, value: open(result.value) } : result
 }
 
 const newClient = "new"
@@ -752,6 +815,7 @@ const newClient = "new"
 // sliced file; each valid quantity typed is given to `onQuantity`, for the
 // spool's stock.
 function QuoteForm({
+  addTo,
   clients,
   slicedFileId,
   partName,
@@ -762,6 +826,8 @@ function QuoteForm({
   product,
   onQuantity
 }: {
+  // The draft the piece is added to: no client nor subject asked.
+  addTo: AddTo | undefined
   clients: ClientRow[]
   // Null until the product is chosen.
   slicedFileId: number | null
@@ -820,46 +886,88 @@ function QuoteForm({
     product.onChoose(id)
   }
 
-  // The creation of the checked quote; or the message of each refused field.
-  function prepare() {
+  // The quote opened once a new one is created.
+  const newQuote = (number: string): Opened => ({
+    number,
+    done: "Devis calculé."
+  })
+  // The draft opened on the piece added to it.
+  const addedTo =
+    (quote: AddTo) =>
+    (line: number): Opened => ({
+      number: quote.quoteNumber,
+      line,
+      done: "Pièce ajoutée."
+    })
+
+  // The sending of the checked piece; or the message of each refused field.
+  function prepare(): (() => Sent) | Errors {
     if (product) {
-      const result = readProductForm(texts, {
+      const { input, errors } = readProductForm(texts, {
         clientId,
         productId: product.productId,
         spoolId,
         printerId
       })
-      return result.ok
-        ? () => product.createProductQuote(result.value)
-        : result.errors
+      const valid = Object.keys(errors).length === 0
+      if (addTo) {
+        const result = checkNewProductQuoteLine(input)
+        if (result.ok && valid)
+          return () =>
+            opening(
+              addTo.addProductQuoteLine(addTo.quoteNumber, result.value),
+              addedTo(addTo)
+            )
+        return { ...(result.ok ? {} : result.errors), ...errors }
+      }
+      const result = checkNewProductQuote(input)
+      if (result.ok && valid)
+        return () => opening(product.createProductQuote(result.value), newQuote)
+      return { ...(result.ok ? {} : result.errors), ...errors }
     }
-    const result = readForm(texts, {
+    const { input, errors } = readForm(texts, {
       clientId,
       slicedFileId: slicedFileId ?? 0,
       spoolId,
       printerId
     })
-    return result.ok ? () => createQuote(result.value) : result.errors
+    const valid = Object.keys(errors).length === 0
+    if (addTo) {
+      const result = checkNewQuoteLine(input)
+      if (result.ok && valid)
+        return () =>
+          opening(
+            addTo.addQuoteLine(addTo.quoteNumber, result.value),
+            addedTo(addTo)
+          )
+      return { ...(result.ok ? {} : result.errors), ...errors }
+    }
+    const result = checkNewQuote(input)
+    if (result.ok && valid)
+      return () => opening(createQuote(result.value), newQuote)
+    return { ...(result.ok ? {} : result.errors), ...errors }
   }
 
   async function submit() {
-    const create = prepare()
-    if (typeof create !== "function") {
-      setErrors(create)
+    const send = prepare()
+    if (typeof send !== "function") {
+      setErrors(send)
       return
     }
     setErrors({})
     setSaving(true)
     try {
-      const created = await create()
-      if (!created.ok) {
-        toast.error(labels.errors[created.error])
+      const sent = await send()
+      if (!sent.ok) {
+        toast.error(labels.errors[sent.error])
         return
       }
-      toast.success("Devis calculé.")
+      const { number, line, done } = sent.value
+      toast.success(done)
       await router.navigate({
         to: "/quotes/$number",
-        params: { number: created.value }
+        params: { number },
+        search: line === undefined ? {} : { line }
       })
     } catch {
       toast.error(unexpectedError)
@@ -919,44 +1027,48 @@ function QuoteForm({
 
   return (
     <div className={cn(panel, "flex min-w-0 flex-col gap-2.5 p-4")}>
-      <div className={clientField}>
-        <Label htmlFor="n-client" className={fieldLabel}>
-          Client
-        </Label>
-        <Select
-          items={clientItems}
-          value={clientId === null ? null : String(clientId)}
-          onValueChange={(value) => {
-            if (value === newClient) {
-              setClientFormKey((key) => key + 1)
-              setClientFormOpen(true)
-            } else setClientId(Number(value))
-          }}
-        >
-          <SelectTrigger
-            id="n-client"
-            className="w-full min-w-0"
-            aria-invalid={errors.clientId ? true : undefined}
-          >
-            <SelectValue placeholder="Choisir" />
-          </SelectTrigger>
-          <SelectContent>
-            {clientItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <FieldError
-          id="n-client-error"
-          error={errors.clientId}
-          className="col-start-2"
-        />
-      </div>
-      {textField("n-title", "subject", "Objet", stackedField, {
-        maxLength: 80
-      })}
+      {addTo ? null : (
+        <>
+          <div className={clientField}>
+            <Label htmlFor="n-client" className={fieldLabel}>
+              Client
+            </Label>
+            <Select
+              items={clientItems}
+              value={clientId === null ? null : String(clientId)}
+              onValueChange={(value) => {
+                if (value === newClient) {
+                  setClientFormKey((key) => key + 1)
+                  setClientFormOpen(true)
+                } else setClientId(Number(value))
+              }}
+            >
+              <SelectTrigger
+                id="n-client"
+                className="w-full min-w-0"
+                aria-invalid={errors.clientId ? true : undefined}
+              >
+                <SelectValue placeholder="Choisir" />
+              </SelectTrigger>
+              <SelectContent>
+                {clientItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FieldError
+              id="n-client-error"
+              error={errors.clientId}
+              className="col-start-2"
+            />
+          </div>
+          {textField("n-title", "subject", "Objet", stackedField, {
+            maxLength: 80
+          })}
+        </>
+      )}
       {product ? (
         <div className={stackedField}>
           <Label htmlFor="n-prod" className={fieldLabel}>
@@ -1025,7 +1137,13 @@ function QuoteForm({
         disabled={saving}
         onClick={() => void submit()}
       >
-        {saving ? "Calcul du devis…" : "Calculer le devis"}
+        {addTo
+          ? saving
+            ? "Ajout de la pièce…"
+            : "Ajouter la pièce"
+          : saving
+            ? "Calcul du devis…"
+            : "Calculer le devis"}
       </Button>
       <ClientFormDialog
         key={clientFormKey}

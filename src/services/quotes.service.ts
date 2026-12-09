@@ -3,12 +3,14 @@ import { Data, DateTime, Effect, Option } from "effect"
 import { listProducts as readProducts } from "@/data/products.repository"
 import {
   addQuote,
+  addQuoteLine as insertQuoteLine,
   getQuote as readQuote,
   listClientQuotes as readClientQuotes,
   listQuotes as readQuotes,
   updateQuoteAdjustments,
   updateQuoteDetails,
   updateQuoteLine,
+  type NewQuoteLine,
   type QuoteAdjustments,
   type QuoteLine,
   type QuoteWithLines
@@ -33,7 +35,9 @@ import { defaultMinutes } from "@/services/products.validator"
 import type {
   LaborMinutesFields,
   NewProductQuoteFields,
+  NewProductQuoteLineFields,
   NewQuoteFields,
+  NewQuoteLineFields,
   QuoteDetailsFields,
   QuoteLineChangesFields
 } from "@/services/quotes.validator"
@@ -652,6 +656,23 @@ const priceLine = ({
     }
   })
 
+// A new line of a one-off part, or of a product of the catalog with its
+// minutes, priced with the settings of the moment: the prefilled minutes for a
+// one-off part, no other costs.
+const newLine = (input: NewQuoteLineFields, product?: LineProduct) =>
+  Effect.map(priceLine(input), (priced): NewQuoteLine => ({
+    slicedFileId: input.slicedFileId,
+    spoolId: input.spoolId,
+    printerId: input.printerId,
+    name: input.name,
+    quantity: input.quantity,
+    realMarginPercent: input.realMarginPercent,
+    productId: product?.id ?? null,
+    ...(product?.minutes ?? defaultMinutes),
+    otherCostsCents: 0,
+    ...priced
+  }))
+
 // Creates a draft quote for a one-off part, or for a product of the catalog
 // with its minutes, calculated with the settings of the moment (INTENT.md,
 // Cycle de vie), numbered on the day of the settings' time zone; gives back
@@ -659,7 +680,7 @@ const priceLine = ({
 export const createQuote = (input: NewQuoteFields, product?: LineProduct) =>
   Effect.gen(function* () {
     yield* found(yield* getClient(input.clientId), "client")
-    const priced = yield* priceLine(input)
+    const line = yield* newLine(input, product)
     const quoteSettings = yield* getQuoteSettings
     const now = yield* DateTime.now
     const issuedOn = DateTime.formatIsoDate(
@@ -680,54 +701,49 @@ export const createQuote = (input: NewQuoteFields, product?: LineProduct) =>
         discountPercent: 0,
         minimumPriceCents: quoteSettings.defaults.minimumPriceCents ?? 0
       },
-      {
-        slicedFileId: input.slicedFileId,
-        spoolId: input.spoolId,
-        printerId: input.printerId,
-        name: input.name,
-        quantity: input.quantity,
-        realMarginPercent: input.realMarginPercent,
-        productId: product?.id ?? null,
-        ...(product?.minutes ?? defaultMinutes),
-        otherCostsCents: 0,
-        ...priced
-      }
+      line
     )
     return formatQuoteNumber(issuedOn, dayNumber)
   })
 
-// Creates a draft quote for a product of the catalog: the line takes its
-// G-code, its name as designation, its minutes and its real margin, as they
-// are now; the quote keeps them when the product changes later. Only a product
-// of the catalog is offered: an archived or unknown one is a bug.
-export const createProductQuote = ({
+// The line of a product of the catalog: its G-code, its name as designation,
+// its minutes and its real margin, as they are now; the quote keeps them when
+// the product changes later. Only a product of the catalog is offered: an
+// archived or unknown one is a bug.
+const productLine = <A extends { productId: number }>({
   productId,
   ...input
-}: NewProductQuoteFields) =>
+}: A) =>
   Effect.gen(function* () {
     const product = yield* found(
       (yield* readProducts).find((each) => each.id === productId),
       "product"
     )
-    return yield* createQuote(
-      {
-        ...input,
-        slicedFileId: product.slicedFileId,
-        name: product.name,
-        realMarginPercent: product.realMarginPercent
-      },
-      {
-        id: product.id,
-        minutes: {
-          designMinutes: product.designMinutes,
-          slicerMinutes: product.slicerMinutes,
-          launchMinutes: product.launchMinutes,
-          removalMinutes: product.removalMinutes,
-          finishingMinutes: product.finishingMinutes,
-          qualityMinutes: product.qualityMinutes
-        }
+    const fields = {
+      ...input,
+      slicedFileId: product.slicedFileId,
+      name: product.name,
+      realMarginPercent: product.realMarginPercent
+    }
+    const lineProduct: LineProduct = {
+      id: product.id,
+      minutes: {
+        designMinutes: product.designMinutes,
+        slicerMinutes: product.slicerMinutes,
+        launchMinutes: product.launchMinutes,
+        removalMinutes: product.removalMinutes,
+        finishingMinutes: product.finishingMinutes,
+        qualityMinutes: product.qualityMinutes
       }
-    )
+    }
+    return { fields, product: lineProduct }
+  })
+
+// Creates a draft quote for a product of the catalog.
+export const createProductQuote = (input: NewProductQuoteFields) =>
+  Effect.gen(function* () {
+    const { fields, product } = yield* productLine(input)
+    return yield* createQuote(fields, product)
   })
 
 // "2026-12-09" + 30 days → "2027-01-08".
@@ -853,6 +869,34 @@ export const setLineMinutes = (
     yield* found(line.productId === null ? line : null, "one-off part")
     const updated = yield* updateQuoteLine(line.id, minutes)
     if (!updated) return yield* new QuoteNotDraft()
+  })
+
+// Adds a one-off part, or a product of the catalog with its minutes, to a
+// draft (story 19), priced as on a new quote with the settings of the moment;
+// the lines already there keep what they were calculated with. Gives back the
+// line's id.
+export const addQuoteLine = (
+  number: string,
+  input: NewQuoteLineFields,
+  product?: LineProduct
+) =>
+  Effect.gen(function* () {
+    const quote = yield* draftQuote(number)
+    const line = yield* newLine(input, product)
+    // The status is checked again by the addition: a quote sent in between is kept.
+    const lineId = yield* insertQuoteLine(quote.id, line)
+    if (lineId === undefined) return yield* new QuoteNotDraft()
+    return lineId
+  })
+
+// Adds a product of the catalog to a draft; gives back the line's id.
+export const addProductQuoteLine = (
+  number: string,
+  input: NewProductQuoteLineFields
+) =>
+  Effect.gen(function* () {
+    const { fields, product } = yield* productLine(input)
+    return yield* addQuoteLine(number, fields, product)
   })
 
 // What a draft offers to choose from: the clients, spools and printers in

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, notFound } from "@tanstack/react-router"
 
 import { NewQuoteScreen } from "@/routes/quotes/-components/new-quote-screen"
 import { addClientFn, listClientsFn } from "@/services/clients.functions"
@@ -8,12 +8,18 @@ import {
   productSlicedFileFn
 } from "@/services/products.functions"
 import {
+  addProductQuoteLineFn,
+  addQuoteLineFn,
   createProductQuoteFn,
-  createQuoteFn
+  createQuoteFn,
+  getQuoteFn
 } from "@/services/quotes.functions"
-import type {
-  NewProductQuoteFields,
-  NewQuoteFields
+import {
+  newQuoteSearch,
+  type NewProductQuoteFields,
+  type NewProductQuoteLineFields,
+  type NewQuoteFields,
+  type NewQuoteLineFields
 } from "@/services/quotes.validator"
 import {
   addSpoolFromSlicedFileFn,
@@ -24,14 +30,20 @@ import type { SpoolInput } from "@/services/spool.service"
 
 // The clients and the products of the catalog to choose from; the sliced file
 // and its spool are read from the G-code sent to the server, or from the
-// product's.
+// product's. With a quote number, the piece is added to that quote.
 export const Route = createFileRoute("/quotes/new")({
-  loader: async () => {
-    const [clients, products] = await Promise.all([
+  validateSearch: newQuoteSearch,
+  loaderDeps: ({ search }) => ({ quote: search.quote }),
+  loader: async ({ deps }) => {
+    const [clients, products, quote] = await Promise.all([
       listClientsFn(),
-      listProductsFn()
+      listProductsFn(),
+      deps.quote === undefined
+        ? null
+        : getQuoteFn({ data: { number: deps.quote } })
     ])
-    return { clients, products }
+    if (deps.quote !== undefined && !quote) throw notFound()
+    return { clients, products, quote }
   },
   component: NewQuotePage
 })
@@ -56,10 +68,30 @@ const productSlicedFile = (id: number) => productSlicedFileFn({ data: { id } })
 
 const addClient = (input: NewClient) => addClientFn({ data: input })
 
+const addQuoteLine = (number: string, input: NewQuoteLineFields) =>
+  addQuoteLineFn({ data: { number, ...input } })
+
+const addProductQuoteLine = (
+  number: string,
+  input: NewProductQuoteLineFields
+) => addProductQuoteLineFn({ data: { number, ...input } })
+
 function NewQuotePage() {
-  const { clients, products } = Route.useLoaderData()
+  const { clients, products, quote } = Route.useLoaderData()
   return (
     <NewQuoteScreen
+      key={quote?.quoteNumber ?? "new"}
+      addTo={
+        quote
+          ? {
+              quoteNumber: quote.quoteNumber,
+              clientName: quote.clientName,
+              subject: quote.subject,
+              addQuoteLine,
+              addProductQuoteLine
+            }
+          : undefined
+      }
       clients={clients}
       products={products}
       importGcode={importGcode}

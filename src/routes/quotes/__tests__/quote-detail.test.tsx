@@ -23,6 +23,7 @@ import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
+  addQuoteLine,
   createProductQuote,
   createQuote,
   getQuote,
@@ -469,5 +470,115 @@ describe("QuoteDetailScreen", () => {
     expect(
       labor.getByText("Minutes du produit, à modifier dans Produits.")
     ).toBeTruthy()
+  })
+})
+
+// The quote with a second piece added: 4 cable clips at 40 %, 61,83 €.
+async function twoPieceQuote(): Promise<QuoteView> {
+  const added = await run(
+    Effect.orDie(
+      addQuoteLine(quote.quoteNumber, {
+        slicedFileId: 1,
+        spoolId: 1,
+        printerId: 1,
+        name: "cable-clip",
+        quantity: 4,
+        realMarginPercent: 40
+      })
+    )
+  )
+  expect(added).toBe(2)
+  const found = await run(getQuote(quote.quoteNumber))
+  if (!found) throw new Error("The quote was not found")
+  return found
+}
+
+const panelOf = (name: string) => screen.getByRole("region", { name })
+
+describe("QuoteDetailScreen, several pieces", () => {
+  it("lists every piece of the draft and adds another one to it", async () => {
+    const draft = await twoPieceQuote()
+    await renderScreen(
+      <QuoteDetailScreen quote={draft} choices={choices} {...saving} />
+    )
+
+    expect(
+      screen.getByRole("button", { name: /10 × phone-stand/ })
+    ).toBeTruthy()
+    expect(
+      screen.getByRole("button", { name: /4 × cable-clip/ }).textContent
+    ).toContain("Marge réelle 40 %")
+    expect(
+      screen
+        .getByRole("link", { name: "Ajouter une pièce" })
+        .getAttribute("href")
+    ).toBe("/quotes/new?quote=D-20261209-01")
+  })
+
+  it("sums the prices of the pieces into the total, before the adjustments", async () => {
+    const draft = await twoPieceQuote()
+    await renderScreen(
+      <QuoteDetailScreen quote={draft} choices={choices} {...saving} />
+    )
+
+    // 176,60 € + 61,83 €.
+    expect(summary().getByText(/^238,43/)).toBeTruthy()
+  })
+
+  it("shows the panel of the piece chosen", async () => {
+    const draft = await twoPieceQuote()
+    await renderScreen(
+      <QuoteDetailScreen quote={draft} choices={choices} {...saving} />
+    )
+
+    expect(panelOf("10 × phone-stand")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: /4 × cable-clip/ }))
+
+    expect(
+      screen
+        .getByRole("button", { name: /4 × cable-clip/ })
+        .getAttribute("aria-pressed")
+    ).toBe("true")
+    expect(
+      screen.queryByRole("region", { name: "10 × phone-stand" })
+    ).toBeNull()
+    const panel = within(panelOf("4 × cable-clip"))
+    expect(panel.getByText("61,83 €")).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("button", { name: /10 × phone-stand/ }))
+    expect(
+      within(panelOf("10 × phone-stand")).getByText("176,60 €")
+    ).toBeTruthy()
+  })
+
+  it("opens on the piece given by the address, the one just added", async () => {
+    const draft = await twoPieceQuote()
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={draft}
+        choices={choices}
+        selectedLineId={2}
+        {...saving}
+      />
+    )
+
+    expect(panelOf("4 × cable-clip")).toBeTruthy()
+    expect(
+      screen
+        .getByRole("button", { name: /4 × cable-clip/ })
+        .getAttribute("aria-pressed")
+    ).toBe("true")
+  })
+
+  it("offers no piece to add once the quote is no longer a draft", async () => {
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={{ ...quote, status: "sent" }}
+        choices={choices}
+        {...saving}
+      />
+    )
+
+    expect(screen.queryByRole("link", { name: "Ajouter une pièce" })).toBeNull()
   })
 })
