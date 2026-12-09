@@ -231,8 +231,7 @@ function FileSummary({
         <UnknownSpool spool={spool} swatches={swatches} />
       ) : slicedFile.printer ? (
         <p className="text-[13px] text-muted-foreground">
-          Bobine et imprimante reconnues d’après le G-code (matériau, marque,
-          couleur ; modèle).
+          Imprimante reconnue d’après le modèle du G-code.
         </p>
       ) : null}
     </div>

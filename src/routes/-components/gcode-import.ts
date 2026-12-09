@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -14,11 +15,13 @@ export type ImportGcode = (
 
 // Reads a chosen G-code on the server (new quote, new product). A file over
 // 50 Mo is refused before sending; the server checks it again. A refused file
-// shows its error in a toast; a read one is passed to `onRead`.
+// shows its error in a toast; a read one is passed to `onRead`, announced, and
+// the page data reloaded.
 export function useGcodeImport(
   importGcode: ImportGcode,
   onRead: (slicedFile: SlicedFileView) => void
 ) {
+  const router = useRouter()
   const [reading, setReading] = useState(false)
 
   async function read(file: File | undefined) {
@@ -32,8 +35,11 @@ export function useGcodeImport(
     setReading(true)
     try {
       const result = await importGcode(form)
-      if (result.ok) onRead(result.value)
-      else toast.error(labels.errors[result.error])
+      if (result.ok) {
+        onRead(result.value)
+        toast.success("G-code importé.")
+        await router.invalidate()
+      } else toast.error(labels.errors[result.error])
     } catch {
       toast.error(unexpectedError)
     } finally {

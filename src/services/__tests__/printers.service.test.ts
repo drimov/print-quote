@@ -3,6 +3,7 @@ import { TestClock } from "effect/testing"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import {
+  fakeReplacementRows,
   fakeWearPartRows,
   resetPrintersFake
 } from "@/data/printers.repository.fake"
@@ -18,6 +19,8 @@ import {
   listQuotablePrinters,
   MissingLifetime,
   MissingWearPartLifetime,
+  realLifetimeMinutes,
+  replaceWearPart,
   restorePrinter,
   updatePrinter,
   updateWearPart,
@@ -135,6 +138,118 @@ describe("wearPartStatus", () => {
   })
 })
 
+describe("realLifetimeMinutes", () => {
+  const counters = (...used: number[]) =>
+    used.map((usedMinutes) => ({ usedMinutes }))
+
+  it.each([
+    ["no replacement", counters()],
+    [
+      "one replacement: its counter runs from the part's installation",
+      counters(hours(500))
+    ]
+  ])("is null with %s", (_case, replacements) => {
+    expect(realLifetimeMinutes(replacements)).toBeNull()
+  })
+
+  it("is the time printed between two replacements, from the second one on", () => {
+    expect(realLifetimeMinutes(counters(hours(500), hours(300)))).toBe(
+      hours(300)
+    )
+  })
+
+  it("averages the times printed between replacements", () => {
+    expect(
+      realLifetimeMinutes(counters(hours(500), hours(300), hours(400)))
+    ).toBe(hours(350))
+  })
+
+  it("leaves out a time of 0 h between two replacements: nothing was printed", () => {
+    expect(realLifetimeMinutes(counters(hours(500), 0, hours(300)))).toBe(
+      hours(300)
+    )
+    expect(realLifetimeMinutes(counters(hours(500), 0))).toBeNull()
+  })
+
+  it("rounds the average to the minute", () => {
+    expect(realLifetimeMinutes(counters(hours(500), 100, 101))).toBe(101)
+  })
+})
+
+describe("replacing a wear part", () => {
+  const replacement = { replacedOn: "2026-12-09", priceCents: 1200 }
+
+  it("notes the day, the price and the hours done, and restarts the counter from 0 h", async () => {
+    resetPrintersFake(
+      [voron],
+      voronParts.map((wearPart) => ({ printerId: 1, ...wearPart }))
+    )
+
+    await run(replaceWearPart({ wearPartId: 1, ...replacement }))
+
+    expect(fakeReplacementRows()).toEqual([
+      { id: 1, wearPartId: 1, ...replacement, usedMinutes: hours(455) }
+    ])
+    const [printer] = await run(listPrinters)
+    expect(printer?.wearParts[0]).toEqual({
+      id: 1,
+      printerId: 1,
+      ...part("Buse", 12, 480, 0),
+      shownLifetimeMinutes: hours(480),
+      remainingMinutes: hours(480),
+      status: "ok"
+    })
+  })
+
+  it("shows the real average lifetime after several replacements, for the usage, the state and the hourly wear", async () => {
+    resetPrintersFake(
+      [voron],
+      [
+        { printerId: 1, ...part("Buse", 12, 480, 320) },
+        ...voronParts
+          .slice(1)
+          .map((wearPart) => ({ printerId: 1, ...wearPart }))
+      ],
+      [hours(500), hours(300), hours(400)].map((usedMinutes) => ({
+        wearPartId: 1,
+        ...replacement,
+        usedMinutes
+      }))
+    )
+
+    const [printer] = await run(listPrinters)
+
+    expect(printer?.wearParts[0]).toEqual({
+      id: 1,
+      printerId: 1,
+      ...part("Buse", 12, 480, 320),
+      shownLifetimeMinutes: hours(350),
+      remainingMinutes: hours(30),
+      status: "endOfLife"
+    })
+    // 12 € / 350 h + the other parts: 0,1018 € per hour.
+    expect(printer?.hourlyWearCents).toBe(10)
+  })
+
+  it("keeps the lifetime entered for the parts without replacements", async () => {
+    resetPrintersFake(
+      [voron],
+      voronParts.map((wearPart) => ({ printerId: 1, ...wearPart })),
+      [hours(500), hours(300)].map((usedMinutes) => ({
+        wearPartId: 2,
+        ...replacement,
+        usedMinutes
+      }))
+    )
+
+    const [printer] = await run(listPrinters)
+
+    expect(
+      printer?.wearParts.map(({ shownLifetimeMinutes }) => shownLifetimeMinutes)
+    ).toEqual([hours(480), hours(300), hours(3000), hours(2000), hours(4000)])
+  })
+})
+
 describe("printers service", () => {
   it("has no printer before the first one is added", async () => {
     expect(await run(listPrinters)).toEqual([])
@@ -211,6 +326,7 @@ describe("printers service", () => {
         id: 6,
         printerId: 2,
         ...part("Buse", 15, 500, 520),
+        shownLifetimeMinutes: hours(500),
         remainingMinutes: hours(-20),
         status: "toChange"
       }
@@ -238,6 +354,7 @@ describe("printers service", () => {
         id: 1,
         printerId: 1,
         ...part("Buse", 12, 480, 444),
+        shownLifetimeMinutes: hours(480),
         remainingMinutes: hours(36),
         status: "endOfLife"
       }

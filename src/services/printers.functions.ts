@@ -7,6 +7,7 @@ import {
   deleteWearPart,
   listArchivedPrinters,
   listPrinters,
+  replaceWearPart,
   restorePrinter,
   updatePrinter,
   updateWearPart
@@ -16,6 +17,7 @@ import {
   printerIdValidator,
   updatePrinterValidator,
   wearPartIdValidator,
+  wearPartReplacementValidator,
   wearPartUpdateValidator,
   wearPartValidator
 } from "@/services/printers.validator"
@@ -56,3 +58,7 @@ export const updateWearPartFn = createServerFn({ method: "POST" })
 export const deleteWearPartFn = createServerFn({ method: "POST" })
   .validator(wearPartIdValidator)
   .handler(({ data }) => run(deleteWearPart(data)))
+
+export const replaceWearPartFn = createServerFn({ method: "POST" })
+  .validator(wearPartReplacementValidator)
+  .handler(({ data }) => run(replaceWearPart(data)))

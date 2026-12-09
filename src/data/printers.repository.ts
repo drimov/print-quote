@@ -2,7 +2,7 @@ import { asc, desc, eq, isNotNull, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { Database } from "@/data/database"
-import { printers, wearParts } from "@/data/schema"
+import { printers, wearPartReplacements, wearParts } from "@/data/schema"
 
 export type Printer = typeof printers.$inferSelect
 // A printer's own values: every field but its id and archiving time.
@@ -13,6 +13,14 @@ export type WearPart = typeof wearParts.$inferSelect
 export type NewWearPart = Omit<WearPart, "id">
 // A wear part's own values, without the printer it belongs to.
 export type WearPartFields = Omit<NewWearPart, "printerId">
+
+export type WearPartReplacement = typeof wearPartReplacements.$inferSelect
+export type NewWearPartReplacement = Omit<WearPartReplacement, "id">
+// What the printer notes: the day and the price paid.
+export type ReplacementFields = Pick<
+  WearPartReplacement,
+  "replacedOn" | "priceCents"
+>
 
 // The active printers, in the order they were added.
 export const listPrinters: Effect.Effect<Printer[], never, Database> =
@@ -150,3 +158,46 @@ export const deleteWearPart = (
       db.delete(wearParts).where(eq(wearParts.id, id))
     )
   })
+
+// Notes a replacement of a wear part, in one transaction: the replacement keeps
+// the part's counter at this time, then the counter restarts from 0. Nothing
+// happens for a part that no longer exists.
+export const replaceWearPart = (
+  wearPartId: number,
+  fields: ReplacementFields
+): Effect.Effect<void, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    yield* Effect.promise(() =>
+      db.transaction(async (tx) => {
+        const [part] = await tx
+          .select({ usedMinutes: wearParts.usedMinutes })
+          .from(wearParts)
+          .where(eq(wearParts.id, wearPartId))
+          .for("update")
+        if (!part) return
+        await tx.insert(wearPartReplacements).values({
+          wearPartId,
+          replacedOn: fields.replacedOn,
+          priceCents: fields.priceCents,
+          usedMinutes: part.usedMinutes
+        })
+        await tx
+          .update(wearParts)
+          .set({ usedMinutes: 0 })
+          .where(eq(wearParts.id, wearPartId))
+      })
+    )
+  })
+
+// The replacements of every wear part, in the order they were noted.
+export const listWearPartReplacements: Effect.Effect<
+  WearPartReplacement[],
+  never,
+  Database
+> = Effect.gen(function* () {
+  const db = yield* Database
+  return yield* Effect.promise(() =>
+    db.select().from(wearPartReplacements).orderBy(asc(wearPartReplacements.id))
+  )
+})

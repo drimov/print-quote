@@ -9,6 +9,7 @@ import {
   deleteWearPartFn,
   listArchivedPrintersFn,
   listPrintersFn,
+  replaceWearPartFn,
   restorePrinterFn,
   updatePrinterFn,
   updateWearPartFn
@@ -16,6 +17,7 @@ import {
 import type {
   NewPrinterInput,
   PrinterUpdate,
+  ReplacementInput,
   WearPartInput,
   WearPartUpdate
 } from "@/services/printers.service"
@@ -42,6 +44,8 @@ const updateWearPart = (input: WearPartUpdate) =>
   updateWearPartFn({ data: input })
 const deleteWearPart = (input: { id: number }) =>
   deleteWearPartFn({ data: input })
+const replaceWearPart = (input: ReplacementInput) =>
+  replaceWearPartFn({ data: input })
 
 function Printers() {
   const { printers, archived } = Route.useLoaderData()
@@ -59,6 +63,7 @@ function Printers() {
       addWearPart={addWearPart}
       updateWearPart={updateWearPart}
       deleteWearPart={deleteWearPart}
+      replaceWearPart={replaceWearPart}
     />
   )
 }
