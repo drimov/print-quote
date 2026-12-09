@@ -1,7 +1,13 @@
-import { Effect, Schema, SchemaGetter, SchemaIssue } from "effect"
+import { Schema } from "effect"
 
 import { quoteQuantitySchema } from "@/services/quotes.validator"
 import { spoolSchema } from "@/services/spool.validator"
+import {
+  decodeFileUpload,
+  fileUploadSchema,
+  fileUploadValidator,
+  uploadField
+} from "@/services/upload.validator"
 
 // Largest G-code accepted: 50 Mo (INTENT.md, Fichier tranché), counted as the
 // systems show it, 50 × 1 024 × 1 024 bytes. Checked by the screen before
@@ -12,32 +18,11 @@ export function isGcodeTooLarge(bytes: number) {
   return bytes > gcodeMaxBytes
 }
 
-// The form field that carries the G-code.
-export const gcodeField = "file"
-
-// The form the screen sends, read as the G-code file it carries.
-export const gcodeUploadSchema = Schema.instanceOf(FormData).pipe(
-  Schema.decodeTo(Schema.instanceOf(File), {
-    decode: SchemaGetter.transformEffect((form: FormData) => {
-      const file = form.get(gcodeField)
-      return file instanceof File
-        ? Effect.succeed(file)
-        : Effect.fail(
-            new SchemaIssue.InvalidValue({ message: "Aucun fichier." }, form)
-          )
-    }),
-    encode: SchemaGetter.transform((file: File) => {
-      const form = new FormData()
-      form.set(gcodeField, file)
-      return form
-    })
-  })
-)
-
-export const gcodeUploadValidator = Schema.toStandardSchemaV1(gcodeUploadSchema)
-
-// The file the form carries, as the server function reads it; throws without one.
-export const decodeGcodeUpload = Schema.decodeUnknownSync(gcodeUploadSchema)
+// The form field that carries the G-code, read as the file it carries.
+export const gcodeField = uploadField
+export const gcodeUploadSchema = fileUploadSchema
+export const gcodeUploadValidator = fileUploadValidator
+export const decodeGcodeUpload = decodeFileUpload
 
 // A sliced file id: a whole number of the integer column (1 to 2 147 483 647).
 const slicedFileIdSchema = Schema.Number.check(

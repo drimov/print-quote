@@ -279,7 +279,13 @@ describe("checkQuoteDetails", () => {
 })
 
 describe("checkQuoteLineChanges", () => {
-  const changes = { spoolId: 2, printerId: 3, otherCostsCents: 1250 }
+  const changes = {
+    spoolId: 2,
+    printerId: 3,
+    otherCostsCents: 1250,
+    quantity: 10,
+    realMarginPercent: 50
+  }
   const changeErrors = (input: unknown) => {
     const result = checkQuoteLineChanges(input)
     return result.ok ? {} : result.errors
@@ -303,6 +309,33 @@ describe("checkQuoteLineChanges", () => {
       spoolId: "Choisissez la bobine.",
       printerId: "Choisissez l’imprimante."
     })
+  })
+
+  it("accepts a quantity from 1 to 999 and a real margin from 0 to 95 %", () => {
+    for (const [quantity, realMarginPercent] of [
+      [1, 0],
+      [999, 95]
+    ])
+      expect(
+        checkQuoteLineChanges({ ...changes, quantity, realMarginPercent }).ok
+      ).toBe(true)
+  })
+
+  it("refuses a quantity out of 1 to 999 or with decimals, as on a new quote", () => {
+    for (const quantity of [0, 1000])
+      expect(changeErrors({ ...changes, quantity })).toEqual({
+        quantity: quantityMessage
+      })
+    expect(changeErrors({ ...changes, quantity: 2.5 })).toHaveProperty(
+      "quantity"
+    )
+  })
+
+  it("refuses a real margin out of 0 to 95 %, as on a new quote", () => {
+    for (const realMarginPercent of [-1, 96])
+      expect(changeErrors({ ...changes, realMarginPercent })).toEqual({
+        realMarginPercent: marginMessage
+      })
   })
 })
 

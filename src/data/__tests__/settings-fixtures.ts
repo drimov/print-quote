@@ -54,8 +54,7 @@ export const quoteHeaderExample: QuoteHeader = {
   companyAddress: "12 rue des Imprimeurs, 69002 Lyon",
   companySiret: "123 456 789 00012",
   senderEmail: "devis@atelier-dupont.fr",
-  companyPhone: "04 72 00 00 00",
-  companyLogo: "logo.png"
+  companyPhone: "04 72 00 00 00"
 }
 
 export const quoteDefaultsExample: QuoteDefaults = {

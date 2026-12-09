@@ -24,6 +24,13 @@ import {
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
+  jpegLogoBytes,
+  jpegLogoDataUrl,
+  logoFile,
+  pngLogoBytes,
+  pngLogoDataUrl
+} from "@/services/__tests__/logo-fixtures"
+import {
   getQuotePdf,
   getQuotePdfFile,
   quotePdf,
@@ -61,8 +68,10 @@ vi.mock(
 
 import {
   freezeFakesClock,
-  runOnFakes as run
+  runOnFakes as run,
+  runResultOnFakes as runResult
 } from "@/services/__tests__/run-on-fakes"
+import { removeCompanyLogo, saveCompanyLogo } from "@/services/settings.service"
 
 // Read on 12 December 2026, before the end of validity of the quote: a sent
 // one stays sent (story 28).
@@ -71,6 +80,7 @@ freezeFakesClock("2026-12-12T15:00:00Z")
 // 10 phone stands at 17,66 € (176,60 €, cost price 91,23 €, net profit
 // 85,37 €), 30 % deposit, 5 business days, without adjustments.
 const quote: QuoteView = {
+  quoteId: 1,
   quoteNumber: "D-20261209-01",
   status: "draft",
   clientId: 1,
@@ -123,6 +133,7 @@ const quote: QuoteView = {
   stockShortages: [],
   replacement: null,
   settingsChanged: false,
+  sentPdfHeader: null,
   subtotalCents: 17660,
   rushSurchargeCents: 0,
   discountCents: 0,
@@ -140,7 +151,8 @@ const quote: QuoteView = {
 const settings: QuotePdfSettings = {
   header: quoteHeaderExample,
   legalNotice: "Entreprise individuelle, dispensée d’immatriculation au RCS.",
-  currency: "EUR"
+  currency: "EUR",
+  logo: null
 }
 
 describe("quotePdf", () => {
@@ -148,6 +160,7 @@ describe("quotePdf", () => {
     expect(quotePdf(quote, settings)).toEqual({
       fileName: "D-20261209-01.pdf",
       title: "Devis D-20261209-01",
+      logo: null,
       company: {
         name: "Atelier Dupont 3D",
         lines: [
@@ -181,6 +194,12 @@ describe("quotePdf", () => {
       ],
       approval: "Bon pour accord, date et signature :"
     })
+  })
+
+  it("shows the logo of the settings at the top of the header", () => {
+    expect(quotePdf(quote, { ...settings, logo: pngLogoDataUrl }).logo).toBe(
+      pngLogoDataUrl
+    )
   })
 
   it("never holds the cost price, its detail, the margin or the profit", () => {
@@ -279,7 +298,8 @@ describe("quotePdf", () => {
           companyPhone: "04 72 00 00 00"
         },
         legalNotice: null,
-        currency: "EUR"
+        currency: "EUR",
+        logo: null
       }
     )
 
@@ -407,7 +427,8 @@ describe("getQuotePdf", () => {
       quotePdf(quote!, {
         header: quoteHeaderExample,
         legalNotice: quoteDefaultsExample.legalNotice,
-        currency: "EUR"
+        currency: "EUR",
+        logo: null
       })
     )
     expect(pdf?.company.name).toBe("Atelier Dupont 3D")
@@ -417,6 +438,18 @@ describe("getQuotePdf", () => {
     expect(file?.fileName).toBe("D-20261209-01.pdf")
     expect(Buffer.from(file!.bytes.subarray(0, 5)).toString("latin1")).toBe(
       "%PDF-"
+    )
+  })
+
+  it("prepares and renders the PDF with the logo of the settings", async () => {
+    await runResult(
+      saveCompanyLogo(logoFile(pngLogoBytes, "logo.png", "image/png"))
+    )
+
+    expect((await run(getQuotePdf("D-20261209-01")))?.logo).toBe(pngLogoDataUrl)
+    const file = await run(getQuotePdfFile("D-20261209-01"))
+    expect(Buffer.from(file!.bytes).toString("latin1")).toMatch(
+      /\/Subtype \/Image/
     )
   })
 
@@ -449,7 +482,7 @@ describe("getQuotePdf", () => {
     )
 
   it("keeps on a sent, accepted, declined or cancelled quote the header and the legal notices kept when it was sent", async () => {
-    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept))
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept, null))
     await changeSettings()
 
     for (const status of [
@@ -485,7 +518,7 @@ describe("getQuotePdf", () => {
   })
 
   it("follows the settings on the draft copy of a modified quote", async () => {
-    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept))
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept, null))
     const copy = await run(Effect.orDie(reviseQuote("D-20261209-01")))
     await changeSettings()
 
@@ -504,6 +537,46 @@ describe("getQuotePdf", () => {
 
     expect(pdf?.company.name).toBe("Atelier Martin 3D")
     expect(pdf?.terms).toContain("Nouvelles mentions des réglages.")
+  })
+
+  const pngLogo = { bytes: pngLogoBytes, mimeType: "image/png" }
+  const pdfLogo = async (number: string) =>
+    (await run(getQuotePdf(number)))?.logo
+
+  it("keeps on a sent quote the logo it was sent with, whatever the settings say since", async () => {
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept, pngLogo))
+    await runResult(saveCompanyLogo(logoFile(jpegLogoBytes, "new.jpg")))
+
+    expect(await pdfLogo("D-20261209-01")).toBe(pngLogoDataUrl)
+    const file = await run(getQuotePdfFile("D-20261209-01"))
+    expect(Buffer.from(file!.bytes).toString("latin1")).not.toMatch(
+      /\/Filter \/DCTDecode/
+    )
+
+    await run(removeCompanyLogo)
+    expect(await pdfLogo("D-20261209-01")).toBe(pngLogoDataUrl)
+  })
+
+  it("keeps no logo on a quote sent without one, even once a logo is chosen", async () => {
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept, null))
+    await runResult(saveCompanyLogo(logoFile(pngLogoBytes, "logo.png")))
+
+    expect(await pdfLogo("D-20261209-01")).toBeNull()
+  })
+
+  it("follows the logo of the settings on the draft copy of a modified quote", async () => {
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept, pngLogo))
+    const copy = await run(Effect.orDie(reviseQuote("D-20261209-01")))
+    await runResult(saveCompanyLogo(logoFile(jpegLogoBytes, "new.jpg")))
+
+    expect(await pdfLogo(copy)).toBe(jpegLogoDataUrl)
+  })
+
+  it("follows the logo of the settings on a quote sent before its header was kept", async () => {
+    setFakeQuoteStatus(1, "sent")
+    await runResult(saveCompanyLogo(logoFile(jpegLogoBytes, "new.jpg")))
+
+    expect(await pdfLogo("D-20261209-01")).toBe(jpegLogoDataUrl)
   })
 
   it("finds no PDF for an unknown number", async () => {

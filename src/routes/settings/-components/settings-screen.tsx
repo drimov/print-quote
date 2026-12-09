@@ -23,6 +23,7 @@ export function SettingsScreen({
   productionCosts,
   saveProductionCosts,
   quoteSettings,
+  companyLogo,
   saveQuoteSettings
 }: {
   fixedCosts: FixedCostsView | null
@@ -30,6 +31,8 @@ export function SettingsScreen({
   productionCosts: ProductionCostsView
   saveProductionCosts: SaveProductionCosts
   quoteSettings: QuoteSettingsView
+  // The logo of the PDF header, as a data URL; null without one.
+  companyLogo: string | null
   saveQuoteSettings: SaveQuoteSettings
 }) {
   const currency = useCurrency()
@@ -50,6 +53,7 @@ export function SettingsScreen({
         {/* The groups in the order of the prototype. */}
         <QuoteHeaderPanel
           quoteSettings={quoteSettings}
+          companyLogo={companyLogo}
           save={saveQuoteSettings}
         />
         <FixedCostsPanel

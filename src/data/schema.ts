@@ -1,6 +1,7 @@
 import {
   type AnyPgColumn,
   boolean,
+  bytea,
   date,
   integer,
   jsonb,
@@ -53,7 +54,10 @@ export const settings = pgTable("settings", {
   companySiret: text(),
   senderEmail: text(),
   companyPhone: text(),
-  companyLogo: text(),
+  // The logo of the header: a PNG or JPEG file of 1 Mo at most, its type read
+  // from its bytes; both null without a logo.
+  companyLogo: bytea(),
+  companyLogoMimeType: text(),
   // Defaults of a new quote: minimum price in cents, deposit in whole percent,
   // validity in days, lead time in business days, legal notices of the PDF.
   minimumPriceCents: integer(),
@@ -222,6 +226,9 @@ export type QuoteStatus =
   | "declined"
   | "cancelled"
 
+// A logo of the PDF header: a PNG or JPEG file and its type.
+export type PdfLogo = { bytes: Buffer; mimeType: string }
+
 // What the PDF of a quote showed of the settings when it was sent: the header
 // of the workshop and the legal notices (INTENT.md, Cycle de vie).
 export type SentPdfHeader = {
@@ -265,6 +272,11 @@ export const quotes = pgTable(
     // from then on whatever the settings say; null on a draft, and on a quote
     // sent before they were kept.
     sentPdfHeader: jsonb().$type<SentPdfHeader>(),
+    // The logo of its PDF when it was sent, with its type; both null on a
+    // draft, on a quote sent without a logo or before the logo was kept. Read
+    // on its own, never with the quote (getSentLogo).
+    sentLogo: bytea(),
+    sentLogoMimeType: text(),
     // When it was cancelled; null while it is not.
     cancelledAt: timestamp({ withTimezone: true }),
     // The draft copied from it when it was modified after being sent, its

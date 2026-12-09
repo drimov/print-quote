@@ -84,7 +84,8 @@ export default defineConfig({
       command: "vp dev --port 3001 --strictPort --bypass-lock",
       url: withoutEmailURL,
       env: { ...testEnv, SMTP_URL: "" },
-      reuseExistingServer: !process.env.CI
+      // Never another server of the port: it would have its email configured.
+      reuseExistingServer: false
     },
     {
       command: "vp build && vp preview --port 4173 --strictPort",

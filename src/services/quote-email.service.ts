@@ -3,6 +3,7 @@ import { Data, DateTime, Effect } from "effect"
 import {
   getQuote as readQuote,
   markQuoteSent as saveQuoteSent,
+  type PdfLogo,
   type SentPdfHeader
 } from "@/data/quotes.repository"
 import { Mailer } from "@/lib/mailer"
@@ -14,7 +15,11 @@ import {
   parseQuoteNumber,
   QuoteNotDraft
 } from "@/services/quotes.service"
-import { getQuoteSettings } from "@/services/settings.service"
+import {
+  getCompanyLogoFile,
+  getQuoteSettings,
+  logoDataUrl
+} from "@/services/settings.service"
 
 // The settings have no sender address: the email cannot leave until the
 // printer enters one (INTENT.md, Réglages, En-tête du devis PDF).
@@ -47,14 +52,18 @@ const draftToSend = (number: string, withEmail: boolean) =>
     return { mailer, row, quote, settings }
   })
 
-// Marks the quote sent at this moment, with the header and the legal notices
-// of its PDF, kept on the quote with its status: its PDF no longer changes
+// Marks the quote sent at this moment, with the header, the logo and the legal
+// notices of its PDF, kept on the quote with its status: its PDF no longer changes
 // (INTENT.md, Cycle de vie). The status is checked again by the update: a
 // quote changed in between is kept.
-const saveSent = (id: number, sentPdfHeader: SentPdfHeader) =>
+const saveSent = (
+  id: number,
+  sentPdfHeader: SentPdfHeader,
+  sentLogo: PdfLogo | null
+) =>
   Effect.gen(function* () {
     const sentAt = DateTime.toDateUtc(yield* DateTime.now)
-    const updated = yield* saveQuoteSent(id, sentAt, sentPdfHeader)
+    const updated = yield* saveQuoteSent(id, sentAt, sentPdfHeader, sentLogo)
     if (!updated) return yield* new QuoteNotDraft()
   })
 
@@ -69,9 +78,11 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
     const { companyName, senderEmail } = settings.header
     if (!senderEmail) return yield* new MissingSenderEmail()
     const sentPdfHeader = pdfHeader(settings)
+    const logo = yield* getCompanyLogoFile
     const pdf = quotePdf(quote, {
       ...sentPdfHeader,
-      currency: settings.currencyAndTimeZone.currency
+      currency: settings.currencyAndTimeZone.currency,
+      logo: logoDataUrl(logo)
     })
     const content = yield* Effect.promise(() => renderQuotePdf(pdf))
     yield* mailer.send({
@@ -83,7 +94,7 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
         { filename: pdf.fileName, content, contentType: "application/pdf" }
       ]
     })
-    yield* saveSent(row.id, sentPdfHeader)
+    yield* saveSent(row.id, sentPdfHeader, logo ?? null)
     return { to: quote.clientEmail }
   })
 
@@ -92,5 +103,6 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
 export const markQuoteSent = (number: string) =>
   Effect.gen(function* () {
     const { row, settings } = yield* draftToSend(number, false)
-    yield* saveSent(row.id, pdfHeader(settings))
+    const logo = yield* getCompanyLogoFile
+    yield* saveSent(row.id, pdfHeader(settings), logo ?? null)
   })

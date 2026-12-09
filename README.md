@@ -14,7 +14,17 @@ vp run test:e2e
 vp build
 ```
 
-L'envoi des devis par email est facultatif : `RESEND_API_KEY` (production) ou `SMTP_URL` (dev, e2e, CI : Mailpit de `compose.yml`). Resend l'emporte quand les deux sont définis. Sans aucune des deux, l'application démarre sans email, et « Envoyer au client » devient « Marquer envoyé » : l'imprimeur télécharge le PDF et l'envoie lui-même.
+## Lancer en dev
+
+1. Copier `.env.example` en `.env.local` et y mettre les vraies valeurs (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL`).
+2. `vp run db:up` : démarre PostgreSQL et Mailpit (`compose.yml`).
+3. `vp run db:migrate` : applique les migrations.
+4. `vp run db:reset` : vide toutes les tables de la base `DATABASE_URL` (le schéma et les migrations restent), puis la remplit avec les données de dev : réglages, clients, imprimantes, bobines, produits, devis dans chaque statut sur les 12 derniers mois, impressions. Les dates suivent le jour du lancement. Refuse de tourner sur la base de test (`TEST_DATABASE_URL`).
+5. `vp dev` : l'application sur http://localhost:3000.
+
+Les emails envoyés en dev arrivent dans Mailpit : http://localhost:8025.
+
+L'envoi des devis par email est facultatif : `SMTP_URL` et `RESEND_API_KEY` sont toutes deux facultatives. `RESEND_API_KEY` sert en production, `SMTP_URL` en dev, en e2e et en CI (Mailpit de `compose.yml`) ; Resend l'emporte quand les deux sont définies. Sans aucune des deux, l'application démarre sans email, et « Envoyer au client » devient « Marquer envoyé » : l'imprimeur télécharge le PDF et l'envoie lui-même.
 
 ## Visuals
 

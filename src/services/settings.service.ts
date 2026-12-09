@@ -1,9 +1,12 @@
-import { Effect, Option } from "effect"
+import { Data, Effect, Option } from "effect"
 
 import {
+  getCompanyLogo as readCompanyLogo,
   getFixedCosts as readFixedCosts,
   getProductionCosts as readProductionCosts,
   getQuoteSettings as readQuoteSettings,
+  removeCompanyLogo as deleteCompanyLogo,
+  saveCompanyLogo as writeCompanyLogo,
   saveCurrencyAndTimeZone as writeCurrencyAndTimeZone,
   saveElectricity as writeElectricity,
   saveFailureRates as writeFailureRates,
@@ -13,6 +16,7 @@ import {
   saveQuoteDefaults as writeQuoteDefaults,
   saveQuoteHeader as writeQuoteHeader,
   saveWearFactors as writeWearFactors,
+  type CompanyLogo,
   type CurrencyAndTimeZone,
   type Electricity,
   type FailureRates,
@@ -25,6 +29,7 @@ import {
   type QuoteSettings,
   type WearFactors
 } from "@/data/settings.repository"
+import { isLogoTooLarge, logoMimeType } from "@/services/settings.validator"
 
 export type FixedCostsInput = FixedCosts
 export type {
@@ -221,8 +226,7 @@ export function quoteSettingsView(
       companyAddress: saved?.companyAddress ?? null,
       companySiret: saved?.companySiret ?? null,
       senderEmail: saved?.senderEmail ?? null,
-      companyPhone: saved?.companyPhone ?? null,
-      companyLogo: saved?.companyLogo ?? null
+      companyPhone: saved?.companyPhone ?? null
     },
     defaults: {
       minimumPriceCents: saved?.minimumPriceCents ?? null,
@@ -253,3 +257,33 @@ export const saveQuoteDefaults = (input: QuoteDefaults) =>
   writeQuoteDefaults(input)
 export const saveCurrencyAndTimeZone = (input: CurrencyAndTimeZone) =>
   writeCurrencyAndTimeZone(input)
+
+// The logo is over 1 Mo.
+export class LogoTooLarge extends Data.TaggedError("LogoTooLarge")<{}> {}
+
+// The logo is neither a PNG nor a JPEG (an SVG among others).
+export class UnsupportedLogo extends Data.TaggedError("UnsupportedLogo")<{}> {}
+
+// Saves the logo of the PDF header, replacing the one before: a PNG or a JPEG
+// of 1 Mo at most, its type read from its bytes (INTENT.md, Réglages).
+export const saveCompanyLogo = (file: File) =>
+  Effect.gen(function* () {
+    if (isLogoTooLarge(file.size)) return yield* new LogoTooLarge()
+    const bytes = Buffer.from(yield* Effect.promise(() => file.arrayBuffer()))
+    const mimeType = logoMimeType(bytes)
+    if (!mimeType) return yield* new UnsupportedLogo()
+    yield* writeCompanyLogo({ bytes, mimeType })
+  })
+
+export const removeCompanyLogo = deleteCompanyLogo
+
+// A logo as a data URL, shown as is by the settings, the PDF preview and the
+// PDF file; null without a logo.
+export const logoDataUrl = (logo: CompanyLogo | undefined) =>
+  logo ? `data:${logo.mimeType};base64,${logo.bytes.toString("base64")}` : null
+
+// The logo of the settings, as a file: kept on a quote when it is sent.
+export const getCompanyLogoFile = readCompanyLogo
+
+// The logo of the settings, as a data URL; null without one.
+export const getCompanyLogo = Effect.map(readCompanyLogo, logoDataUrl)

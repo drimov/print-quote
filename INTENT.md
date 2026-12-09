@@ -38,7 +38,7 @@ Son but est d'aider l'imprimeur à :
 
 Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en quittant un champ. Un réglage enregistré vaut pour les nouveaux devis (voir Cycle de vie).
 
-- **En-tête du devis PDF** : nom, adresse, SIRET, email d'envoi, téléphone, logo.
+- **En-tête du devis PDF** : nom, adresse, SIRET, email d'envoi, téléphone, logo. Le logo est un fichier PNG ou JPEG de 1 Mo au plus (pas de SVG), affiché en haut de l'en-tête de l'aperçu et du fichier PDF.
 - **Frais fixes de l'atelier, par mois** : loyer ou part du logement, taxe foncière, charges, assurances, logiciels, internet et téléphone, équipement amorti (chacun 0 ou plus) ; heures d'impression par mois (au moins 1). L'outil affiche le coût par heure d'impression qui en découle.
 - **Main-d'œuvre** : pour chaque étape, un taux horaire. Les minutes se règlent sur chaque produit, ou sur la pièce ponctuelle d'un devis. Les étapes sont regroupées par unité de comptage : une fois par lot, à chaque plateau, à chaque pièce.
 - **Électricité et consommables** : prix du kWh (4 décimales) ; consommables par heure d'impression (colle ou laque, alcool, papier abrasif, déshydratant, électricité du séchoir).
@@ -87,7 +87,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé pour ce devis). Une pièce utilise un seul filament.
 
-- Quantité : de 1 à 999. Marge réelle : de 0 à 95 %, reprise du produit ou saisie pour la pièce ponctuelle.
+- Quantité : de 1 à 999, modifiable tant que le devis est un brouillon. Marge réelle : de 0 à 95 %, reprise du produit (elle se modifie sur le produit) ou saisie pour la pièce ponctuelle, modifiable tant que le devis est un brouillon.
 - Bobine (référence de filament) et imprimante : préremplies depuis le G-code, modifiables.
 - Minutes de main-d'œuvre par étape : pour un produit, reprises du produit et affichées sans se saisir (elles se modifient sur le produit) ; pour une pièce ponctuelle, saisies sur la ligne tant que le devis est un brouillon, préremplies comme pour un nouveau produit. Regroupées par lot, plateau et pièce. Une durée de 60 minutes ou plus s'affiche en heures et minutes.
 - Autres coûts : un montant (0 ou plus), facultatif.
@@ -121,7 +121,7 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
 Brouillon → Envoyé → Accepté, Refusé ou Annulé.
 
 - **Brouillon** : modifiable, supprimable. Calculé avec les réglages du moment ; si un réglage change ensuite, le brouillon le signale et propose de recalculer, rien ne change sans ce clic.
-- **Envoyé** : le PDF est parti par email. Sans email configuré, l'imprimeur télécharge le PDF, l'envoie lui-même, puis marque le devis envoyé (« Marquer envoyé ») : il passe en envoyé avec sa date d'envoi, comme après un email. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer. L'en-tête de l'entreprise et les mentions légales du PDF sont figés à l'envoi : un devis envoyé, accepté, refusé ou annulé les garde, quand un brouillon suit les réglages.
+- **Envoyé** : le PDF est parti par email. Sans email configuré, l'imprimeur télécharge le PDF, l'envoie lui-même, puis marque le devis envoyé (« Marquer envoyé ») : il passe en envoyé avec sa date d'envoi, comme après un email. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer. L'en-tête de l'entreprise, son logo et les mentions légales du PDF sont figés à l'envoi : un devis envoyé, accepté, refusé ou annulé les garde, quand un brouillon suit les réglages.
 - **Accepté** : l'imprimeur le marque accepté à la signature du client. Ses prix sont figés.
 - **Refusé** : l'imprimeur le marque refusé. Ses prix sont figés.
 - **Annulé** : remplacé par une nouvelle version, ou expiré. Un devis envoyé dont la date de validité passe sans acceptation devient annulé ; il ne peut plus être accepté. Ses prix sont figés.
@@ -306,7 +306,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - 10 pièces à 4 copies par plateau font 3 plateaux.
 - Avec 10 € de filament, électricité et usure, et 10 % d'échec, les échecs ajoutent 1,11 €.
 - Un total HT de 1 000 € avec 30 % d'acompte donne un acompte de 300 € et un solde de 700 €.
-- La bobine, l'imprimante et les autres coûts d'une ligne se modifient sur un brouillon ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre d'une pièce ponctuelle se saisissent sur un brouillon ; celles d'un produit s'affichent sans se saisir.
+- La bobine, l'imprimante, les autres coûts et la quantité d'une ligne se modifient sur un brouillon, ainsi que la marge réelle d'une pièce ponctuelle ; une autre bobine, imprimante ou quantité recalcule la ligne avec les réglages du moment, une autre marge ne change que son prix, et l'alerte de stock suit la nouvelle quantité ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre d'une pièce ponctuelle se saisissent sur un brouillon ; celles d'un produit s'affichent sans se saisir.
 - Sur tablette et téléphone, le total HT, le bénéfice net, les avertissements et l'action principale restent visibles pendant le défilement du devis.
 - Avec un poids de 20 g par pièce et 10 pièces, le filament compté est 200 g.
 - Une marge réelle au-dessus de 95 %, ou une quantité hors de 1 à 999, est refusée.
