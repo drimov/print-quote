@@ -16,7 +16,10 @@ import {
   resetQuotesFake,
   setFakeQuoteStatus
 } from "@/data/quotes.repository.fake"
-import { resetSettingsFake } from "@/data/settings.repository.fake"
+import {
+  resetSettingsFake,
+  saveCompanyLogo as writeCompanyLogo
+} from "@/data/settings.repository.fake"
 import {
   addSlicedFile,
   resetSlicedFilesFake
@@ -24,6 +27,7 @@ import {
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
+  corruptPngLogoBytes,
   jpegLogoBytes,
   jpegLogoDataUrl,
   logoFile,
@@ -449,6 +453,22 @@ describe("getQuotePdf", () => {
     expect((await run(getQuotePdf("D-20261209-01")))?.logo).toBe(pngLogoDataUrl)
     const file = await run(getQuotePdfFile("D-20261209-01"))
     expect(Buffer.from(file!.bytes).toString("latin1")).toMatch(
+      /\/Subtype \/Image/
+    )
+  })
+
+  it("renders the PDF without the logo when the logo saved cannot be read", async () => {
+    // Saved before the server checked that a logo decodes (issue #227).
+    await run(
+      writeCompanyLogo({ bytes: corruptPngLogoBytes, mimeType: "image/png" })
+    )
+
+    const file = await run(getQuotePdfFile("D-20261209-01"))
+
+    expect(Buffer.from(file!.bytes.subarray(0, 5)).toString("latin1")).toBe(
+      "%PDF-"
+    )
+    expect(Buffer.from(file!.bytes).toString("latin1")).not.toMatch(
       /\/Subtype \/Image/
     )
   })

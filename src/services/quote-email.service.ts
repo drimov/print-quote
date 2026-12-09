@@ -18,7 +18,7 @@ import {
 import {
   getCompanyLogoFile,
   getQuoteSettings,
-  logoDataUrl
+  pdfLogoDataUrl
 } from "@/services/settings.service"
 
 // The settings have no sender address: the email cannot leave until the
@@ -82,7 +82,7 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
     const pdf = quotePdf(quote, {
       ...sentPdfHeader,
       currency: settings.currencyAndTimeZone.currency,
-      logo: logoDataUrl(logo)
+      logo: yield* pdfLogoDataUrl(logo)
     })
     const content = yield* Effect.promise(() => renderQuotePdf(pdf))
     yield* mailer.send({

@@ -20,7 +20,9 @@ import {
   pngLogoBytes,
   pngLogoDataUrl,
   pngOfSize,
-  svgLogoBytes
+  svgLogoBytes,
+  unreadableJpegs,
+  unreadablePngs
 } from "@/services/__tests__/logo-fixtures"
 import {
   currencyOptions,
@@ -253,6 +255,23 @@ describe("company logo", () => {
 
     expect(result).toEqual({ ok: false, error: "UnsupportedLogo" })
     expect(new UnsupportedLogo()._tag).toBe("UnsupportedLogo")
+    expect(await run(getCompanyLogo)).toBeNull()
+  })
+
+  it("refuses a PNG or a JPEG whose body does not decode, without saving it", async () => {
+    for (const [name, bytes] of [
+      ...Object.entries(unreadablePngs).map(
+        ([why, png]) => [`${why}.png`, png] as const
+      ),
+      ...Object.entries(unreadableJpegs).map(
+        ([why, jpeg]) => [`${why}.jpg`, jpeg] as const
+      )
+    ])
+      expect(await runResult(saveCompanyLogo(logoFile(bytes, name)))).toEqual({
+        ok: false,
+        error: "UnsupportedLogo"
+      })
+
     expect(await run(getCompanyLogo)).toBeNull()
   })
 
