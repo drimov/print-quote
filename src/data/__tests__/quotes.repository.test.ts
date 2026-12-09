@@ -1,0 +1,171 @@
+import { sql } from "drizzle-orm"
+import { migrate } from "drizzle-orm/node-postgres/migrator"
+import { Effect, Layer } from "effect"
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it
+} from "vite-plus/test"
+
+import { Database, openDatabase, type Db } from "@/data/database"
+import * as Real from "@/data/quotes.repository"
+import * as Fake from "@/data/quotes.repository.fake"
+import { clients, printers, slicedFiles, spools } from "@/data/schema"
+import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+
+// The test database (TEST_DATABASE_URL), migrated once; the quotes are emptied
+// before each test. A quote needs a client, and its line a sliced file, a
+// spool and a printer: they are added once, for both implementations.
+let db: Db
+let references: {
+  clientId: number
+  slicedFileId: number
+  spoolId: number
+  printerId: number
+}
+beforeAll(async () => {
+  const url = process.env.TEST_DATABASE_URL
+  if (!url) throw new Error("TEST_DATABASE_URL is required")
+  db = openDatabase(url)
+  await migrate(db, { migrationsFolder: "drizzle" })
+  const [client] = await db
+    .insert(clients)
+    .values({ company: "Garage Moreau", email: "contact@garage-moreau.fr" })
+    .returning()
+  const [file] = await db.insert(slicedFiles).values(sampleValues).returning()
+  const [spool] = await db
+    .insert(spools)
+    .values({
+      material: "PETG",
+      brand: "Prusament",
+      colorName: "orange",
+      color: "#f2701d",
+      purchasePriceCents: 2999
+    })
+    .returning()
+  const [printer] = await db
+    .insert(printers)
+    .values({
+      model: "Voron 2.4 350",
+      purchasePriceCents: 165000,
+      upgradesCents: 0,
+      resaleValueCents: 0,
+      lifetimeMinutes: 8000 * 60,
+      powerWatts: 180,
+      preheatMinutes: 0
+    })
+    .returning()
+  if (!client || !file || !spool || !printer)
+    throw new Error("The references were not added")
+  references = {
+    clientId: client.id,
+    slicedFileId: file.id,
+    spoolId: spool.id,
+    printerId: printer.id
+  }
+})
+afterAll(() => db.$client.end())
+
+const quote = (issuedOn: string): Real.NewQuote => ({
+  issuedOn,
+  clientId: references.clientId,
+  subject: "Supports de téléphone",
+  validityDays: 30,
+  depositPercent: 30,
+  leadTimeBusinessDays: 10
+})
+
+const line = (): Real.NewQuoteLine => ({
+  slicedFileId: references.slicedFileId,
+  spoolId: references.spoolId,
+  printerId: references.printerId,
+  name: "phone-stand",
+  quantity: 10,
+  realMarginPercent: 50,
+  designMinutes: 0,
+  slicerMinutes: 10,
+  launchMinutes: 5,
+  removalMinutes: 3,
+  finishingMinutes: 5,
+  qualityMinutes: 2,
+  otherCostsCents: 0,
+  spoolName: "PETG Prusament orange",
+  printerModel: "Voron 2.4 350",
+  filamentHundredthsGrams: 5670,
+  plates: 5,
+  plateSeconds: 7512,
+  filamentCents: 170,
+  electricityCents: 12,
+  machineWearCents: 250,
+  consumablesCents: 104,
+  fixedCostsCents: 1460,
+  laborRateDesignCents: 3000,
+  laborRateSlicerCents: 3000,
+  laborRateLaunchCents: 3000,
+  laborRateRemovalCents: 3000,
+  laborRateFinishingCents: 3000,
+  laborRateQualityCents: 6000
+})
+
+const implementations = [
+  {
+    name: "real",
+    repository: Real,
+    reset: () =>
+      db.execute(
+        sql`truncate table quote_lines, quotes, quote_day_counters restart identity`
+      )
+  },
+  {
+    name: "fake",
+    repository: Fake,
+    reset: async () => Fake.resetQuotesFake()
+  }
+] as const
+
+describe.each(implementations)(
+  "quotes repository ($name)",
+  ({ repository, reset }) => {
+    const run = <A>(effect: Effect.Effect<A, never, Database>) =>
+      Effect.runPromise(Effect.provide(effect, Layer.succeed(Database, db)))
+
+    beforeEach(reset)
+
+    it("has no quote for a day and rank never given", async () => {
+      expect(await run(repository.getQuote("2026-12-09", 1))).toBeUndefined()
+    })
+
+    it("adds a draft with its line, the first of its day", async () => {
+      const rank = await run(repository.addQuote(quote("2026-12-09"), line()))
+
+      expect(rank).toBe(1)
+      expect(await run(repository.getQuote("2026-12-09", 1))).toEqual({
+        id: expect.any(Number),
+        ...quote("2026-12-09"),
+        dayNumber: 1,
+        status: "draft",
+        lines: [
+          { id: expect.any(Number), quoteId: expect.any(Number), ...line() }
+        ]
+      })
+    })
+
+    it("gives the next rank of the day, and starts again at 1 the next day", async () => {
+      const first = await run(repository.addQuote(quote("2026-12-09"), line()))
+      const second = await run(
+        repository.addQuote(quote("2026-12-09"), { ...line(), quantity: 2 })
+      )
+      const nextDay = await run(
+        repository.addQuote(quote("2026-12-10"), line())
+      )
+
+      expect([first, second, nextDay]).toEqual([1, 2, 1])
+      const found = await run(repository.getQuote("2026-12-09", 2))
+      expect(found?.lines.map((each) => each.quantity)).toEqual([2])
+      expect(found?.lines[0]?.quoteId).toBe(found?.id)
+    })
+  }
+)

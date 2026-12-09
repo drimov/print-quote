@@ -239,3 +239,34 @@ export function formatPrintSettings(settings: {
   const walls = settings.wallLoops < 2 ? "paroi" : "parois"
   return `${formatLayerHeight(settings.layerHeightMicrons)} · ${formatPercent(settings.infillPercent)} · ${settings.wallLoops} ${walls}`
 }
+
+const shortDays = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC"
+})
+const days = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC"
+})
+
+// A calendar day without its year, as a quote's issue date: "2026-12-09" → "9 déc."
+export function formatShortDay(isoDay: string) {
+  return shortDays.format(new Date(`${isoDay}T00:00:00Z`))
+}
+
+// A calendar day with its year, as a quote's end of validity: "2027-01-08" →
+// "8 janv. 2027"
+export function formatDay(isoDay: string) {
+  return days.format(new Date(`${isoDay}T00:00:00Z`))
+}
+
+// The plates of a line and the time of one: 3, 120 → "3 plateaux de 2 h";
+// 2, 36 → "2 plateaux de 36 min".
+export function formatPlates(plates: number, plateMinutes: number) {
+  const time =
+    plateMinutes < 60 ? `${plateMinutes} min` : formatMinutes(plateMinutes)
+  return `${plates} ${plates < 2 ? "plateau" : "plateaux"} de ${time}`
+}

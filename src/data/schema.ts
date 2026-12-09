@@ -4,7 +4,8 @@ import {
   integer,
   pgTable,
   text,
-  timestamp
+  timestamp,
+  unique
 } from "drizzle-orm/pg-core"
 
 // The workshop settings: a single row (id 1). Amounts in cents, durations in
@@ -207,4 +208,90 @@ export const products = pgTable("products", {
   qualityMinutes: integer().notNull(),
   realMarginPercent: integer().notNull(),
   archivedAt: timestamp({ withTimezone: true })
+})
+
+// A quote's status (INTENT.md, Cycle de vie d'un devis).
+export type QuoteStatus =
+  | "draft"
+  | "sent"
+  | "accepted"
+  | "declined"
+  | "cancelled"
+
+// The quotes. Its number is D-AAAAMMJJ-NN: the day it was issued, in the time
+// zone of the settings, and its rank that day (INTENT.md, Devis). Validity,
+// deposit and lead time are taken from the settings when it is created. The
+// subject's 80 characters are checked by the form schema.
+export const quotes = pgTable(
+  "quotes",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    issuedOn: date({ mode: "string" }).notNull(),
+    dayNumber: integer().notNull(),
+    clientId: integer()
+      .notNull()
+      .references(() => clients.id),
+    subject: text().notNull(),
+    status: text().$type<QuoteStatus>().notNull().default("draft"),
+    validityDays: integer().notNull(),
+    depositPercent: integer().notNull(),
+    leadTimeBusinessDays: integer().notNull()
+  },
+  (table) => [unique().on(table.issuedOn, table.dayNumber)]
+)
+
+// The last rank given each day: a quote number is never given twice, even
+// once its draft is deleted.
+export const quoteDayCounters = pgTable("quote_day_counters", {
+  day: date({ mode: "string" }).primaryKey(),
+  lastNumber: integer().notNull()
+})
+
+// The lines of a quote, removed with it. A one-off part: its G-code (sliced
+// file), spool, printer, designation, quantity, real margin in whole percent,
+// labor minutes of each step and other costs in cents. Then what the quote was
+// calculated with, kept so that a setting changed later changes nothing
+// (INTENT.md, Cycle de vie): the spool's name and the printer's model, the
+// filament counted (hundredths of g), the plates and the time of one plate
+// (seconds), each cost in cents and the hourly rate of each labor step.
+export const quoteLines = pgTable("quote_lines", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  quoteId: integer()
+    .notNull()
+    .references(() => quotes.id, { onDelete: "cascade" }),
+  slicedFileId: integer()
+    .notNull()
+    .references(() => slicedFiles.id),
+  spoolId: integer()
+    .notNull()
+    .references(() => spools.id),
+  printerId: integer()
+    .notNull()
+    .references(() => printers.id),
+  name: text().notNull(),
+  quantity: integer().notNull(),
+  realMarginPercent: integer().notNull(),
+  designMinutes: integer().notNull(),
+  slicerMinutes: integer().notNull(),
+  launchMinutes: integer().notNull(),
+  removalMinutes: integer().notNull(),
+  finishingMinutes: integer().notNull(),
+  qualityMinutes: integer().notNull(),
+  otherCostsCents: integer().notNull(),
+  spoolName: text().notNull(),
+  printerModel: text().notNull(),
+  filamentHundredthsGrams: integer().notNull(),
+  plates: integer().notNull(),
+  plateSeconds: integer().notNull(),
+  filamentCents: integer().notNull(),
+  electricityCents: integer().notNull(),
+  machineWearCents: integer().notNull(),
+  consumablesCents: integer().notNull(),
+  fixedCostsCents: integer().notNull(),
+  laborRateDesignCents: integer().notNull(),
+  laborRateSlicerCents: integer().notNull(),
+  laborRateLaunchCents: integer().notNull(),
+  laborRateRemovalCents: integer().notNull(),
+  laborRateFinishingCents: integer().notNull(),
+  laborRateQualityCents: integer().notNull()
 })

@@ -5,11 +5,23 @@ import {
   waitFor,
   within
 } from "@testing-library/react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
+import {
+  electricityExample,
+  laborRatesExample
+} from "@/data/__tests__/settings-fixtures"
+import {
+  addClient as insertClient,
+  fakeClientRows,
+  resetClientsFake
+} from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
+import { resetQuotesFake } from "@/data/quotes.repository.fake"
+import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
   fakeSlicedFileRows,
   resetSlicedFilesFake
@@ -18,14 +30,22 @@ import type { Spool } from "@/data/spool.repository"
 import { fakeSpoolRows, resetSpoolsFake } from "@/data/spool.repository.fake"
 import { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
+import type { ImportGcode } from "@/routes/-components/gcode-import"
 import { NewQuoteScreen } from "@/routes/quotes/-components/new-quote-screen"
-import { newQuoteFixture } from "@/routes/quotes/-components/new-quote.fixtures"
 import {
   fileOfSize,
   gcodeFile,
   sampleGcode,
   sampleThumbnail
 } from "@/services/__tests__/gcode-fixtures"
+import {
+  addClient,
+  listClients,
+  type ClientRow,
+  type NewClient
+} from "@/services/clients.service"
+import { createQuote } from "@/services/quotes.service"
+import type { NewQuoteFields } from "@/services/quotes.validator"
 import {
   addSpoolFromSlicedFile,
   importSlicedFile
@@ -45,6 +65,18 @@ vi.mock(
   () => import("@/data/sliced-file.repository.fake")
 )
 vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
+vi.mock(
+  "@/data/clients.repository",
+  () => import("@/data/clients.repository.fake")
+)
+vi.mock(
+  "@/data/quotes.repository",
+  () => import("@/data/quotes.repository.fake")
+)
+vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
 
 import { runOnFakes, runResultOnFakes } from "@/services/__tests__/run-on-fakes"
 
@@ -90,24 +122,65 @@ const importGcode = vi.fn((form: FormData) =>
 const createSpool = vi.fn((slicedFileId: number, spool: SpoolInput) =>
   runOnFakes(addSpoolFromSlicedFile(slicedFileId, spool))
 )
+const createQuoteFn = vi.fn((input: NewQuoteFields) =>
+  runOnFakes(createQuote(input))
+)
+const addClientFn = vi.fn((input: NewClient) => runOnFakes(addClient(input)))
+
+const thomas: NewClient = {
+  company: null,
+  contactLastName: "Rey",
+  contactFirstName: "Thomas",
+  email: "thomas.rey@exemple.fr",
+  address: null
+}
 
 beforeEach(() => {
   resetPrintersFake([printer("Prusa MK4S"), printer("Voron 2.4 350")])
   resetSlicedFilesFake()
   resetSpoolsFake([orange])
+  resetClientsFake()
+  resetQuotesFake()
+  resetSettingsFake({ ...laborRatesExample, ...electricityExample })
   importGcode.mockClear()
   createSpool.mockClear()
+  createQuoteFn.mockClear()
+  addClientFn.mockClear()
   vi.spyOn(toast, "error").mockClear()
   vi.spyOn(toast, "success").mockClear()
 })
 afterEach(cleanup)
 
-async function renderNewQuote(data = newQuoteFixture) {
-  return renderScreen(
+// The screen as its route gives it: the clients of the loader, read again
+// once a client is added (the route data is reloaded).
+function NewQuotePage({
+  initialClients,
+  importGcode: read = importGcode
+}: {
+  initialClients: ClientRow[]
+  importGcode?: ImportGcode
+}) {
+  const [clients, setClients] = useState(initialClients)
+  return (
     <NewQuoteScreen
-      {...data}
-      importGcode={importGcode}
+      clients={clients}
+      importGcode={read}
       createSpool={createSpool}
+      createQuote={createQuoteFn}
+      addClient={async (input) => {
+        const id = await addClientFn(input)
+        setClients(await runOnFakes(listClients))
+        return id
+      }}
+    />
+  )
+}
+
+async function renderNewQuote(read?: ImportGcode) {
+  return renderScreen(
+    <NewQuotePage
+      initialClients={await runOnFakes(listClients)}
+      importGcode={read}
     />
   )
 }
@@ -118,8 +191,8 @@ function chooseFile(file: File) {
   })
 }
 
-async function readFile(data = newQuoteFixture, file = gcodeFile()) {
-  await renderNewQuote(data)
+async function readFile(file = gcodeFile()) {
+  await renderNewQuote()
   chooseFile(file)
   await screen.findByText("phone-stand.gcode")
 }
@@ -222,7 +295,7 @@ describe("NewQuoteScreen", () => {
       "; printer_model = Voron 2.4 350\n",
       "; printer_model = \n"
     )
-    await readFile(newQuoteFixture, gcodeFile(noModel))
+    await readFile(gcodeFile(noModel))
 
     expect(
       screen.getByText(
@@ -261,13 +334,7 @@ describe("NewQuoteScreen", () => {
   })
 
   it("shows the generic message when the import fails unexpectedly", async () => {
-    await renderScreen(
-      <NewQuoteScreen
-        {...newQuoteFixture}
-        importGcode={() => Promise.reject(new Error("network"))}
-        createSpool={createSpool}
-      />
-    )
+    await renderNewQuote(() => Promise.reject(new Error("network")))
 
     chooseFile(gcodeFile())
 
@@ -416,7 +483,7 @@ describe("NewQuoteScreen", () => {
       "; filament_colour = #F2701D",
       "; filament_colour = #26A69A"
     )
-    await readFile(newQuoteFixture, gcodeFile(turquoise))
+    await readFile(gcodeFile(turquoise))
 
     fireEvent.click(screen.getByRole("button", { name: "Créer la bobine" }))
 
@@ -461,13 +528,12 @@ describe("NewQuoteScreen", () => {
     expect(summaryValue("Bobine")).toBe("PETG Prusament orange vif")
   })
 
-  it("shows the quote form, client first, its designation filled with the part name", async () => {
+  it("shows the quote form, client first, its subject and designation filled with the part name", async () => {
     await readFile()
 
-    const client = screen.getByLabelText("Client")
+    const client = screen.getByRole("combobox", { name: "Client" })
     const subject = screen.getByLabelText("Objet") as HTMLInputElement
-    expect(client.textContent).toContain("Thomas Rey")
-    expect(subject.value).toBe("1-barrel-short")
+    expect(subject.value).toBe("phone-stand")
     expect(
       client.compareDocumentPosition(subject) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
@@ -479,38 +545,115 @@ describe("NewQuoteScreen", () => {
     ).toBeTruthy()
     expect(
       (screen.getByLabelText("Marge réelle") as HTMLInputElement).value
-    ).toBe("55 %")
+    ).toBe("")
     expect((screen.getByLabelText("Quantité") as HTMLInputElement).value).toBe(
       "1"
     )
     expect(
-      screen
-        .getByRole("link", { name: "Calculer le devis" })
-        .getAttribute("href")
-    ).toBe("/quotes/D-20261208-01")
+      screen.getByRole("button", { name: "Calculer le devis" })
+    ).toBeTruthy()
+    expect(
+      screen.queryByRole("button", { name: "Un produit du catalogue" })
+    ).toBeNull()
   })
 
-  it("switches between a catalog product and a one-off part", async () => {
+  it("creates a client from the form and chooses it", async () => {
     await readFile()
 
-    const product = screen.getByRole("button", {
-      name: "Un produit du catalogue"
-    })
-    expect(
-      screen
-        .getByRole("button", { name: "Une pièce ponctuelle" })
-        .getAttribute("aria-pressed")
-    ).toBe("true")
-
-    fireEvent.click(product)
-
-    expect(product.getAttribute("aria-pressed")).toBe("true")
-    expect(screen.getByLabelText("Produit").textContent).toContain(
-      "Canon court classique"
+    fireEvent.click(screen.getByRole("combobox", { name: "Client" }))
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Nouveau client…" }),
+      { key: "Enter" }
     )
-    expect(screen.getByLabelText("Produit").textContent).not.toContain("marge")
-    expect(screen.queryByLabelText("Désignation")).toBeNull()
-    expect(screen.queryByLabelText("Marge réelle")).toBeNull()
-    expect(screen.getByLabelText("Quantité")).toBeTruthy()
+    const form = await screen.findByRole("dialog", { name: "Nouveau client" })
+    fireEvent.change(within(form).getByLabelText("Société"), {
+      target: { value: "Garage Moreau" }
+    })
+    fireEvent.change(within(form).getByLabelText("Email"), {
+      target: { value: "contact@garage-moreau.fr" }
+    })
+    fireEvent.click(within(form).getByRole("button", { name: "Enregistrer" }))
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Client ajouté.")
+    )
+    expect(fakeClientRows()).toMatchObject([{ company: "Garage Moreau" }])
+    await waitFor(() =>
+      expect(
+        screen.getByRole("combobox", { name: "Client" }).textContent
+      ).toContain("Garage Moreau")
+    )
+  })
+
+  it("calculates the quote with the spool and printer of the G-code, then opens it", async () => {
+    await runOnFakes(insertClient(thomas))
+    const { router } = await renderNewQuote()
+    chooseFile(gcodeFile())
+    await screen.findByText("phone-stand.gcode")
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Client" }))
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Thomas Rey" }),
+      { key: "Enter" }
+    )
+    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+      target: { value: "50 %" }
+    })
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "10" }
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Calculer le devis" }))
+
+    await waitFor(() =>
+      expect(createQuoteFn).toHaveBeenCalledWith({
+        clientId: 1,
+        subject: "phone-stand",
+        slicedFileId: 1,
+        spoolId: 1,
+        printerId: 2,
+        name: "phone-stand",
+        quantity: 10,
+        realMarginPercent: 50
+      })
+    )
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(/^\/quotes\/D-\d{8}-01$/)
+    )
+  })
+
+  it("refuses an empty subject, a quantity out of 1 to 999 and a margin above 95 %, without sending", async () => {
+    await runOnFakes(insertClient(thomas))
+    await readFile()
+
+    fireEvent.change(screen.getByLabelText("Objet"), { target: { value: "" } })
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "1000" }
+    })
+    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+      target: { value: "96 %" }
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Calculer le devis" }))
+
+    expect(
+      await screen.findByText("L’objet est obligatoire, 80 caractères au plus.")
+    ).toBeTruthy()
+    expect(
+      screen.getByText("La quantité va de 1 à 999, en nombre entier.")
+    ).toBeTruthy()
+    expect(screen.getByText("La marge réelle va de 0 à 95 %.")).toBeTruthy()
+    expect(screen.getByText("Choisissez le client.")).toBeTruthy()
+    expect(createQuoteFn).not.toHaveBeenCalled()
+  })
+
+  it("asks for the spool when none is chosen, and for the printer when its model is unknown", async () => {
+    resetPrintersFake([printer("Prusa MK4S")])
+    resetSpoolsFake([spoolRow(1, "PETG", "Prusament", "noir", "#2b2b33")])
+    await readFile()
+
+    fireEvent.click(screen.getByRole("button", { name: "Calculer le devis" }))
+
+    expect(await screen.findByText("Choisissez la bobine.")).toBeTruthy()
+    expect(screen.getByText("Choisissez l’imprimante.")).toBeTruthy()
+    expect(createQuoteFn).not.toHaveBeenCalled()
   })
 })

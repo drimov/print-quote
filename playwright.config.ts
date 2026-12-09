@@ -22,8 +22,16 @@ export default defineConfig({
   use: { baseURL, trace: "on-first-retry" },
   projects: [
     {
+      // Specs that check an empty table, run before the others: a quote
+      // created in parallel adds a client (e2e/quotes-one-off-part.spec.ts).
+      name: "empty-tables",
+      testMatch: "**/clients.spec.ts",
+      use: { ...devices["Desktop Chrome"] }
+    },
+    {
       name: "chromium",
-      testIgnore: "**/production.spec.ts",
+      testIgnore: ["**/production.spec.ts", "**/clients.spec.ts"],
+      dependencies: ["empty-tables"],
       use: { ...devices["Desktop Chrome"] }
     },
     {

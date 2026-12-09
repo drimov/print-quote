@@ -1,14 +1,13 @@
 import { expect, test } from "@playwright/test"
 
 // The client sheet (/clients/$id) needs a real client, and the clients table is
-// shared with e2e/clients.spec.ts: its overflow is checked there.
+// shared with e2e/clients.spec.ts: its overflow is checked there. A quote
+// (/quotes/$number) needs a real quote: its overflow is checked in
+// e2e/quotes-one-off-part.spec.ts.
 const routes = [
   "/",
   "/quotes",
   "/quotes/new",
-  "/quotes/D-20261202-01",
-  "/quotes/D-20261126-01",
-  "/quotes/D-20261128-01",
   "/products",
   "/spools",
   "/clients",
