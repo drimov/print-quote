@@ -48,7 +48,13 @@ export function FormDialog({
         {children}
         <div className="flex justify-end gap-2 pt-1.5">
           <DialogClose
-            render={<Button variant="ghost" className="h-9 font-semibold" />}
+            render={
+              <Button
+                variant="ghost"
+                className="h-9 font-semibold"
+                disabled={saving}
+              />
+            }
           >
             Annuler
           </DialogClose>

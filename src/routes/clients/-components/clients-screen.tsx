@@ -166,7 +166,9 @@ export function ClientsScreen({
       )}
       <FormDialog
         open={formOpen}
-        onOpenChange={setFormOpen}
+        onOpenChange={(open) => {
+          if (!saving) setFormOpen(open)
+        }}
         title="Nouveau client"
         onSave={() => void save()}
         saving={saving}

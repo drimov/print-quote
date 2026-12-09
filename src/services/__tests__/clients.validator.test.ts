@@ -41,6 +41,13 @@ describe("checkClient", () => {
     })
   })
 
+  it("refuses a company made of spaces", () => {
+    expect(checkClient({ ...none, company: "   ", email: "a@b.fr" })).toEqual({
+      ok: false,
+      errors: { company: "La société ne peut pas être vide." }
+    })
+  })
+
   it("refuses an email in the wrong format", () => {
     expect(checkClient({ ...valid, email: "contact@" })).toEqual({
       ok: false,
