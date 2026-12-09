@@ -5,6 +5,7 @@ import {
   archiveClient,
   getClient,
   listArchivedClients,
+  listClients,
   restoreClient,
   updateClient
 } from "@/services/clients.service"
@@ -16,9 +17,15 @@ import {
 import { listClientsWithRevenue } from "@/services/quotes.service"
 import { run } from "@/services/runtime"
 
+// The active clients to choose from, without their revenue.
 export const listClientsFn = createServerFn({ method: "GET" }).handler(() =>
-  run(listClientsWithRevenue)
+  run(listClients)
 )
+
+// The active clients with their revenue, for the clients screen.
+export const listClientsWithRevenueFn = createServerFn({
+  method: "GET"
+}).handler(() => run(listClientsWithRevenue))
 
 export const listArchivedClientsFn = createServerFn({ method: "GET" }).handler(
   () => run(listArchivedClients)
