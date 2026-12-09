@@ -2,8 +2,8 @@
 // Run by Node directly, hence the relative imports.
 import { clientsSeed } from "./clients.seed.ts"
 import { openDatabase } from "./database.ts"
-import { printersSeed } from "./printers.seed.ts"
-import { clients, printers, settings, spools } from "./schema.ts"
+import { printersSeed, wearPartsSeed } from "./printers.seed.ts"
+import { clients, printers, settings, spools, wearParts } from "./schema.ts"
 import { fixedCostsSeed } from "./settings.seed.ts"
 import { spoolsSeed } from "./spool.seed.ts"
 
@@ -18,9 +18,23 @@ await db
 // The clients only into an empty table: a second run adds no duplicate.
 if ((await db.$count(clients)) === 0)
   await db.insert(clients).values(clientsSeed)
-// Printers have no natural key: they are seeded only into an empty table.
-if ((await db.select({ id: printers.id }).from(printers).limit(1)).length === 0)
-  await db.insert(printers).values(printersSeed)
+// Printers have no natural key: they are seeded only into an empty table,
+// with their wear parts.
+if (
+  (await db.select({ id: printers.id }).from(printers).limit(1)).length === 0
+) {
+  const added = await db
+    .insert(printers)
+    .values(printersSeed)
+    .returning({ id: printers.id, model: printers.model })
+  await db
+    .insert(wearParts)
+    .values(
+      added.flatMap(({ id, model }) =>
+        (wearPartsSeed[model] ?? []).map((part) => ({ ...part, printerId: id }))
+      )
+    )
+}
 // Spools have no natural key: they are seeded only into an empty stock.
 if ((await db.select({ id: spools.id }).from(spools).limit(1)).length === 0)
   await db.insert(spools).values(spoolsSeed)

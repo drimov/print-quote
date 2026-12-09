@@ -4,6 +4,7 @@ import {
   formatCents,
   formatGrams,
   formatMinutes,
+  formatUsage,
   formatWholeNumber,
   parseCents,
   parseGrams,
@@ -47,6 +48,17 @@ describe("durations", () => {
     expect(parseMinutes("8 000 h")).toBe(8000 * 60)
     expect(parseMinutes("8 000")).toBe(8000 * 60)
     expect(parseMinutes("80 00 h")).toBeUndefined()
+  })
+})
+
+describe("usage of a wear part", () => {
+  it("shows the hours done out of the lifetime", () => {
+    expect(formatUsage(444 * 60, 480 * 60)).toBe("444 / 480 h")
+    expect(formatUsage(1840 * 60, 3000 * 60)).toBe("1 840 / 3 000 h")
+  })
+
+  it("keeps the minutes of the hours done", () => {
+    expect(formatUsage(444 * 60 + 30, 480 * 60)).toBe("444 h 30 / 480 h")
   })
 })
 

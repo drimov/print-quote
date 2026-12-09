@@ -1,0 +1,202 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "69b547db-2fb0-46d4-9798-87bc2aed1196",
+  "prevIds": [
+    "c3607f75-81ad-46d6-bb8b-73b98542afe7"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "wear_parts"
+      ],
+      "writes": [
+        "s|tbl|public.wear_parts",
+        "n|tbl|public.wear_parts",
+        "e|tbl|public.wear_parts",
+        "n|rel|public.wear_parts",
+        "n|type|public.wear_parts",
+        "n|rel|public.wear_parts_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "wear_parts"
+      ],
+      "writes": [
+        "s|fk|public.wear_parts.wear_parts_printerId_printers_id_fkey",
+        "n|fk|public.wear_parts.wear_parts_printerId_printers_id_fkey",
+        "e|fk|public.wear_parts.wear_parts_printerId_printers_id_fkey",
+        "n|con|public.wear_parts.wear_parts_printerId_printers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.wear_parts",
+        "n|sch|public",
+        "n|tbl|public.printers",
+        "n|sch|public",
+        "n|col|public.wear_parts.printerId",
+        "n|col|public.printers.id",
+        "e|uniqueness|public.printers.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "wear_parts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_parts",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "wear_parts_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_parts",
+        "name": "printerId",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_parts",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_parts",
+        "name": "priceCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_parts",
+        "name": "lifetimeMinutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_parts",
+        "name": "usedMinutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_parts",
+        "name": "wear_parts_printerId_printers_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "printerId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "printers",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_parts",
+        "name": "wear_parts_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

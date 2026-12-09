@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { checkPrinter } from "@/services/printers.validator"
+import {
+  checkPrinter,
+  checkWearPart,
+  newPrinterValidator,
+  usualWearParts
+} from "@/services/printers.validator"
 
 const valid = {
   model: "Voron 2.4 350",
@@ -49,5 +54,94 @@ describe("checkPrinter", () => {
       ok: false,
       errors: { [field]: message }
     })
+  })
+})
+
+const nozzle = {
+  name: "Buse",
+  priceCents: 1200,
+  lifetimeMinutes: 480 * 60,
+  usedMinutes: 444 * 60
+}
+
+describe("checkWearPart", () => {
+  it("accepts a valid wear part, free and new, with a name of 80 characters", () => {
+    const part = {
+      ...nozzle,
+      name: "N".repeat(80),
+      priceCents: 0,
+      usedMinutes: 0
+    }
+    expect(checkWearPart(part)).toEqual({ ok: true, value: part })
+  })
+
+  it("accepts more hours done than the lifetime", () => {
+    const part = { ...nozzle, usedMinutes: 500 * 60 }
+    expect(checkWearPart(part)).toEqual({ ok: true, value: part })
+  })
+
+  it.each([
+    ["an empty name", ""],
+    ["a name of more than 80 characters", "N".repeat(81)]
+  ])("refuses %s", (_case, name) => {
+    expect(checkWearPart({ ...nozzle, name })).toEqual({
+      ok: false,
+      errors: { name: "Le nom est obligatoire, 80 caractères au plus." }
+    })
+  })
+
+  it.each([
+    ["priceCents", -1, "Le prix vaut 0 ou plus."],
+    ["lifetimeMinutes", 0, "La durée de vie doit être supérieure à 0."],
+    ["lifetimeMinutes", -60, "La durée de vie doit être supérieure à 0."],
+    ["usedMinutes", -60, "Les heures déjà faites valent 0 ou plus."]
+  ])("refuses %s at %i", (field, value, message) => {
+    expect(checkWearPart({ ...nozzle, [field]: value })).toEqual({
+      ok: false,
+      errors: { [field]: message }
+    })
+  })
+})
+
+describe("usualWearParts", () => {
+  it("proposes the usual parts, new, with an indicative price and lifetime", () => {
+    expect(
+      usualWearParts.map((part) => [
+        part.name,
+        part.priceCents,
+        part.lifetimeMinutes / 60,
+        part.usedMinutes
+      ])
+    ).toEqual([
+      ["Buse", 1500, 500, 0],
+      ["Plateau PEI", 4500, 1500, 0],
+      ["Courroies", 3000, 3000, 0],
+      ["Ventilateurs", 2500, 2000, 0],
+      ["Hotend", 6000, 4000, 0]
+    ])
+    for (const part of usualWearParts) expect(checkWearPart(part).ok).toBe(true)
+  })
+})
+
+describe("newPrinterValidator", () => {
+  const validate = (input: unknown) =>
+    newPrinterValidator["~standard"].validate(input) as {
+      value?: unknown
+      issues?: unknown[]
+    }
+
+  it("accepts a new printer with its wear parts", () => {
+    const printer = { ...valid, wearParts: [nozzle] }
+    expect(validate(printer)).toEqual({ value: printer })
+  })
+
+  it("refuses a new printer without its wear parts", () => {
+    expect(validate(valid).issues).toHaveLength(1)
+  })
+
+  it("refuses a new printer whose wear part has a negative price", () => {
+    expect(
+      validate({ ...valid, wearParts: [{ ...nozzle, priceCents: -1 }] }).issues
+    ).toHaveLength(1)
   })
 })

@@ -1,7 +1,7 @@
 import { createInsertSchema } from "drizzle-orm/effect-schema"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
-import { printers } from "@/data/schema"
+import { printers, wearParts } from "@/data/schema"
 import type { CheckResult } from "@/services/settings.validator"
 
 const greaterThanZero = (message: string) => (schema: Schema.Number) =>
@@ -34,6 +34,82 @@ export const printerSchema = createInsertSchema(printers, {
 export type PrinterFields = typeof printerSchema.Type
 
 export const printerValidator = Schema.toStandardSchemaV1(printerSchema)
+
+const nameMessage = {
+  message: "Le nom est obligatoire, 80 caractères au plus."
+}
+
+// A wear part of a printer, from its table (INTENT.md, Imprimante): name
+// required, 80 characters at most; price 0 or more; lifetime above 0; hours
+// already done 0 or more, with no maximum.
+export const wearPartSchema = createInsertSchema(wearParts, {
+  name: (schema) =>
+    schema.check(
+      Schema.isMinLength(1, nameMessage),
+      Schema.isMaxLength(80, nameMessage)
+    ),
+  priceCents: atLeastZero("Le prix vaut 0 ou plus."),
+  lifetimeMinutes: greaterThanZero("La durée de vie doit être supérieure à 0."),
+  usedMinutes: atLeastZero("Les heures déjà faites valent 0 ou plus.")
+})
+
+export const wearPartValidator = Schema.toStandardSchemaV1(wearPartSchema)
+
+// A wear part's own values, as entered in a form.
+export const wearPartFieldsSchema = wearPartSchema.mapFields(
+  Struct.omit(["printerId"])
+)
+
+export type WearPartFields = typeof wearPartFieldsSchema.Type
+
+// An existing wear part, with its new values.
+export const wearPartUpdateValidator = Schema.toStandardSchemaV1(
+  wearPartFieldsSchema.mapFields(Struct.assign({ id: Schema.Int }))
+)
+
+export const wearPartIdValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({ id: Schema.Int })
+)
+
+// A new printer with the wear parts kept from the usual ones.
+export const newPrinterValidator = Schema.toStandardSchemaV1(
+  printerSchema.mapFields(
+    Struct.assign({ wearParts: Schema.Array(wearPartFieldsSchema) })
+  )
+)
+
+// The wear parts proposed for a new printer, new, with an indicative price and
+// lifetime the printer corrects (the prototype's indicative values).
+const usual = (name: string, euros: number, hours: number): WearPartFields => ({
+  name,
+  priceCents: euros * 100,
+  lifetimeMinutes: hours * 60,
+  usedMinutes: 0
+})
+export const usualWearParts: WearPartFields[] = [
+  usual("Buse", 15, 500),
+  usual("Plateau PEI", 45, 1500),
+  usual("Courroies", 30, 3000),
+  usual("Ventilateurs", 25, 2000),
+  usual("Hotend", 60, 4000)
+]
+
+// Checks a wear part form before sending it: the message of each refused field.
+export function checkWearPart(input: unknown): CheckResult<WearPartFields> {
+  const result =
+    Schema.toStandardSchemaV1(wearPartFieldsSchema)["~standard"].validate(input)
+  if (result instanceof Promise) throw new Error("Unexpected async schema")
+  if (!result.issues) return { ok: true, value: result.value }
+  const errors: Partial<Record<keyof WearPartFields, string>> = {}
+  for (const issue of result.issues) {
+    const key = issue.path?.[0]
+    const field = (
+      typeof key === "object" ? key.key : key
+    ) as keyof WearPartFields
+    errors[field] ??= issue.message
+  }
+  return { ok: false, errors }
+}
 
 // Checks the form before sending it: the message of each refused field, by field.
 export function checkPrinter(input: unknown): CheckResult<PrinterFields> {
