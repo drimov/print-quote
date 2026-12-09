@@ -123,7 +123,7 @@ const createSpool = vi.fn((slicedFileId: number, spool: SpoolInput) =>
   runOnFakes(addSpoolFromSlicedFile(slicedFileId, spool))
 )
 const createQuoteFn = vi.fn((input: NewQuoteFields) =>
-  runOnFakes(createQuote(input))
+  runResultOnFakes(createQuote(input))
 )
 const addClientFn = vi.fn((input: NewClient) => runOnFakes(addClient(input)))
 
@@ -619,6 +619,33 @@ describe("NewQuoteScreen", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toMatch(/^\/quotes\/D-\d{8}-01$/)
     )
+  })
+
+  it("shows the label of a missing rate in a toast and stays on the form", async () => {
+    await runOnFakes(insertClient(thomas))
+    createQuoteFn.mockResolvedValueOnce({
+      ok: false,
+      error: "MissingSpoolPrice"
+    })
+    const { router } = await renderNewQuote()
+    chooseFile(gcodeFile())
+    await screen.findByText("phone-stand.gcode")
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Client" }))
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Thomas Rey" }),
+      { key: "Enter" }
+    )
+    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+      target: { value: "50 %" }
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Calculer le devis" }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(labels.errors.MissingSpoolPrice)
+    )
+    expect(toast.error).not.toHaveBeenCalledWith(unexpectedError)
+    expect(router.state.location.pathname).not.toMatch(/^\/quotes\/D-/)
   })
 
   it("refuses an empty subject, a quantity out of 1 to 999 and a margin above 95 %, without sending", async () => {

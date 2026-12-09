@@ -53,7 +53,10 @@ vi.mock(
   () => import("@/data/clients.repository.fake")
 )
 
-import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+import {
+  runOnFakes as run,
+  runResultOnFakes as runResult
+} from "@/services/__tests__/run-on-fakes"
 
 // A printer at 20 c/h of depreciation (1 600 € over 8 000 h) and 6 c/h of
 // wear (a 15 € nozzle over 500 h, a 45 € bed over 1 500 h), drawing 200 W.
@@ -156,7 +159,7 @@ const createAt = (isoTime: string, quote = input()) =>
   run(
     Effect.gen(function* () {
       yield* TestClock.setTime(Date.parse(isoTime))
-      return yield* createQuote(quote)
+      return yield* Effect.orDie(createQuote(quote))
     }).pipe(Effect.provide(TestClock.layer()))
   )
 
@@ -489,6 +492,24 @@ describe("createQuote", () => {
     ])
   })
 
+  it("fails with a typed error on a spool without a price per kg or a printer without a rate", async () => {
+    resetSpoolsFake([{ ...spool, netWeightGrams: 0 }])
+    const noPrice = await runResult(createQuote(input()))
+    expect(noPrice).toEqual({ ok: false, error: "MissingSpoolPrice" })
+
+    resetSpoolsFake([spool])
+    resetPrintersFake([{ ...printer, lifetimeMinutes: 0 }], wearParts)
+    const noDepreciation = await runResult(createQuote(input()))
+    expect(noDepreciation).toEqual({ ok: false, error: "MissingPrinterRate" })
+
+    resetPrintersFake(
+      [printer],
+      wearParts.map((part) => ({ ...part, lifetimeMinutes: 0 }))
+    )
+    const noWear = await runResult(createQuote(input()))
+    expect(noWear).toEqual({ ok: false, error: "MissingPrinterRate" })
+  })
+
   it("dies on a spool, printer, file or client the screen could not have sent", async () => {
     for (const [wrong, defect] of [
       [{ spoolId: 9 }, "No spool"],
@@ -496,7 +517,9 @@ describe("createQuote", () => {
       [{ slicedFileId: 9 }, "No sliced file"],
       [{ clientId: 9 }, "No client"]
     ] as const) {
-      const exit = await run(Effect.exit(createQuote(input(wrong))))
+      const exit = await run(
+        Effect.exit(Effect.orDie(createQuote(input(wrong))))
+      )
       expect(exit._tag, defect).toBe("Failure")
       if (exit._tag === "Failure")
         expect(Cause.pretty(exit.cause)).toContain(defect)

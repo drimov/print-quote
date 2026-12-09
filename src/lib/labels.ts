@@ -47,6 +47,10 @@ export const labels = {
       "La durée de vie de l'imprimante est nulle : renseignez-la pour calculer l'amortissement.",
     MissingWearPartLifetime:
       "Une pièce d'usure n'a pas de durée de vie : renseignez-la pour calculer l'usure horaire.",
+    MissingSpoolPrice:
+      "Cette bobine n'a pas de prix au kg : renseignez son poids net pour calculer le filament.",
+    MissingPrinterRate:
+      "Cette imprimante n'a pas de taux horaire : renseignez les durées de vie de l'imprimante et de ses pièces d'usure.",
     GcodeTooLarge:
       "Ce fichier dépasse 50 Mo : importez un G-code de 50 Mo au plus.",
     UnreadableGcode:
