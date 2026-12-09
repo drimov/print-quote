@@ -11,6 +11,7 @@ import {
   parseCents,
   parseMinutes
 } from "@/lib/format"
+import { useCurrency } from "@/routes/-components/currency"
 import type {
   FixedCostsInput,
   FixedCostsView
@@ -38,11 +39,11 @@ const fields = [...costFields, hoursField]
 const panel =
   "mb-4 flex break-inside-avoid flex-col gap-2 rounded-lg border bg-card p-4"
 
-function initialTexts(fixedCosts: FixedCostsView | null) {
+function initialTexts(fixedCosts: FixedCostsView | null, currency: string) {
   const texts = {} as Record<Field, string>
   for (const field of costFields)
     texts[field.name] = fixedCosts
-      ? formatCents(fixedCosts.values[field.name])
+      ? formatCents(fixedCosts.values[field.name], currency)
       : ""
   texts.printMinutesPerMonth = fixedCosts
     ? formatMinutes(fixedCosts.values.printMinutesPerMonth)
@@ -52,11 +53,11 @@ function initialTexts(fixedCosts: FixedCostsView | null) {
 
 // Reads the typed texts: a text that is not an amount or a duration is refused
 // here; the values are then checked against the schema shared with the server.
-function readForm(texts: Record<Field, string>) {
+function readForm(texts: Record<Field, string>, currency: string) {
   const errors: Partial<Record<Field, string>> = {}
   const values = {} as Record<Field, number | undefined>
   for (const field of costFields) {
-    values[field.name] = parseCents(texts[field.name])
+    values[field.name] = parseCents(texts[field.name], currency)
     if (values[field.name] === undefined)
       errors[field.name] = "Montant invalide, par exemple 150,00 €."
   }
@@ -76,12 +77,13 @@ export function FixedCostsPanel({
   saveFixedCosts: (input: FixedCostsInput) => Promise<void>
 }) {
   const router = useRouter()
-  const [texts, setTexts] = useState(() => initialTexts(fixedCosts))
+  const currency = useCurrency()
+  const [texts, setTexts] = useState(() => initialTexts(fixedCosts, currency))
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [saving, setSaving] = useState(false)
 
   async function save() {
-    const result = readForm(texts)
+    const result = readForm(texts, currency)
     if (!result.ok) {
       setErrors(result.errors)
       return
@@ -139,7 +141,7 @@ export function FixedCostsPanel({
       })}
       <p className="border-t pt-1.5 text-[13px]">
         {fixedCosts
-          ? `Soit ${formatCents(fixedCosts.perHourCents)} ajoutés par heure d’impression (${formatCents(fixedCosts.totalCents)} ÷ ${formatMinutes(fixedCosts.values.printMinutesPerMonth)}).`
+          ? `Soit ${formatCents(fixedCosts.perHourCents, currency)} ajoutés par heure d’impression (${formatCents(fixedCosts.totalCents, currency)} ÷ ${formatMinutes(fixedCosts.values.printMinutesPerMonth)}).`
           : "Renseignez vos frais fixes : chaque heure d’impression en portera sa part."}
       </p>
       <Button

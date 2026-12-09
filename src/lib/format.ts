@@ -1,21 +1,56 @@
 // Display and entry of amounts and durations, in French. Spaces stay plain
 // spaces, as everywhere in the screens; amounts that must not wrap use nowrap.
-
-const euros = new Intl.NumberFormat("fr-FR", {
-  style: "currency",
-  currency: "EUR"
-})
+// Amounts are in the currency of the settings (ISO 4217 code), the euro by
+// default, always to the cent (INTENT.md, Contraintes).
 
 const plainSpaces = (text: string) => text.replace(/[  ]/g, " ")
 
-// 28050 → "280,50 €"
-export function formatCents(cents: number) {
-  return plainSpaces(euros.format(cents / 100))
+const moneyFormats = new Map<string, Intl.NumberFormat>()
+
+// The format of an amount in this currency with this many decimals.
+function money(currency: string, decimals: number) {
+  const key = `${currency}/${decimals}`
+  let format = moneyFormats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat("fr-FR", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    })
+    moneyFormats.set(key, format)
+  }
+  return format
 }
 
-// "280,50 €", "280.5", "1 200" → 28050, 28050, 120000; undefined when it is not an amount.
-export function parseCents(text: string): number | undefined {
-  const cleaned = text.replace(/[\s  €]/g, "").replace(",", ".")
+// "€" for EUR, "CHF" for CHF, "$US" for USD.
+function currencySymbol(currency: string) {
+  return (
+    money(currency, 2)
+      .formatToParts(0)
+      .find((part) => part.type === "currency")?.value ?? currency
+  )
+}
+
+// Removes the symbol and the code of the currency, and every space.
+function withoutCurrency(text: string, currency: string) {
+  return text
+    .split(currencySymbol(currency))
+    .join("")
+    .split(currency)
+    .join("")
+    .replace(/\s/g, "")
+}
+
+// 28050 → "280,50 €"; in Swiss francs, "280,50 CHF".
+export function formatCents(cents: number, currency = "EUR") {
+  return plainSpaces(money(currency, 2).format(cents / 100))
+}
+
+// "280,50 €", "280.5", "1 200" → 28050, 28050, 120000; undefined when it is
+// not an amount, or typed with the symbol of another currency.
+export function parseCents(text: string, currency = "EUR"): number | undefined {
+  const cleaned = withoutCurrency(text, currency).replace(",", ".")
   if (!/^-?\d+(\.\d{1,2})?$/.test(cleaned)) return undefined
   return Math.round(Number(cleaned) * 100)
 }
@@ -89,30 +124,26 @@ function parseScaled(text: string, decimals: number): number | undefined {
 }
 
 // 3000 → "30,00 €/h"
-export function formatRate(cents: number) {
-  return `${formatCents(cents)}/h`
+export function formatRate(cents: number, currency = "EUR") {
+  return `${formatCents(cents, currency)}/h`
 }
 
 // "30,00 €/h", "45" → 3000, 4500; undefined when it is not an amount.
-export function parseRate(text: string): number | undefined {
-  return parseCents(text.replace(/\/\s*h\s*$/i, ""))
+export function parseRate(text: string, currency = "EUR"): number | undefined {
+  return parseCents(text.replace(/\/\s*h\s*$/i, ""), currency)
 }
 
-const kwhPrices = new Intl.NumberFormat("fr-FR", {
-  style: "currency",
-  currency: "EUR",
-  minimumFractionDigits: 4,
-  maximumFractionDigits: 4
-})
-
-// The kWh price is kept in ten-thousandths of a euro: 1948 → "0,1948 €"
-export function formatKwhPrice(tenThousandths: number) {
-  return plainSpaces(kwhPrices.format(tenThousandths / 10000))
+// The kWh price is kept in ten-thousandths of the currency: 1948 → "0,1948 €"
+export function formatKwhPrice(tenThousandths: number, currency = "EUR") {
+  return plainSpaces(money(currency, 4).format(tenThousandths / 10000))
 }
 
 // "0,1948 €", "0.2" → 1948, 2000; undefined beyond 4 decimals.
-export function parseKwhPrice(text: string): number | undefined {
-  return parseScaled(text.replace(/€/g, ""), 4)
+export function parseKwhPrice(
+  text: string,
+  currency = "EUR"
+): number | undefined {
+  return parseScaled(withoutCurrency(text, currency), 4)
 }
 
 // 3 → "3 %"
@@ -135,4 +166,24 @@ export function formatFactor(hundredths: number) {
 // "× 1,2", "x 4", "5" → 120, 400, 500; undefined beyond 2 decimals.
 export function parseFactor(text: string): number | undefined {
   return parseScaled(text.replace(/^\s*[×x]/i, ""), 2)
+}
+
+// 30 → "30 jours", 1 → "1 jour"
+export function formatDays(days: number) {
+  return `${days} ${Math.abs(days) < 2 ? "jour" : "jours"}`
+}
+
+// 10 → "10 jours ouvrés", 1 → "1 jour ouvré"
+export function formatBusinessDays(days: number) {
+  return `${days} ${Math.abs(days) < 2 ? "jour ouvré" : "jours ouvrés"}`
+}
+
+// "30 jours", "1 jour", "45" → 30, 1, 45; undefined when it is not whole days.
+export function parseDays(text: string): number | undefined {
+  return parseScaled(text.replace(/\s*jours?\s*$/i, ""), 0)
+}
+
+// "10 jours ouvrés", "1 jour ouvré", "0" → 10, 1, 0; undefined otherwise.
+export function parseBusinessDays(text: string): number | undefined {
+  return parseScaled(text.replace(/\s*jours?(\s+ouvrés?)?\s*$/i, ""), 0)
 }

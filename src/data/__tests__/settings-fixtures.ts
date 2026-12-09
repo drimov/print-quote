@@ -1,8 +1,11 @@
 import type {
+  CurrencyAndTimeZone,
   Electricity,
   FailureRates,
   FixedCosts,
   LaborRates,
+  QuoteDefaults,
+  QuoteHeader,
   WearFactors
 } from "@/data/settings.repository"
 
@@ -44,4 +47,27 @@ export const wearFactorsExample: WearFactors = {
   wearFactorTpuHundredths: 120,
   wearFactorAbrasiveHundredths: 500,
   wearFactorGlowHundredths: 400
+}
+
+export const quoteHeaderExample: QuoteHeader = {
+  companyName: "Atelier Dupont 3D",
+  companyAddress: "12 rue des Imprimeurs, 69002 Lyon",
+  companySiret: "123 456 789 00012",
+  senderEmail: "devis@atelier-dupont.fr",
+  companyPhone: "04 72 00 00 00",
+  companyLogo: "logo.png"
+}
+
+export const quoteDefaultsExample: QuoteDefaults = {
+  minimumPriceCents: 2000,
+  depositPercent: 40,
+  validityDays: 60,
+  leadTimeBusinessDays: 5,
+  legalNotice:
+    "Devis valable 30 jours à compter de sa date d’émission. Acompte de 30 % à la commande, solde à la livraison."
+}
+
+export const currencyAndTimeZoneExample: CurrencyAndTimeZone = {
+  currency: "CHF",
+  timeZone: "Europe/Zurich"
 }

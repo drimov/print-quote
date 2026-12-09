@@ -7,6 +7,7 @@ import {
   fakePrinterRows,
   resetPrintersFake
 } from "@/data/printers.repository.fake"
+import { CurrencyProvider } from "@/routes/-components/currency"
 import { PrintersScreen } from "@/routes/printers/-components/printers-screen"
 import {
   addPrinter,
@@ -89,6 +90,25 @@ describe("PrintersScreen", () => {
     expect(card.getByText("0,19 €/h")).toBeTruthy()
     expect(card.getByText(/: amortissement 0,19 €\/h$/)).toBeTruthy()
     expect(card.queryByText("Pièce d’usure")).toBeNull()
+  })
+
+  it("shows the amounts in the currency of the settings", async () => {
+    const printers = await run(listPrinters)
+    await renderScreen(
+      <CurrencyProvider currency="CHF">
+        <PrintersScreen printers={printers} addPrinter={save} />
+      </CurrencyProvider>
+    )
+
+    const card = within(
+      screen
+        .getByRole("heading", { name: "Voron 2.4 350" })
+        .closest("article") as HTMLElement
+    )
+    expect(
+      (card.getByLabelText("Prix d’achat") as HTMLInputElement).value
+    ).toBe("1 650,00 CHF")
+    expect(card.getByText("0,19 CHF/h")).toBeTruthy()
   })
 
   it("invites to add a printer when there is none", async () => {

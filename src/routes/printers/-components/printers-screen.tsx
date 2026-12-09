@@ -5,11 +5,13 @@ import { toast } from "sonner"
 import {
   formatCents,
   formatMinutes,
+  formatRate,
   formatWholeNumber,
   parseCents,
   parseMinutes,
   parseWholeNumber
 } from "@/lib/format"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   FormDialog,
   FormField,
@@ -84,7 +86,7 @@ const optional = (text: string) => (text.trim() === "" ? "0" : text)
 // Reads the typed texts: a text that is not an amount, a duration or a number
 // is refused here; the values are then checked against the schema shared with
 // the server.
-function readForm(texts: Texts) {
+function readForm(texts: Texts, currency: string) {
   const errors: Errors = {}
   const read = (
     name: Field,
@@ -99,17 +101,17 @@ function readForm(texts: Texts) {
     model: texts.model.trim(),
     purchasePriceCents: read(
       "purchasePriceCents",
-      parseCents(texts.purchasePriceCents),
+      parseCents(texts.purchasePriceCents, currency),
       amount
     ),
     upgradesCents: read(
       "upgradesCents",
-      parseCents(optional(texts.upgradesCents)),
+      parseCents(optional(texts.upgradesCents), currency),
       amount
     ),
     resaleValueCents: read(
       "resaleValueCents",
-      parseCents(optional(texts.resaleValueCents)),
+      parseCents(optional(texts.resaleValueCents), currency),
       amount
     ),
     lifetimeMinutes: read(
@@ -140,6 +142,7 @@ export function PrintersScreen({
   addPrinter: (input: PrinterInput) => Promise<void>
 }) {
   const router = useRouter()
+  const currency = useCurrency()
   const [formOpen, setFormOpen] = useState(false)
   const [texts, setTexts] = useState(emptyTexts)
   const [errors, setErrors] = useState<Errors>({})
@@ -152,7 +155,7 @@ export function PrintersScreen({
   }
 
   async function save() {
-    const result = readForm(texts)
+    const result = readForm(texts, currency)
     if (!result.ok) {
       setErrors(result.errors)
       return
@@ -216,11 +219,16 @@ export function PrintersScreen({
 // The saved values, shown read-only until editing comes (story 5). The wear
 // parts come with story 6: until then the hourly cost is the depreciation.
 function PrinterCard({ printer }: { printer: PrinterView }) {
+  const currency = useCurrency()
   const id = `p${printer.id}`
   const fields: FormFieldData[] = [
-    ["buy", "Prix d’achat", formatCents(printer.purchasePriceCents)],
-    ["up", "Améliorations", formatCents(printer.upgradesCents)],
-    ["resale", "Valeur de revente", formatCents(printer.resaleValueCents)],
+    ["buy", "Prix d’achat", formatCents(printer.purchasePriceCents, currency)],
+    ["up", "Améliorations", formatCents(printer.upgradesCents, currency)],
+    [
+      "resale",
+      "Valeur de revente",
+      formatCents(printer.resaleValueCents, currency)
+    ],
     ["life", "Durée de vie", formatMinutes(printer.lifetimeMinutes)],
     ["w", "Puissance moyenne", formatWholeNumber(printer.powerWatts, "W")],
     ["pre", "Préchauffage", formatWholeNumber(printer.preheatMinutes, "min")]
@@ -233,7 +241,7 @@ function PrinterCard({ printer }: { printer: PrinterView }) {
   const depreciation =
     printer.hourlyDepreciationCents === null
       ? "—"
-      : `${formatCents(printer.hourlyDepreciationCents)}/h`
+      : formatRate(printer.hourlyDepreciationCents, currency)
 
   return (
     <article className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-4 corner-cut">

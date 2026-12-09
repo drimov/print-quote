@@ -7,22 +7,28 @@ import {
   electricityExample,
   failureRatesExample,
   laborRatesExample,
+  quoteDefaultsExample,
+  quoteHeaderExample,
   wearFactorsExample
 } from "@/data/__tests__/settings-fixtures"
 import {
   fakeSettingsRow,
   resetSettingsFake
 } from "@/data/settings.repository.fake"
+import { CurrencyProvider } from "@/routes/-components/currency"
 import { SettingsScreen } from "@/routes/settings/-components/settings-screen"
-import { settingsFixture } from "@/routes/settings/-components/settings.fixtures"
 import {
   getFixedCosts,
   getProductionCosts,
+  getQuoteSettings,
+  saveCurrencyAndTimeZone,
   saveElectricity,
   saveFailureRates,
   saveFixedCosts,
   saveLaborRates,
   savePrintTimeRounding,
+  saveQuoteDefaults,
+  saveQuoteHeader,
   saveWearFactors,
   type FixedCostsInput
 } from "@/services/settings.service"
@@ -73,19 +79,35 @@ const saves = {
   )
 }
 
-async function renderSettings() {
+const quoteSaves = {
+  header: vi.fn((input: Parameters<typeof saveQuoteHeader>[0]) =>
+    run(saveQuoteHeader(input))
+  ),
+  defaults: vi.fn((input: Parameters<typeof saveQuoteDefaults>[0]) =>
+    run(saveQuoteDefaults(input))
+  ),
+  currencyAndTimeZone: vi.fn(
+    (input: Parameters<typeof saveCurrencyAndTimeZone>[0]) =>
+      run(saveCurrencyAndTimeZone(input))
+  )
+}
+
+// The screen as the app shows it, under the currency of the settings.
+async function renderSettings(currency = "EUR") {
   const fixedCosts = await run(getFixedCosts)
   const production = await run(getProductionCosts)
+  const quoteSettings = await run(getQuoteSettings)
   return renderScreen(
-    <>
+    <CurrencyProvider currency={currency}>
       <SettingsScreen
-        {...settingsFixture}
         fixedCosts={fixedCosts}
         saveFixedCosts={save}
         productionCosts={production}
         saveProductionCosts={saves}
+        quoteSettings={quoteSettings}
+        saveQuoteSettings={quoteSaves}
       />
-    </>
+    </CurrencyProvider>
   )
 }
 
@@ -99,9 +121,15 @@ function groupPanel(title: string) {
 const inputValue = (element: HTMLElement) => (element as HTMLInputElement).value
 
 beforeEach(() => {
-  resetSettingsFake({ ...example, ...productionCosts })
+  resetSettingsFake({
+    ...example,
+    ...productionCosts,
+    ...quoteHeaderExample,
+    ...quoteDefaultsExample
+  })
   save.mockClear()
   for (const fn of Object.values(saves)) fn.mockClear()
+  for (const fn of Object.values(quoteSaves)) fn.mockClear()
   vi.spyOn(toast, "success").mockClear()
 })
 afterEach(cleanup)
@@ -118,7 +146,7 @@ describe("SettingsScreen", () => {
       screen.getByRole("heading", { name: "En-tête du devis PDF" })
     ).toBeTruthy()
     expect((screen.getByLabelText("SIRET") as HTMLInputElement).value).toBe(
-      "[000 000 000 00000]"
+      "123 456 789 00012"
     )
     expect(
       (screen.getByLabelText("Prix du kWh") as HTMLInputElement).value
@@ -178,16 +206,6 @@ describe("SettingsScreen", () => {
         "Taux horaire de chaque étape. Les minutes se règlent sur chaque produit, ou sur la pièce ponctuelle d’un devis."
       )
     ).toBeTruthy()
-  })
-
-  it("picks the currency and the time zone in lists", async () => {
-    await renderSettings()
-
-    expect(screen.getByLabelText("Devise").textContent).toContain("Euro (€)")
-    expect(screen.getByLabelText("Fuseau horaire").textContent).toContain(
-      "Europe/Paris"
-    )
-    expect(screen.getByLabelText("Devise").tagName).not.toBe("INPUT")
   })
 
   describe("fixed costs of the workshop", () => {
@@ -258,6 +276,8 @@ describe("SettingsScreen", () => {
       expect(fakeSettingsRow()).toEqual({
         ...example,
         ...productionCosts,
+        ...quoteHeaderExample,
+        ...quoteDefaultsExample,
         rentCents: 18050,
         printMinutesPerMonth: 150 * 60 + 30
       })
@@ -511,5 +531,214 @@ describe("SettingsScreen", () => {
           .getAttribute("aria-pressed")
       ).toBe("true")
     })
+  })
+
+  describe("PDF header", () => {
+    const panel = () => groupPanel("En-tête du devis PDF")
+
+    it("shows the saved header", async () => {
+      await renderSettings()
+
+      expect(inputValue(panel().getByLabelText("Nom"))).toBe(
+        "Atelier Dupont 3D"
+      )
+      expect(inputValue(panel().getByLabelText("Email d’envoi"))).toBe(
+        "devis@atelier-dupont.fr"
+      )
+      expect(inputValue(panel().getByLabelText("Logo"))).toBe("logo.png")
+    })
+
+    it("leaves the header empty before the first save", async () => {
+      resetSettingsFake()
+      await renderSettings()
+
+      expect(inputValue(panel().getByLabelText("Nom"))).toBe("")
+    })
+
+    it("saves only the header, an empty field as none, then confirms", async () => {
+      await renderSettings()
+
+      fireEvent.change(panel().getByLabelText("Nom"), {
+        target: { value: "  Atelier Martin  " }
+      })
+      fireEvent.change(panel().getByLabelText("Téléphone"), {
+        target: { value: "" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("En-tête enregistré.")
+      )
+      expect(quoteSaves.header).toHaveBeenCalledWith({
+        ...quoteHeaderExample,
+        companyName: "Atelier Martin",
+        companyPhone: null
+      })
+      expect(save).not.toHaveBeenCalled()
+      expect(fakeSettingsRow()?.companyName).toBe("Atelier Martin")
+    })
+
+    it("refuses a SIRET that is not 14 digits without saving", async () => {
+      await renderSettings()
+
+      fireEvent.change(panel().getByLabelText("SIRET"), {
+        target: { value: "123" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      expect(
+        await panel().findByText("Le SIRET compte 14 chiffres.")
+      ).toBeTruthy()
+      expect(quoteSaves.header).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("defaults of a new quote", () => {
+    const panel = () => groupPanel("Par défaut sur un nouveau devis")
+
+    async function refused(label: string, value: string, message: string) {
+      await renderSettings()
+
+      fireEvent.change(panel().getByLabelText(label), { target: { value } })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      expect(await panel().findByText(message)).toBeTruthy()
+      expect(quoteSaves.defaults).not.toHaveBeenCalled()
+    }
+
+    it("shows the saved defaults", async () => {
+      await renderSettings()
+
+      expect(inputValue(panel().getByLabelText("Prix minimum"))).toBe("20,00 €")
+      expect(inputValue(panel().getByLabelText("Acompte"))).toBe("40 %")
+      expect(inputValue(panel().getByLabelText("Validité"))).toBe("60 jours")
+      expect(inputValue(panel().getByLabelText("Délai de réalisation"))).toBe(
+        "5 jours ouvrés"
+      )
+    })
+
+    it("starts with a 30-day validity and empty fields before the first save", async () => {
+      resetSettingsFake()
+      await renderSettings()
+
+      expect(inputValue(panel().getByLabelText("Validité"))).toBe("30 jours")
+      expect(inputValue(panel().getByLabelText("Prix minimum"))).toBe("")
+      expect(
+        inputValue(panel().getByLabelText("Mentions légales du PDF"))
+      ).toBe("")
+    })
+
+    it("saves only the defaults, then confirms", async () => {
+      await renderSettings()
+
+      fireEvent.change(panel().getByLabelText("Validité"), {
+        target: { value: "45" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(
+          "Valeurs par défaut enregistrées."
+        )
+      )
+      expect(quoteSaves.defaults).toHaveBeenCalledWith({
+        ...quoteDefaultsExample,
+        validityDays: 45
+      })
+      expect(fakeSettingsRow()?.validityDays).toBe(45)
+    })
+
+    it("refuses a validity of 366 days without saving", () =>
+      refused("Validité", "366", "La validité va de 1 à 365 jours."))
+
+    it("refuses a validity of 0 days without saving", () =>
+      refused("Validité", "0", "La validité va de 1 à 365 jours."))
+
+    it("refuses a lead time of 366 business days without saving", () =>
+      refused(
+        "Délai de réalisation",
+        "366",
+        "Le délai de réalisation va de 0 à 365 jours ouvrés."
+      ))
+
+    it("refuses legal notices of more than 2 000 characters without saving", () =>
+      refused(
+        "Mentions légales du PDF",
+        "a".repeat(2001),
+        "Les mentions légales font 2 000 caractères au plus."
+      ))
+
+    it("refuses a negative minimum price without saving", () =>
+      refused("Prix minimum", "-1", "Le prix minimum vaut 0 ou plus."))
+  })
+
+  describe("currency and time zone", () => {
+    const panel = () => groupPanel("Devise et fuseau horaire")
+
+    it("shows the euro and Europe/Paris before any choice, from the full list of time zones", async () => {
+      resetSettingsFake()
+      await renderSettings()
+
+      expect(panel().getByLabelText("Devise").textContent).toContain("Euro (€)")
+      expect(panel().getByLabelText("Fuseau horaire").textContent).toContain(
+        "Europe/Paris"
+      )
+      fireEvent.click(panel().getByLabelText("Fuseau horaire"))
+      expect(await screen.findAllByRole("option")).toHaveLength(
+        Intl.supportedValuesOf("timeZone").length
+      )
+    })
+
+    it("offers the full list of currencies", async () => {
+      await renderSettings()
+
+      fireEvent.click(panel().getByLabelText("Devise"))
+      expect(await screen.findAllByRole("option")).toHaveLength(
+        Intl.supportedValuesOf("currency").length
+      )
+    })
+
+    it("saves the currency chosen, then confirms", async () => {
+      await renderSettings()
+
+      fireEvent.click(panel().getByLabelText("Devise"))
+      const swissFranc = await screen.findByRole("option", {
+        name: "Franc suisse (CHF)"
+      })
+      // A mouse click on a list item starts with its pointer down.
+      fireEvent.pointerDown(swissFranc)
+      fireEvent.click(swissFranc)
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(
+          "Devise et fuseau horaire enregistrés."
+        )
+      )
+      expect(quoteSaves.currencyAndTimeZone).toHaveBeenCalledWith({
+        currency: "CHF",
+        timeZone: "Europe/Paris"
+      })
+    })
+  })
+
+  it("shows the amounts in the currency of the settings", async () => {
+    await renderSettings("CHF")
+
+    expect(
+      inputValue(
+        groupPanel("Frais fixes de l’atelier, par mois").getByLabelText(
+          "Loyer, part de l’atelier"
+        )
+      )
+    ).toBe("150,00 CHF")
+    expect(
+      screen.getByText(
+        "Soit 1,40 CHF ajoutés par heure d’impression (280,50 CHF ÷ 200 h)."
+      )
+    ).toBeTruthy()
+    expect(inputValue(screen.getByLabelText("Finition"))).toBe("30,00 CHF/h")
+    expect(inputValue(screen.getByLabelText("Prix du kWh"))).toBe("0,1948 CHF")
+    expect(inputValue(screen.getByLabelText("Prix minimum"))).toBe("20,00 CHF")
   })
 })

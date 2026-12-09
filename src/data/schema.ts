@@ -35,7 +35,25 @@ export const settings = pgTable("settings", {
   wearFactorAbrasiveHundredths: integer(),
   wearFactorGlowHundredths: integer(),
   // Print time: exact, or rounded up to the hour for each plate.
-  roundPrintTimeUp: boolean()
+  roundPrintTimeUp: boolean(),
+  // Header of the quote PDF; each field optional, its length checked by the
+  // form schema.
+  companyName: text(),
+  companyAddress: text(),
+  companySiret: text(),
+  senderEmail: text(),
+  companyPhone: text(),
+  companyLogo: text(),
+  // Defaults of a new quote: minimum price in cents, deposit in whole percent,
+  // validity in days, lead time in business days, legal notices of the PDF.
+  minimumPriceCents: integer(),
+  depositPercent: integer(),
+  validityDays: integer(),
+  leadTimeBusinessDays: integer(),
+  legalNotice: text(),
+  // Currency of the amounts (ISO 4217 code) and time zone of the dates (IANA).
+  currency: text(),
+  timeZone: text()
 })
 
 // The workshop's clients. An optional field left empty is null; the lengths

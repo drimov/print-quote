@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { formatGrams, parseCents, parseGrams } from "@/lib/format"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   DialogNote,
   FormDialog,
@@ -77,7 +78,12 @@ type Errors = Partial<Record<string, string>>
 // Reads the typed texts: a text that is not an amount or a weight is refused
 // here; the values are then checked against the schema shared with the server.
 // An empty weight or threshold is left to its default.
-function readForm(form: FormData, color: string, picked: Swatch | undefined) {
+function readForm(
+  form: FormData,
+  color: string,
+  picked: Swatch | undefined,
+  currency: string
+) {
   const text = (id: string) => {
     const value = form.get(id)
     return typeof value === "string" ? value.trim() : ""
@@ -91,7 +97,10 @@ function readForm(form: FormData, color: string, picked: Swatch | undefined) {
   }
   const netWeightGrams = grams(fieldIds.netWeightGrams)
   const alertThresholdGrams = grams(fieldIds.alertThresholdGrams)
-  const purchasePriceCents = parseCents(text(fieldIds.purchasePriceCents))
+  const purchasePriceCents = parseCents(
+    text(fieldIds.purchasePriceCents),
+    currency
+  )
   if (purchasePriceCents === undefined)
     errors[fieldIds.purchasePriceCents] =
       "Montant invalide, par exemple 29,99 €."
@@ -142,6 +151,7 @@ export function SpoolFormDialog({
   onSave?: (input: SpoolInput) => Promise<void>
 }) {
   const router = useRouter()
+  const currency = useCurrency()
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
 
@@ -155,7 +165,7 @@ export function SpoolFormDialog({
     send: (input: SpoolInput) => Promise<void>
   ) {
     const picked = swatches.find((swatch) => swatch.hex === color)
-    const result = readForm(form, color, picked)
+    const result = readForm(form, color, picked, currency)
     if (!result.ok) {
       setErrors(result.errors)
       return

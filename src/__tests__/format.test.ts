@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test"
 
 import {
+  formatBusinessDays,
   formatCents,
+  formatDays,
   formatFactor,
   formatGrams,
   formatKwhPrice,
@@ -9,7 +11,9 @@ import {
   formatPercent,
   formatRate,
   formatWholeNumber,
+  parseBusinessDays,
   parseCents,
+  parseDays,
   parseFactor,
   parseGrams,
   parseKwhPrice,
@@ -148,5 +152,47 @@ describe("factors", () => {
     expect(parseFactor("x 4")).toBe(400)
     expect(parseFactor("-1")).toBe(-100)
     expect(parseFactor("1,234")).toBeUndefined()
+  })
+})
+
+describe("amounts in the currency of the settings", () => {
+  it("formats cents in another currency, to the cent", () => {
+    expect(formatCents(28050, "CHF")).toBe("280,50 CHF")
+    expect(formatCents(28050, "USD")).toBe("280,50 $US")
+    expect(formatCents(28050, "JPY")).toMatch(/^280,50 /)
+  })
+
+  it("formats a rate and a kWh price in another currency", () => {
+    expect(formatRate(3000, "CHF")).toBe("30,00 CHF/h")
+    expect(formatKwhPrice(1948, "CHF")).toBe("0,1948 CHF")
+  })
+
+  it("reads an amount typed with the symbol of the currency", () => {
+    expect(parseCents("280,50 CHF", "CHF")).toBe(28050)
+    expect(parseCents("280,50 $US", "USD")).toBe(28050)
+    expect(parseRate("30,00 CHF/h", "CHF")).toBe(3000)
+    expect(parseKwhPrice("0,1948 CHF", "CHF")).toBe(1948)
+    expect(parseCents("280,50 €", "CHF")).toBeUndefined()
+  })
+})
+
+describe("days", () => {
+  it("formats days and business days", () => {
+    expect(formatDays(30)).toBe("30 jours")
+    expect(formatDays(1)).toBe("1 jour")
+    expect(formatBusinessDays(10)).toBe("10 jours ouvrés")
+    expect(formatBusinessDays(1)).toBe("1 jour ouvré")
+  })
+
+  it("reads whole days with or without their unit", () => {
+    expect(parseDays("30 jours")).toBe(30)
+    expect(parseDays("1 jour")).toBe(1)
+    expect(parseDays("45")).toBe(45)
+    expect(parseDays("-1")).toBe(-1)
+    expect(parseDays("2,5")).toBeUndefined()
+    expect(parseBusinessDays("10 jours ouvrés")).toBe(10)
+    expect(parseBusinessDays("1 jour ouvré")).toBe(1)
+    expect(parseBusinessDays("0")).toBe(0)
+    expect(parseBusinessDays("abc")).toBeUndefined()
   })
 })

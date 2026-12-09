@@ -1,9 +1,11 @@
 import type {
+  CurrencyAndTimeZone,
   Electricity,
   FailureRates,
   FixedCosts,
   LaborRates,
   PrintTimeRounding,
+  QuoteDefaults,
   WearFactors
 } from "./settings.repository"
 
@@ -42,4 +44,17 @@ export const productionCostsSeed: LaborRates &
   wearFactorAbrasiveHundredths: 500,
   wearFactorGlowHundredths: 400,
   roundPrintTimeUp: false
+}
+
+// Development defaults of a new quote, currency and time zone, taken from the
+// prototype. The header stays empty: the prototype only shows placeholders.
+export const quoteSettingsSeed: QuoteDefaults & CurrencyAndTimeZone = {
+  minimumPriceCents: 1500,
+  depositPercent: 30,
+  validityDays: 30,
+  leadTimeBusinessDays: 10,
+  legalNotice:
+    "Devis valable 30 jours à compter de sa date d’émission. Acompte de 30 % à la commande, solde à la livraison. [Statut de votre entreprise, numéro RCS ou RM, et toute mention imposée par votre activité.]",
+  currency: "EUR",
+  timeZone: "Europe/Paris"
 }

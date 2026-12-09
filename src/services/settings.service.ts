@@ -3,27 +3,38 @@ import { Effect, Option } from "effect"
 import {
   getFixedCosts as readFixedCosts,
   getProductionCosts as readProductionCosts,
+  getQuoteSettings as readQuoteSettings,
+  saveCurrencyAndTimeZone as writeCurrencyAndTimeZone,
   saveElectricity as writeElectricity,
   saveFailureRates as writeFailureRates,
   saveFixedCosts as writeFixedCosts,
   saveLaborRates as writeLaborRates,
   savePrintTimeRounding as writePrintTimeRounding,
+  saveQuoteDefaults as writeQuoteDefaults,
+  saveQuoteHeader as writeQuoteHeader,
   saveWearFactors as writeWearFactors,
+  type CurrencyAndTimeZone,
   type Electricity,
   type FailureRates,
   type FixedCosts,
   type LaborRates,
   type PrintTimeRounding,
   type ProductionCosts,
+  type QuoteDefaults,
+  type QuoteHeader,
+  type QuoteSettings,
   type WearFactors
 } from "@/data/settings.repository"
 
 export type FixedCostsInput = FixedCosts
 export type {
+  CurrencyAndTimeZone,
   Electricity,
   FailureRates,
   LaborRates,
   PrintTimeRounding,
+  QuoteDefaults,
+  QuoteHeader,
   WearFactors
 }
 
@@ -142,3 +153,103 @@ export const saveFailureRates = (input: FailureRates) =>
 export const saveWearFactors = (input: WearFactors) => writeWearFactors(input)
 export const savePrintTimeRounding = (input: PrintTimeRounding) =>
   writePrintTimeRounding(input)
+
+// A value picked in a list, with the label shown for it.
+export type Choice = { value: string; label: string }
+
+// Every currency the runtime knows, by its French name and symbol, as on the
+// prototype ("Euro (€)"), sorted by label.
+export function currencyOptions(): Choice[] {
+  // With the "code" fallback, a currency without a French name keeps its code.
+  const names = new Intl.DisplayNames("fr", {
+    type: "currency",
+    fallback: "code"
+  })
+  return Intl.supportedValuesOf("currency")
+    .map((code) => {
+      const name = String(names.of(code))
+      const symbol = new Intl.NumberFormat("fr-FR", {
+        style: "currency",
+        currency: code
+      })
+        .formatToParts(0)
+        .filter((part) => part.type === "currency")
+        .map((part) => part.value)
+        .join("")
+      return {
+        value: code,
+        label: `${name.charAt(0).toLocaleUpperCase("fr")}${name.slice(1)} (${symbol})`
+      }
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, "fr"))
+}
+
+// Every time zone the runtime knows, by its IANA identifier.
+export function timeZoneOptions(): Choice[] {
+  return Intl.supportedValuesOf("timeZone").map((zone) => ({
+    value: zone,
+    label: zone
+  }))
+}
+
+// Without a choice: the euro and Europe/Paris; a new quote valid 30 days
+// (INTENT.md, Réglages).
+const defaultCurrency = "EUR"
+const defaultTimeZone = "Europe/Paris"
+const defaultValidityDays = 30
+
+// The defaults of a new quote, ready to show: a value never saved is null,
+// but the validity, 30 days.
+export type QuoteDefaultsView = {
+  [K in keyof QuoteDefaults]: QuoteDefaults[K] | null
+} & { validityDays: number }
+
+export type QuoteSettingsView = {
+  header: QuoteHeader
+  defaults: QuoteDefaultsView
+  currencyAndTimeZone: CurrencyAndTimeZone
+  currencies: Choice[]
+  timeZones: Choice[]
+}
+
+export function quoteSettingsView(
+  saved: QuoteSettings | undefined
+): QuoteSettingsView {
+  return {
+    header: {
+      companyName: saved?.companyName ?? null,
+      companyAddress: saved?.companyAddress ?? null,
+      companySiret: saved?.companySiret ?? null,
+      senderEmail: saved?.senderEmail ?? null,
+      companyPhone: saved?.companyPhone ?? null,
+      companyLogo: saved?.companyLogo ?? null
+    },
+    defaults: {
+      minimumPriceCents: saved?.minimumPriceCents ?? null,
+      depositPercent: saved?.depositPercent ?? null,
+      validityDays: saved?.validityDays ?? defaultValidityDays,
+      leadTimeBusinessDays: saved?.leadTimeBusinessDays ?? null,
+      legalNotice: saved?.legalNotice ?? null
+    },
+    currencyAndTimeZone: {
+      currency: saved?.currency ?? defaultCurrency,
+      timeZone: saved?.timeZone ?? defaultTimeZone
+    },
+    currencies: currencyOptions(),
+    timeZones: timeZoneOptions()
+  }
+}
+
+export const getQuoteSettings = Effect.map(readQuoteSettings, quoteSettingsView)
+
+// The currency of every amount shown.
+export const getCurrency = Effect.map(
+  readQuoteSettings,
+  (saved) => saved?.currency ?? defaultCurrency
+)
+
+export const saveQuoteHeader = (input: QuoteHeader) => writeQuoteHeader(input)
+export const saveQuoteDefaults = (input: QuoteDefaults) =>
+  writeQuoteDefaults(input)
+export const saveCurrencyAndTimeZone = (input: CurrencyAndTimeZone) =>
+  writeCurrencyAndTimeZone(input)

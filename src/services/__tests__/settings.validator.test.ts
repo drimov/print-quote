@@ -1,16 +1,22 @@
 import { describe, expect, it } from "vite-plus/test"
 
 import {
+  currencyAndTimeZoneExample,
   electricityExample,
   failureRatesExample,
   laborRatesExample,
+  quoteDefaultsExample,
+  quoteHeaderExample,
   wearFactorsExample
 } from "@/data/__tests__/settings-fixtures"
 import {
+  checkCurrencyAndTimeZone,
   checkElectricity,
   checkFailureRates,
   checkFixedCosts,
   checkLaborRates,
+  checkQuoteDefaults,
+  checkQuoteHeader,
   checkWearFactors
 } from "@/services/settings.validator"
 
@@ -138,6 +144,163 @@ describe("checkWearFactors", () => {
       ok: false,
       errors: {
         wearFactorTpuHundredths: "Un coefficient d’usure vaut 0 ou plus."
+      }
+    })
+  })
+})
+
+describe("checkQuoteDefaults", () => {
+  const accepts = (changes: Partial<typeof quoteDefaultsExample>) => {
+    const defaults = { ...quoteDefaultsExample, ...changes }
+    expect(checkQuoteDefaults(defaults)).toEqual({ ok: true, value: defaults })
+  }
+
+  it("accepts a validity from 1 to 365 days", () => {
+    accepts({ validityDays: 1 })
+    accepts({ validityDays: 365 })
+  })
+
+  it("refuses a validity outside 1 to 365 days", () => {
+    const refused = {
+      ok: false,
+      errors: { validityDays: "La validité va de 1 à 365 jours." }
+    }
+    for (const validityDays of [0, 366])
+      expect(
+        checkQuoteDefaults({ ...quoteDefaultsExample, validityDays })
+      ).toEqual(refused)
+  })
+
+  it("accepts a lead time from 0 to 365 business days", () => {
+    accepts({ leadTimeBusinessDays: 0 })
+    accepts({ leadTimeBusinessDays: 365 })
+  })
+
+  it("refuses a lead time outside 0 to 365 business days", () => {
+    const refused = {
+      ok: false,
+      errors: {
+        leadTimeBusinessDays:
+          "Le délai de réalisation va de 0 à 365 jours ouvrés."
+      }
+    }
+    for (const leadTimeBusinessDays of [-1, 366])
+      expect(
+        checkQuoteDefaults({ ...quoteDefaultsExample, leadTimeBusinessDays })
+      ).toEqual(refused)
+  })
+
+  it("accepts legal notices of up to 2 000 characters, or none", () => {
+    accepts({ legalNotice: "a".repeat(2000) })
+    accepts({ legalNotice: null })
+  })
+
+  it("refuses legal notices of more than 2 000 characters", () => {
+    expect(
+      checkQuoteDefaults({
+        ...quoteDefaultsExample,
+        legalNotice: "a".repeat(2001)
+      })
+    ).toEqual({
+      ok: false,
+      errors: {
+        legalNotice: "Les mentions légales font 2 000 caractères au plus."
+      }
+    })
+  })
+
+  it("accepts a minimum price of 0 and refuses a negative one", () => {
+    accepts({ minimumPriceCents: 0 })
+    expect(
+      checkQuoteDefaults({ ...quoteDefaultsExample, minimumPriceCents: -1 })
+    ).toEqual({
+      ok: false,
+      errors: { minimumPriceCents: "Le prix minimum vaut 0 ou plus." }
+    })
+  })
+
+  it("accepts a deposit from 0 to 100 % and refuses one outside", () => {
+    accepts({ depositPercent: 0 })
+    accepts({ depositPercent: 100 })
+    expect(
+      checkQuoteDefaults({ ...quoteDefaultsExample, depositPercent: 101 })
+    ).toEqual({
+      ok: false,
+      errors: { depositPercent: "L’acompte va de 0 à 100 %." }
+    })
+  })
+
+  it("requires the minimum price, the deposit, the validity and the lead time", () => {
+    expect(
+      checkQuoteDefaults({ ...quoteDefaultsExample, depositPercent: null }).ok
+    ).toBe(false)
+  })
+})
+
+describe("checkQuoteHeader", () => {
+  const empty = {
+    companyName: null,
+    companyAddress: null,
+    companySiret: null,
+    senderEmail: null,
+    companyPhone: null,
+    companyLogo: null
+  }
+
+  it("accepts a full header, or an empty one", () => {
+    expect(checkQuoteHeader(quoteHeaderExample)).toEqual({
+      ok: true,
+      value: quoteHeaderExample
+    })
+    expect(checkQuoteHeader(empty)).toEqual({ ok: true, value: empty })
+  })
+
+  it("refuses a SIRET that is not 14 digits", () => {
+    expect(
+      checkQuoteHeader({ ...quoteHeaderExample, companySiret: "123 456" })
+    ).toEqual({
+      ok: false,
+      errors: { companySiret: "Le SIRET compte 14 chiffres." }
+    })
+  })
+
+  it("refuses an email that is not in the email format", () => {
+    expect(
+      checkQuoteHeader({ ...quoteHeaderExample, senderEmail: "devis" })
+    ).toEqual({
+      ok: false,
+      errors: {
+        senderEmail: "Email invalide, par exemple contact@exemple.fr."
+      }
+    })
+  })
+
+  it("refuses a name of more than 100 characters", () => {
+    expect(
+      checkQuoteHeader({ ...quoteHeaderExample, companyName: "a".repeat(101) })
+    ).toEqual({
+      ok: false,
+      errors: { companyName: "Le nom fait 100 caractères au plus." }
+    })
+  })
+})
+
+describe("checkCurrencyAndTimeZone", () => {
+  it("accepts a currency and a time zone of the lists", () => {
+    expect(checkCurrencyAndTimeZone(currencyAndTimeZoneExample)).toEqual({
+      ok: true,
+      value: currencyAndTimeZoneExample
+    })
+  })
+
+  it("refuses an unknown currency or time zone", () => {
+    expect(
+      checkCurrencyAndTimeZone({ currency: "ZZZ", timeZone: "Mars/Olympus" })
+    ).toEqual({
+      ok: false,
+      errors: {
+        currency: "Choisissez une devise de la liste.",
+        timeZone: "Choisissez un fuseau horaire de la liste."
       }
     })
   })

@@ -3,6 +3,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { formatCents } from "@/lib/format"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   DialogNote,
   FormDialog,
@@ -98,6 +99,7 @@ export function ClientsScreen({
   archived: ArchivedItem[]
   addClient: (input: NewClient) => Promise<number>
 }) {
+  const currency = useCurrency()
   const router = useRouter()
   const [formOpen, setFormOpen] = useState(false)
   const [texts, setTexts] = useState(emptyTexts)
@@ -154,7 +156,7 @@ export function ClientsScreen({
                 {client.email}
               </span>
               <span className="text-right whitespace-nowrap tabular-nums">
-                {formatCents(client.revenueCents)}
+                {formatCents(client.revenueCents, currency)}
               </span>
             </Link>
           ))}

@@ -4,13 +4,21 @@ import { clientsSeed } from "./clients.seed.ts"
 import { openDatabase } from "./database.ts"
 import { printersSeed } from "./printers.seed.ts"
 import { clients, printers, settings, spools } from "./schema.ts"
-import { fixedCostsSeed, productionCostsSeed } from "./settings.seed.ts"
+import {
+  fixedCostsSeed,
+  productionCostsSeed,
+  quoteSettingsSeed
+} from "./settings.seed.ts"
 import { spoolsSeed } from "./spool.seed.ts"
 
 const url = process.env.DATABASE_URL
 if (!url) throw new Error("DATABASE_URL is required")
 
-const settingsSeed = { ...fixedCostsSeed, ...productionCostsSeed }
+const settingsSeed = {
+  ...fixedCostsSeed,
+  ...productionCostsSeed,
+  ...quoteSettingsSeed
+}
 const db = openDatabase(url)
 await db
   .insert(settings)
