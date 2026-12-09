@@ -20,24 +20,40 @@ export type FormFieldData = {
   readOnly?: boolean
 }
 
-// Record form in a dialog. With `onSave`, "Enregistrer" calls it and the
-// caller closes the dialog; without it (screens still on fixtures), both
+// Record form in a dialog. With `onSubmit`, "Enregistrer" submits the fields as
+// FormData; with `onSave`, it calls it (controlled fields). Either way the caller
+// closes the dialog once saved. Without both (screens still on fixtures), both
 // buttons close it.
 export function FormDialog({
   open,
   onOpenChange,
   title,
-  children,
+  onSubmit,
   onSave,
-  saving = false
+  saving = false,
+  children
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  children: React.ReactNode
+  onSubmit?: (form: FormData) => void
   onSave?: () => void
   saving?: boolean
+  children: React.ReactNode
 }) {
+  const cancel = (
+    <DialogClose
+      render={
+        <Button
+          variant="ghost"
+          className="h-9 font-semibold"
+          disabled={saving}
+        />
+      }
+    >
+      Annuler
+    </DialogClose>
+  )
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -47,42 +63,59 @@ export function FormDialog({
         <DialogTitle className="text-xl leading-tight font-bold">
           {title}
         </DialogTitle>
-        {children}
-        <div className="flex justify-end gap-2 pt-1.5">
-          <DialogClose
-            render={
-              <Button
-                variant="ghost"
-                className="h-9 font-semibold"
-                disabled={saving}
-              />
-            }
+        {onSubmit ? (
+          // The form only groups the fields: it lays nothing out itself.
+          <form
+            className="contents"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault()
+              onSubmit(new FormData(event.currentTarget))
+            }}
           >
-            Annuler
-          </DialogClose>
-          {onSave ? (
-            <Button
-              className="h-9 px-3.5 font-semibold"
-              disabled={saving}
-              onClick={onSave}
-            >
-              Enregistrer
-            </Button>
-          ) : (
-            <DialogClose
-              render={<Button className="h-9 px-3.5 font-semibold" />}
-            >
-              Enregistrer
-            </DialogClose>
-          )}
-        </div>
+            {children}
+            <div className="flex justify-end gap-2 pt-1.5">
+              {cancel}
+              <Button
+                type="submit"
+                disabled={saving}
+                className="h-9 px-3.5 font-semibold"
+              >
+                Enregistrer
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <>
+            {children}
+            <div className="flex justify-end gap-2 pt-1.5">
+              {cancel}
+              {onSave ? (
+                <Button
+                  className="h-9 px-3.5 font-semibold"
+                  disabled={saving}
+                  onClick={onSave}
+                >
+                  Enregistrer
+                </Button>
+              ) : (
+                <DialogClose
+                  render={<Button className="h-9 px-3.5 font-semibold" />}
+                >
+                  Enregistrer
+                </DialogClose>
+              )}
+            </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )
 }
 
-// Label on the left, input on the right; stacked on a phone. With `onChange`,
-// the input is controlled by `text` (or `field.value`); `error` shows under it.
+// Label on the left, input on the right; stacked on a phone. The input is
+// named after its id (for a FormData submit). With `onChange`, it is controlled
+// by `text` (or `field.value`); `error` shows under it.
 export function FormField({
   field,
   type,
@@ -107,6 +140,7 @@ export function FormField({
       </Label>
       <Input
         id={field.id}
+        name={field.id}
         type={type}
         placeholder={field.placeholder}
         maxLength={field.maxLength}

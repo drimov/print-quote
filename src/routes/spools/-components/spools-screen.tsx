@@ -1,42 +1,68 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { formatCents, formatGrams } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { FormDialog, FormField } from "@/routes/-components/form-dialog"
+import {
+  FormDialog,
+  FormField,
+  type FormFieldData
+} from "@/routes/-components/form-dialog"
 import {
   EmptyPanel,
   ListPageHeader
 } from "@/routes/-components/list-page-header"
-import { SpoolFormDialog } from "@/routes/-components/spool-form-dialog"
-import type {
-  Spool,
-  SpoolsData
-} from "@/routes/spools/-components/spools.fixtures"
+import {
+  defaultSpoolColor,
+  SpoolFormDialog,
+  spoolFormFields,
+  spoolPalette
+} from "@/routes/-components/spool-form-dialog"
+import type { SpoolInput, SpoolView } from "@/services/spool.service"
+
+// Weighing comes with its own story: the dialog only opens for now.
+const weighingForm: FormFieldData[] = [
+  { id: "f-w", label: "Poids pesé (bobine comprise)", placeholder: "620 g" },
+  { id: "f-t", label: "Poids de la bobine vide", value: "210 g" }
+]
+
+// Values the edit form opens with, by field id.
+function editValues(spool: SpoolView): Record<string, string> {
+  return {
+    "f-mat": spool.material,
+    "f-brand": spool.brand,
+    "f-net": formatGrams(spool.netWeightGrams),
+    "f-price": formatCents(spool.purchasePriceCents),
+    "f-th": formatGrams(spool.alertThresholdGrams)
+  }
+}
 
 export function SpoolsScreen({
   spools,
-  archived,
-  spoolForm,
-  weighingForm,
-  swatches,
-  defaultColor
-}: SpoolsData) {
+  addSpool
+}: {
+  spools: SpoolView[]
+  addSpool: (input: SpoolInput) => Promise<void>
+}) {
   const [spoolOpen, setSpoolOpen] = useState(false)
-  const [editing, setEditing] = useState<Spool | null>(null)
-  const [color, setColor] = useState(defaultColor)
+  const [editing, setEditing] = useState<SpoolView | null>(null)
+  const [color, setColor] = useState(defaultSpoolColor)
   const [weighingOpen, setWeighingOpen] = useState(false)
 
-  function openSpool(spool: Spool | null) {
+  function openSpool(spool: SpoolView | null) {
     setEditing(spool)
-    setColor(spool?.color ?? defaultColor)
+    setColor(spool?.color ?? defaultSpoolColor)
     setSpoolOpen(true)
   }
 
+  const values = editing ? editValues(editing) : {}
+
   return (
     <>
+      {/* Archiving comes with its own story: no archives yet. */}
       <ListPageHeader
         title="Bobines"
-        archived={archived}
+        archived={[]}
         addLabel="Ajouter une bobine"
         onAdd={() => openSpool(null)}
       />
@@ -57,22 +83,20 @@ export function SpoolsScreen({
           stock suivent vos achats.
         </EmptyPanel>
       )}
+      {/* Editing saves with its own story: only a new spool is saved. */}
       <SpoolFormDialog
         open={spoolOpen}
         onOpenChange={setSpoolOpen}
-        title={
-          editing
-            ? `Modifier : ${editing.filamentReference}`
-            : "Nouvelle bobine"
-        }
-        fields={spoolForm.map((field) => ({
+        title={editing ? `Modifier : ${editing.name}` : "Nouvelle bobine"}
+        fields={spoolFormFields.map((field) => ({
           ...field,
-          value: editing?.formValues[field.id] ?? field.value
+          value: values[field.id] ?? field.value
         }))}
-        swatches={swatches}
+        swatches={spoolPalette}
         color={color}
         onColorChange={setColor}
         colorName={editing?.colorName}
+        onSave={editing ? undefined : addSpool}
       />
       <FormDialog
         open={weighingOpen}
@@ -86,13 +110,12 @@ export function SpoolsScreen({
     </>
   )
 }
-
 function SpoolCard({
   spool,
   onEdit,
   onWeigh
 }: {
-  spool: Spool
+  spool: SpoolView
   onEdit: () => void
   onWeigh: () => void
 }) {
@@ -110,28 +133,30 @@ function SpoolCard({
             className="stroke-foreground/20"
           />
         </svg>
-        <p className="min-w-0 font-bold break-words">
-          {spool.filamentReference}
-        </p>
+        <p className="min-w-0 font-bold break-words">{spool.name}</p>
       </div>
       <div className="flex justify-between gap-2 text-sm">
-        <span
-          className={cn(
-            "whitespace-nowrap tabular-nums",
-            spool.belowThreshold
-              ? "font-bold text-status-declined"
-              : "font-semibold"
-          )}
-        >
-          {spool.remaining} restants
+        <span>
+          <span
+            className={cn(
+              "whitespace-nowrap tabular-nums",
+              spool.belowThreshold
+                ? "font-bold text-status-declined"
+                : "font-semibold"
+            )}
+          >
+            {formatGrams(spool.remainingGrams)} restants
+          </span>
+          {/* The red weight says it to the eye; this says it to screen readers. */}
+          {spool.belowThreshold && <span className="sr-only">à racheter</span>}
         </span>
         <span className="whitespace-nowrap text-muted-foreground tabular-nums">
-          sur {spool.netWeight}
+          sur {formatGrams(spool.netWeightGrams)}
         </span>
       </div>
       <svg className="h-2 w-full rounded-xs bg-muted" aria-hidden>
         <rect
-          width={spool.remainingWidth}
+          width={`${spool.remainingPercent}%`}
           height="100%"
           className={
             spool.belowThreshold ? "fill-status-declined" : "fill-primary"
@@ -140,7 +165,10 @@ function SpoolCard({
       </svg>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13px]">
         <span className="text-muted-foreground tabular-nums">
-          {spool.pricePerKg} le kg, alerte sous {spool.alertThreshold}
+          {spool.pricePerKgCents === null
+            ? "—"
+            : formatCents(spool.pricePerKgCents)}{" "}
+          le kg, alerte sous {formatGrams(spool.alertThresholdGrams)}
         </span>
         <span className="ml-auto flex flex-wrap gap-0.5">
           <CardLink onClick={onEdit}>Modifier</CardLink>

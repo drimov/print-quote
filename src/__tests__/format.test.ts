@@ -2,9 +2,11 @@ import { describe, expect, it } from "vite-plus/test"
 
 import {
   formatCents,
+  formatGrams,
   formatMinutes,
   formatWholeNumber,
   parseCents,
+  parseGrams,
   parseMinutes,
   parseWholeNumber
 } from "@/lib/format"
@@ -64,5 +66,21 @@ describe("whole numbers with a unit", () => {
     expect(parseWholeNumber("1,5", "W")).toBeUndefined()
     expect(parseWholeNumber("10 W", "min")).toBeUndefined()
     expect(parseWholeNumber("", "W")).toBeUndefined()
+  })
+})
+
+describe("weights", () => {
+  it("formats grams with plain spaces", () => {
+    expect(formatGrams(1000)).toBe("1 000 g")
+    expect(formatGrams(150)).toBe("150 g")
+  })
+
+  it("reads whole grams, with or without spaces and unit", () => {
+    expect(parseGrams("1 000 g")).toBe(1000)
+    expect(parseGrams("750g")).toBe(750)
+    expect(parseGrams("150")).toBe(150)
+    expect(parseGrams("0")).toBe(0)
+    expect(parseGrams("12,5 g")).toBeUndefined()
+    expect(parseGrams("un kilo")).toBeUndefined()
   })
 })

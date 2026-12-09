@@ -3,8 +3,9 @@
 import { clientsSeed } from "./clients.seed.ts"
 import { openDatabase } from "./database.ts"
 import { printersSeed } from "./printers.seed.ts"
-import { clients, printers, settings } from "./schema.ts"
+import { clients, printers, settings, spools } from "./schema.ts"
 import { fixedCostsSeed } from "./settings.seed.ts"
+import { spoolsSeed } from "./spool.seed.ts"
 
 const url = process.env.DATABASE_URL
 if (!url) throw new Error("DATABASE_URL is required")
@@ -20,4 +21,7 @@ if ((await db.$count(clients)) === 0)
 // Printers have no natural key: they are seeded only into an empty table.
 if ((await db.select({ id: printers.id }).from(printers).limit(1)).length === 0)
   await db.insert(printers).values(printersSeed)
+// Spools have no natural key: they are seeded only into an empty stock.
+if ((await db.select({ id: spools.id }).from(spools).limit(1)).length === 0)
+  await db.insert(spools).values(spoolsSeed)
 await db.$client.end()

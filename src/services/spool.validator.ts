@@ -1,0 +1,85 @@
+import { createInsertSchema } from "drizzle-orm/effect-schema"
+import { Schema } from "effect"
+
+import {
+  defaultAlertThresholdGrams,
+  defaultNetWeightGrams,
+  spools
+} from "@/data/schema"
+
+export { defaultAlertThresholdGrams, defaultNetWeightGrams }
+
+// Longest displayed name of a spool: material, brand and color name together (INTENT.md, Bobine).
+export const spoolNameMaxLength = 80
+
+// The displayed name of a spool: "PETG Prusament orange".
+export function spoolName(spool: {
+  material: string
+  brand: string
+  colorName: string
+}) {
+  return `${spool.material} ${spool.brand} ${spool.colorName}`
+}
+
+const required = (message: string) => (schema: Schema.String) =>
+  schema.check(
+    Schema.isMinLength(1, { message }),
+    Schema.isMaxLength(spoolNameMaxLength, {
+      message: `${spoolNameMaxLength} caractères au plus.`
+    })
+  )
+const aboveZero = (message: string) => (schema: Schema.Number) =>
+  schema.check(Schema.isGreaterThan(0, { message }))
+
+// A new spool, from its table (INTENT.md, Bobine): material, brand and color
+// name required, 80 characters at most together; weight and threshold above 0,
+// left to their defaults when missing; purchase price above 0.
+export const spoolSchema = createInsertSchema(spools, {
+  material: required("Le matériau est obligatoire."),
+  brand: required("La marque est obligatoire."),
+  colorName: required("Le nom de la couleur est obligatoire."),
+  color: (schema) =>
+    schema.check(
+      Schema.isPattern(/^#[0-9a-f]{6}$/i, { message: "Couleur invalide." })
+    ),
+  netWeightGrams: (schema) =>
+    Schema.optional(
+      aboveZero("Le poids de filament doit être supérieur à 0.")(schema)
+    ),
+  purchasePriceCents: aboveZero("Le prix d’achat doit être supérieur à 0."),
+  alertThresholdGrams: (schema) =>
+    Schema.optional(
+      aboveZero("Le seuil d’alerte doit être supérieur à 0.")(schema)
+    )
+}).check(
+  Schema.makeFilter((spool) =>
+    spoolName(spool).length > spoolNameMaxLength
+      ? {
+          path: ["material"],
+          issue: `Matériau, marque et couleur : ${spoolNameMaxLength} caractères au plus en tout.`
+        }
+      : undefined
+  )
+)
+
+export type SpoolFields = typeof spoolSchema.Type
+
+export const spoolValidator = Schema.toStandardSchemaV1(spoolSchema)
+
+export type CheckResult<A> =
+  | { ok: true; value: A }
+  | { ok: false; errors: Partial<Record<keyof A, string>> }
+
+// Checks the form before sending it: the message of each refused field, by field.
+export function checkSpool(input: unknown): CheckResult<SpoolFields> {
+  const result = spoolValidator["~standard"].validate(input)
+  if (result instanceof Promise) throw new Error("Unexpected async schema")
+  if (!result.issues) return { ok: true, value: result.value }
+  const errors: Partial<Record<keyof SpoolFields, string>> = {}
+  for (const issue of result.issues) {
+    const key = issue.path?.[0]
+    const field = (typeof key === "object" ? key.key : key) as keyof SpoolFields
+    errors[field] ??= issue.message
+  }
+  return { ok: false, errors }
+}
