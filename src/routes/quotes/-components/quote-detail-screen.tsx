@@ -356,7 +356,12 @@ export function QuoteDetailScreen({
       )}
 
       <EmailDialog quote={quote} open={dialog === "email"} onClose={close} />
-      <PdfDialog pdf={pdf} open={dialog === "pdf"} onClose={close} />
+      <PdfDialog
+        quoteNumber={quote.quoteNumber}
+        pdf={pdf}
+        open={dialog === "pdf"}
+        onClose={close}
+      />
     </>
   )
 }

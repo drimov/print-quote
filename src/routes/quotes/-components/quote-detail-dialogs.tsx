@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Dialog,
   DialogClose,
@@ -82,10 +82,12 @@ export function EmailDialog({ quote, open, onClose }: DialogProps) {
 // White company document: what the client receives, prepared by the server
 // without any cost, margin or profit.
 export function PdfDialog({
+  quoteNumber,
   pdf,
   open,
   onClose
 }: {
+  quoteNumber: string
   pdf: QuotePdf
   open: boolean
   onClose: () => void
@@ -178,9 +180,13 @@ export function PdfDialog({
           <DialogClose render={<Button variant="outline" size="lg" />}>
             Fermer
           </DialogClose>
-          <Button size="lg" onClick={onClose}>
+          <a
+            href={`/quotes/${quoteNumber}/pdf`}
+            download={pdf.fileName}
+            className={buttonVariants({ size: "lg" })}
+          >
             Télécharger le PDF
-          </Button>
+          </a>
         </div>
       </DialogContent>
     </Dialog>

@@ -20,6 +20,7 @@ import { Route as QuotesNumberRouteImport } from './routes/quotes/$number'
 import { Route as QuotesNewRouteImport } from './routes/quotes/new'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SpoolsIndexRouteImport } from './routes/spools/index'
+import { Route as QuotesNumberPdfRouteImport } from './routes/quotes/$number_.pdf'
 
 const DesignSystemRoute = DesignSystemRouteImport.update({
   id: '/design-system',
@@ -76,6 +77,11 @@ const SpoolsIndexRoute = SpoolsIndexRouteImport.update({
   path: '/spools/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuotesNumberPdfRoute = QuotesNumberPdfRouteImport.update({
+  id: '/quotes/$number_/pdf',
+  path: '/quotes/$number/pdf',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/design-system': typeof DesignSystemRoute
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/quotes/': typeof QuotesIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/spools/': typeof SpoolsIndexRoute
+  '/quotes/$number/pdf': typeof QuotesNumberPdfRoute
 }
 export interface FileRoutesByTo {
   '/design-system': typeof DesignSystemRoute
@@ -102,6 +109,7 @@ export interface FileRoutesByTo {
   '/quotes': typeof QuotesIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/spools': typeof SpoolsIndexRoute
+  '/quotes/$number/pdf': typeof QuotesNumberPdfRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -116,6 +124,7 @@ export interface FileRoutesById {
   '/quotes/': typeof QuotesIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/spools/': typeof SpoolsIndexRoute
+  '/quotes/$number_/pdf': typeof QuotesNumberPdfRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
     | '/quotes/'
     | '/settings/'
     | '/spools/'
+    | '/quotes/$number/pdf'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/design-system'
@@ -144,6 +154,7 @@ export interface FileRouteTypes {
     | '/quotes'
     | '/settings'
     | '/spools'
+    | '/quotes/$number/pdf'
   id:
     | '__root__'
     | '/design-system'
@@ -157,6 +168,7 @@ export interface FileRouteTypes {
     | '/quotes/'
     | '/settings/'
     | '/spools/'
+    | '/quotes/$number_/pdf'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -171,6 +183,7 @@ export interface RootRouteChildren {
   QuotesIndexRoute: typeof QuotesIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
   SpoolsIndexRoute: typeof SpoolsIndexRoute
+  QuotesNumberPdfRoute: typeof QuotesNumberPdfRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -252,6 +265,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpoolsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quotes/$number_/pdf': {
+      id: '/quotes/$number_/pdf'
+      path: '/quotes/$number/pdf'
+      fullPath: '/quotes/$number/pdf'
+      preLoaderRoute: typeof QuotesNumberPdfRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -267,6 +287,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuotesIndexRoute: QuotesIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
   SpoolsIndexRoute: SpoolsIndexRoute,
+  QuotesNumberPdfRoute: QuotesNumberPdfRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

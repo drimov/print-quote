@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises"
+
 import { expect, test, type Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
@@ -69,4 +71,19 @@ test("the preview has no line for a rush surcharge or a discount of 0, then show
   await openPreview(page)
   await expect(paper(page)).toContainText("Majoration urgence (20 %)")
   await expect(paper(page)).not.toContainText("Remise")
+})
+
+test("the preview downloads the PDF file of the quote", async ({ page }) => {
+  await openPreview(page)
+
+  const downloading = page.waitForEvent("download")
+  await page
+    .getByRole("dialog")
+    .getByRole("link", { name: "Télécharger le PDF" })
+    .click()
+  const download = await downloading
+
+  expect(download.suggestedFilename()).toBe(`${quoteNumber}.pdf`)
+  const file = await readFile(await download.path())
+  expect(file.subarray(0, 5).toString("latin1")).toBe("%PDF-")
 })

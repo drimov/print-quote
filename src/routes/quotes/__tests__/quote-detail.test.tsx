@@ -431,4 +431,16 @@ describe("QuoteDetailScreen", () => {
     expect(text).not.toMatch(/Majoration|Remise|Sous-total/)
     expect(text).not.toMatch(/Bénéfice|Marge|Coût|Main-d’œuvre|Filament/)
   })
+
+  it("downloads the PDF file of the quote from the preview", async () => {
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+    )
+
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const dialog = within(await screen.findByRole("dialog"))
+    const download = dialog.getByRole("link", { name: "Télécharger le PDF" })
+    expect(download.getAttribute("href")).toBe("/quotes/D-20261209-01/pdf")
+    expect(download.getAttribute("download")).toBe("D-20261209-01.pdf")
+  })
 })
