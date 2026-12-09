@@ -44,7 +44,7 @@ test("an edited purchase price computes the hourly depreciation again", async ({
   await editForm.getByRole("button", { name: "Enregistrer" }).click()
 
   await expect(page.getByText("Imprimante modifiée.")).toBeVisible()
-  await page.reload()
+  await openPage(page, "/printers")
   await expect(card(page).getByLabel("Prix d’achat")).toHaveValue("2 050,00 €")
   await expect(card(page).getByText("amortissement 0,24 €/h")).toBeVisible()
 })
@@ -60,7 +60,7 @@ test("an archived printer leaves the list for the archives, then comes back once
       `${model} archivée : elle n’est plus proposée pour un nouveau devis.`
     )
   ).toBeVisible()
-  await page.reload()
+  await openPage(page, "/printers")
   await expect(card(page)).toHaveCount(0)
   await page.getByRole("button", { name: /^Archives/ }).click()
   const archived = archives(page).locator("div").filter({ hasText: model })
@@ -69,6 +69,6 @@ test("an archived printer leaves the list for the archives, then comes back once
   await archived.getByRole("button", { name: "Restaurer" }).click()
 
   await expect(page.getByText(`${model} restaurée.`)).toBeVisible()
-  await page.reload()
+  await openPage(page, "/printers")
   await expect(card(page).getByText("amortissement 0,24 €/h")).toBeVisible()
 })
