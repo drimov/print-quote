@@ -90,7 +90,7 @@ test("a one-off part is calculated into a draft quote, for a client created from
   await expect(
     page.getByRole("heading", { level: 1, name: quoteNumber })
   ).toBeVisible()
-  await expect(page.getByText("Brouillon")).toBeVisible()
+  await expect(page.getByText("Brouillon", { exact: true })).toBeVisible()
   const piece = page.getByRole("button", { name: `10 × ${partName}` })
   // 10 pieces of 5,67 g, 2 copies on each plate of 2 h 05, or 3 h once
   // another spec has the print time rounded up.

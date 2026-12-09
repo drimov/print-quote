@@ -1,0 +1,44 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f5c795cc-e2bf-4bf9-bf17-06e73d0057ad",
+  "prevIds": [
+    "7d037489-1302-4b6b-81be-3fc41bdc4359"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "quotes"
+      ],
+      "writes": [
+        "s|fk|public.quotes.quotes_replacedById_quotes_id_fkey",
+        "n|fk|public.quotes.quotes_replacedById_quotes_id_fkey",
+        "e|fk|public.quotes.quotes_replacedById_quotes_id_fkey",
+        "n|con|public.quotes.quotes_replacedById_quotes_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.quotes",
+        "n|sch|public",
+        "n|tbl|public.quotes",
+        "n|sch|public",
+        "n|col|public.quotes.replacedById",
+        "n|col|public.quotes.id",
+        "e|uniqueness|public.quotes.id"
+      ],
+      "sqlHash": "a9df67394e28893a"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"quotes\",\"quotes_replacedById_quotes_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import { getQuotePdfFn } from "@/services/quote-pdf.functions"
 import {
   adjustQuoteFn,
   decideQuoteFn,
+  deleteQuoteFn,
   editQuoteFn,
   editQuoteLineFn,
   getQuoteFn,
@@ -62,6 +63,7 @@ function QuoteDetail() {
       sendQuote={sendQuote}
       reviseQuote={reviseQuote}
       decideQuote={decideQuote}
+      deleteQuote={deleteQuote}
       prints={prints}
       recordPrint={recordPrint}
       recalculateQuote={recalculateQuote}
@@ -96,6 +98,7 @@ const decideQuote = (number: string, decision: QuoteDecision) =>
 
 const recordPrint = (number: string, fields: PrintFields) =>
   recordPrintFn({ data: { number, ...fields } })
+const deleteQuote = (number: string) => deleteQuoteFn({ data: { number } })
 
 const recalculateQuote = (number: string) =>
   recalculateQuoteFn({ data: { number } })
