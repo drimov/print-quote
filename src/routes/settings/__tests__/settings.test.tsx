@@ -743,6 +743,42 @@ describe("SettingsScreen", () => {
     expect(inputValue(screen.getByLabelText("Prix du kWh"))).toBe("0,1948 CHF")
     expect(inputValue(screen.getByLabelText("Prix minimum"))).toBe("20,00 CHF")
   })
+  it("gives the examples of invalid amounts in the currency of the settings", async () => {
+    await renderSettings("CHF")
+
+    fireEvent.change(
+      groupPanel("Frais fixes de l’atelier, par mois").getByLabelText(
+        "Loyer, part de l’atelier"
+      ),
+      { target: { value: "x" } }
+    )
+    fireEvent.change(screen.getByLabelText("Finition"), {
+      target: { value: "x" }
+    })
+    fireEvent.change(screen.getByLabelText("Prix du kWh"), {
+      target: { value: "x" }
+    })
+    fireEvent.change(screen.getByLabelText("Prix minimum"), {
+      target: { value: "x" }
+    })
+    for (const button of screen.getAllByRole("button", {
+      name: "Enregistrer"
+    }))
+      fireEvent.click(button)
+
+    expect(
+      await screen.findByText("Montant invalide, par exemple 150,00 CHF.")
+    ).toBeTruthy()
+    expect(
+      screen.getByText("Taux invalide, par exemple 30,00 CHF/h.")
+    ).toBeTruthy()
+    expect(
+      screen.getByText("Prix invalide, par exemple 0,1948 CHF.")
+    ).toBeTruthy()
+    expect(
+      screen.getByText("Montant invalide, par exemple 0,10 CHF.")
+    ).toBeTruthy()
+  })
   it("shows the amounts in the new currency once it changes", async () => {
     const fixedCosts = await run(getFixedCosts)
     const production = await run(getProductionCosts)

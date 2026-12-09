@@ -43,51 +43,55 @@ type Kind = {
   format: (value: never, currency: string) => string
   // How a typed text is read: undefined when it is not a value of this kind.
   parse: (text: string, currency: string) => unknown
-  // The message for a text that is not a value of this kind.
-  invalid: string
+  // The message for a text that is not a value of this kind, with an example
+  // in the currency of the settings.
+  invalid: (currency: string) => string
 }
 
 const kinds = {
   amount: {
     format: formatCents,
     parse: parseCents,
-    invalid: "Montant invalide, par exemple 0,10 €."
+    invalid: (currency) =>
+      `Montant invalide, par exemple ${formatCents(10, currency)}.`
   },
   rate: {
     format: formatRate,
     parse: parseRate,
-    invalid: "Taux invalide, par exemple 30,00 €/h."
+    invalid: (currency) =>
+      `Taux invalide, par exemple ${formatRate(3000, currency)}.`
   },
   kwhPrice: {
     format: formatKwhPrice,
     parse: parseKwhPrice,
-    invalid: "Prix invalide, par exemple 0,1948 €."
+    invalid: (currency) =>
+      `Prix invalide, par exemple ${formatKwhPrice(1948, currency)}.`
   },
   percent: {
     format: formatPercent,
     parse: parsePercent,
-    invalid: "Pourcentage entier invalide, par exemple 5 %."
+    invalid: () => "Pourcentage entier invalide, par exemple 5 %."
   },
   factor: {
     format: formatFactor,
     parse: parseFactor,
-    invalid: "Coefficient invalide, par exemple × 1,5."
+    invalid: () => "Coefficient invalide, par exemple × 1,5."
   },
   days: {
     format: formatDays,
     parse: parseDays,
-    invalid: "Nombre de jours invalide, par exemple 30 jours."
+    invalid: () => "Nombre de jours invalide, par exemple 30 jours."
   },
   businessDays: {
     format: formatBusinessDays,
     parse: parseBusinessDays,
-    invalid: "Nombre de jours invalide, par exemple 10 jours ouvrés."
+    invalid: () => "Nombre de jours invalide, par exemple 10 jours ouvrés."
   },
   // A line of text, or several (the legal notices): never invalid as typed.
-  text: { format: String, parse: optionalText, invalid: "" },
-  longText: { format: String, parse: optionalText, invalid: "" },
+  text: { format: String, parse: optionalText, invalid: () => "" },
+  longText: { format: String, parse: optionalText, invalid: () => "" },
   // A value picked in the field's options.
-  select: { format: String, parse: String, invalid: "" }
+  select: { format: String, parse: String, invalid: () => "" }
 } satisfies Record<string, Kind>
 
 export type GroupField<V> = {
@@ -154,7 +158,7 @@ export function SettingsGroupPanel<V extends Record<string, unknown>>({
         currency
       )
       if (typed[field.name] === undefined)
-        invalid[field.name] = kinds[field.kind].invalid
+        invalid[field.name] = kinds[field.kind].invalid(currency)
     }
     if (Object.keys(invalid).length > 0) return { ok: false, errors: invalid }
     return check(typed)

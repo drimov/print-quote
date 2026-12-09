@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { formatGrams, parseCents, parseGrams } from "@/lib/format"
+import { formatCents } from "@/lib/format"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   DialogNote,
@@ -103,7 +104,7 @@ function readForm(
   )
   if (purchasePriceCents === undefined)
     errors[fieldIds.purchasePriceCents] =
-      "Montant invalide, par exemple 29,99 €."
+      `Montant invalide, par exemple ${formatCents(2999, currency)}.`
   if (purchasePriceCents === undefined || Object.keys(errors).length > 0)
     return { ok: false as const, errors }
 
