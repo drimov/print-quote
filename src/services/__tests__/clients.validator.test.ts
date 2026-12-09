@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { checkClient } from "@/services/clients.validator"
+import {
+  checkClient,
+  parseClientId,
+  updateClientValidator
+} from "@/services/clients.validator"
 
 const valid = {
   company: "Boutique Tactical Lyon",
@@ -98,4 +102,43 @@ describe("checkClient", () => {
       errors: { [field]: message }
     })
   })
+})
+
+describe("updateClientValidator", () => {
+  const validate = (input: unknown) =>
+    updateClientValidator["~standard"].validate(input)
+
+  it("accepts a client id with the form's fields, never the archiving date", () => {
+    const archivedAt = new Date("2026-10-15T08:00:00Z")
+    expect(validate({ id: 3, client: { ...valid, archivedAt } })).toEqual({
+      value: { id: 3, client: valid }
+    })
+  })
+
+  it("refuses an email in the wrong format", () => {
+    expect(
+      validate({ id: 3, client: { ...valid, email: "contact@" } })
+    ).toHaveProperty("issues")
+  })
+
+  it("refuses an id that is not a client id", () => {
+    expect(validate({ id: 0, client: valid })).toHaveProperty("issues")
+  })
+})
+
+describe("parseClientId", () => {
+  it.each([
+    ["1", 1],
+    ["42", 42],
+    ["2147483647", 2147483647]
+  ])("reads the client id %s", (param, id) => {
+    expect(parseClientId(param)).toBe(id)
+  })
+
+  it.each(["c1", "0", "-1", "1.5", "2147483648", ""])(
+    "reads no client id from %j",
+    (param) => {
+      expect(parseClientId(param)).toBeUndefined()
+    }
+  )
 })

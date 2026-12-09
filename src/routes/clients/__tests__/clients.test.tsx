@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { Effect } from "effect"
+import { TestClock } from "effect/testing"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
@@ -8,12 +10,15 @@ import {
   resetClientsFake
 } from "@/data/clients.repository.fake"
 import { ClientDetailScreen } from "@/routes/clients/-components/client-detail-screen"
-import { clientDetailsFixture } from "@/routes/clients/-components/client-detail.fixtures"
 import { ClientsScreen } from "@/routes/clients/-components/clients-screen"
-import { archivedClientsFixture } from "@/routes/clients/-components/clients.fixtures"
 import {
   addClient,
+  archiveClient,
+  getClient,
+  listArchivedClients,
   listClients,
+  restoreClient,
+  updateClient,
   type NewClient
 } from "@/services/clients.service"
 
@@ -32,22 +37,44 @@ const boutique: NewClient = {
   address: "14 rue Paul-Bert, 69003 Lyon"
 }
 
+const garage: NewClient = {
+  company: "Garage Moreau",
+  contactLastName: null,
+  contactFirstName: null,
+  email: "contact@garage-moreau.fr",
+  address: null
+}
+
 const save = vi.fn((input: NewClient) => run(addClient(input)))
+const restore = vi.fn((id: number) => run(restoreClient(id)))
 
 async function renderClients() {
   const clients = await run(listClients)
+  const archived = await run(listArchivedClients)
   return renderScreen(
     <ClientsScreen
       clients={clients}
-      archived={archivedClientsFixture}
+      archived={archived}
       addClient={save}
+      restoreClient={restore}
     />
+  )
+}
+
+// Archives a client on October 15, 2026.
+function archiveOnOctober15(id: number) {
+  return run(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-10-15T10:00:00Z"))
+      yield* archiveClient(id)
+    }).pipe(Effect.provide(TestClock.layer()))
   )
 }
 
 beforeEach(() => {
   resetClientsFake()
   save.mockClear()
+  restore.mockClear()
   vi.spyOn(toast, "success").mockClear()
 })
 afterEach(cleanup)
@@ -74,15 +101,41 @@ describe("ClientsScreen", () => {
     expect(screen.getByText("0,00 €")).toBeTruthy()
   })
 
-  it("opens the archives and the new client form", async () => {
+  it("opens the new client form", async () => {
     await renderClients()
 
-    fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
-    expect(screen.getByText("Garage Moreau")).toBeTruthy()
     const form = await openForm()
     expect(
       form.getByText("Société ou nom du contact : au moins l’un des deux.")
     ).toBeTruthy()
+  })
+
+  it("lists the archived clients, with their archiving day, out of the list", async () => {
+    await run(addClient(boutique))
+    await archiveOnOctober15(await run(addClient(garage)))
+    await renderClients()
+
+    expect(screen.queryByRole("link", { name: /Garage Moreau/ })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
+    expect(screen.getByText("Garage Moreau")).toBeTruthy()
+    expect(screen.getByText("archivé le 15 oct.")).toBeTruthy()
+  })
+
+  it("restores an archived client, then confirms", async () => {
+    const id = await run(addClient(garage))
+    await archiveOnOctober15(id)
+    await renderClients()
+
+    fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
+    fireEvent.click(screen.getByRole("button", { name: "Restaurer" }))
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Garage Moreau restauré.")
+    )
+    expect(restore).toHaveBeenCalledWith(id)
+    expect((await run(listClients)).map((client) => client.name)).toEqual([
+      "Garage Moreau"
+    ])
   })
 
   it("invites to add a client when there is none", async () => {
@@ -119,7 +172,8 @@ describe("ClientsScreen", () => {
         contactLastName: "Rey",
         contactFirstName: "Thomas",
         email: "thomas.rey@exemple.fr",
-        address: null
+        address: null,
+        archivedAt: null
       }
     ])
   })
@@ -202,22 +256,122 @@ describe("ClientsScreen", () => {
   })
 })
 describe("ClientDetailScreen", () => {
-  it("shows the contact and the client's quotes with their status", async () => {
-    await renderScreen(<ClientDetailScreen client={clientDetailsFixture.c2!} />)
+  const edit = vi.fn((id: number, fields: NewClient) =>
+    run(updateClient(id, fields))
+  )
+  const archive = vi.fn((id: number) => run(archiveClient(id)))
+
+  beforeEach(() => {
+    edit.mockClear()
+    archive.mockClear()
+  })
+
+  async function renderDetail(id: number) {
+    const client = await run(getClient(id))
+    if (!client) throw new Error(`No client ${id}`)
+    return renderScreen(
+      <ClientDetailScreen
+        client={client}
+        updateClient={(fields) => edit(id, fields)}
+        archiveClient={() => archive(id)}
+        restoreClient={() => restore(id)}
+      />
+    )
+  }
+
+  it("shows the client's contact, email and address", async () => {
+    await renderDetail(await run(addClient(boutique)))
 
     expect(
-      screen.getByRole("heading", { name: "Airsoft Club des Monts d’Or" })
+      screen.getByRole("heading", { name: "Boutique Tactical Lyon" })
     ).toBeTruthy()
     expect(
       screen.getByRole("link", { name: "Clients" }).getAttribute("href")
     ).toBe("/clients")
-    expect(screen.getByText("Julien Faure")).toBeTruthy()
-    expect(screen.getByText("bureau@acmo-airsoft.fr")).toBeTruthy()
-    expect(screen.getByText("D-20261201-01")).toBeTruthy()
-    expect(screen.getByText("Canons courts pour le club")).toBeTruthy()
-    expect(screen.getByText("520,07 €")).toBeTruthy()
-    expect(screen.getByText("Envoyé")).toBeTruthy()
-    expect(screen.getByText("Annulé")).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Archiver" })).toBeTruthy()
+    expect(screen.getByText("Karim Benali")).toBeTruthy()
+    expect(screen.getByText("commandes@tactical-lyon.fr")).toBeTruthy()
+    expect(screen.getByText("14 rue Paul-Bert, 69003 Lyon")).toBeTruthy()
+  })
+
+  it("shows that the client has no quote yet", async () => {
+    await renderDetail(await run(addClient(boutique)))
+
+    expect(
+      screen.getByRole("heading", { name: "Devis du client" })
+    ).toBeTruthy()
+    expect(screen.getByText("Aucun devis pour ce client.")).toBeTruthy()
+  })
+
+  it("edits the client's email from a prefilled form, then confirms", async () => {
+    const id = await run(addClient(boutique))
+    await renderDetail(id)
+
+    fireEvent.click(screen.getByRole("button", { name: "Modifier" }))
+    const form = within(
+      await screen.findByRole("dialog", {
+        name: "Modifier : Boutique Tactical Lyon"
+      })
+    )
+    expect((form.getByLabelText("Société") as HTMLInputElement).value).toBe(
+      "Boutique Tactical Lyon"
+    )
+    fill(form, [["Email", "karim@tactical-lyon.fr"]])
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Client modifié.")
+    )
+    expect(edit).toHaveBeenCalledWith(id, {
+      ...boutique,
+      email: "karim@tactical-lyon.fr"
+    })
+    expect((await run(getClient(id)))?.email).toBe("karim@tactical-lyon.fr")
+  })
+
+  it("refuses an edited email in the wrong format", async () => {
+    await renderDetail(await run(addClient(boutique)))
+
+    fireEvent.click(screen.getByRole("button", { name: "Modifier" }))
+    const form = within(await screen.findByRole("dialog"))
+    fill(form, [["Email", "karim@"]])
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      await form.findByText("Email invalide, par exemple contact@exemple.fr.")
+    ).toBeTruthy()
+    expect(edit).not.toHaveBeenCalled()
+  })
+
+  it("archives the client, confirms, then goes back to the list", async () => {
+    const id = await run(addClient(boutique))
+    const { router } = await renderDetail(id)
+
+    fireEvent.click(screen.getByRole("button", { name: "Archiver" }))
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Boutique Tactical Lyon archivé : masqué des listes, ses devis restent."
+      )
+    )
+    expect(archive).toHaveBeenCalledWith(id)
+    expect(await run(listClients)).toEqual([])
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe("/clients")
+    )
+  })
+
+  it("restores an archived client from its record", async () => {
+    const id = await run(addClient(garage))
+    await archiveOnOctober15(id)
+    await renderDetail(id)
+
+    expect(screen.queryByRole("button", { name: "Archiver" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Restaurer" }))
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Garage Moreau restauré.")
+    )
+    expect(restore).toHaveBeenCalledWith(id)
+    expect((await run(listClients)).map((client) => client.id)).toEqual([id])
   })
 })

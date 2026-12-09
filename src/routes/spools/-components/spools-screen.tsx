@@ -5,11 +5,6 @@ import { formatCents, formatGrams } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { useCurrency } from "@/routes/-components/currency"
 import {
-  FormDialog,
-  FormField,
-  type FormFieldData
-} from "@/routes/-components/form-dialog"
-import {
   EmptyPanel,
   ListPageHeader
 } from "@/routes/-components/list-page-header"
@@ -19,13 +14,12 @@ import {
   spoolFormFields,
   spoolPalette
 } from "@/routes/-components/spool-form-dialog"
-import type { SpoolInput, SpoolView } from "@/services/spool.service"
-
-// Weighing comes with its own story: the dialog only opens for now.
-const weighingForm: FormFieldData[] = [
-  { id: "f-w", label: "Poids pesé (bobine comprise)", placeholder: "620 g" },
-  { id: "f-t", label: "Poids de la bobine vide", value: "210 g" }
-]
+import { WeighSpoolDialog } from "@/routes/spools/-components/weigh-spool-dialog"
+import type {
+  SpoolInput,
+  SpoolView,
+  WeighingInput
+} from "@/services/spool.service"
 
 // Values the edit form opens with, by field id.
 function editValues(
@@ -43,16 +37,18 @@ function editValues(
 
 export function SpoolsScreen({
   spools,
-  addSpool
+  addSpool,
+  weighSpool
 }: {
   spools: SpoolView[]
   addSpool: (input: SpoolInput) => Promise<void>
+  weighSpool: (input: WeighingInput) => Promise<void>
 }) {
   const currency = useCurrency()
   const [spoolOpen, setSpoolOpen] = useState(false)
   const [editing, setEditing] = useState<SpoolView | null>(null)
   const [color, setColor] = useState(defaultSpoolColor)
-  const [weighingOpen, setWeighingOpen] = useState(false)
+  const [weighing, setWeighing] = useState<SpoolView | null>(null)
 
   function openSpool(spool: SpoolView | null) {
     setEditing(spool)
@@ -78,7 +74,7 @@ export function SpoolsScreen({
               key={spool.id}
               spool={spool}
               onEdit={() => openSpool(spool)}
-              onWeigh={() => setWeighingOpen(true)}
+              onWeigh={() => setWeighing(spool)}
             />
           ))}
         </div>
@@ -103,15 +99,13 @@ export function SpoolsScreen({
         colorName={editing?.colorName}
         onSave={editing ? undefined : addSpool}
       />
-      <FormDialog
-        open={weighingOpen}
-        onOpenChange={setWeighingOpen}
-        title="Peser une bobine"
-      >
-        {weighingForm.map((field) => (
-          <FormField key={field.id} field={field} />
-        ))}
-      </FormDialog>
+      <WeighSpoolDialog
+        spool={weighing}
+        onOpenChange={(open) => {
+          if (!open) setWeighing(null)
+        }}
+        onSave={weighSpool}
+      />
     </>
   )
 }

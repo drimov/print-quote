@@ -19,7 +19,9 @@ export const labels = {
   // Business error tags, translated for the user.
   errors: {
     MissingLifetime:
-      "La durée de vie de l'imprimante est nulle : renseignez-la pour calculer l'amortissement."
+      "La durée de vie de l'imprimante est nulle : renseignez-la pour calculer l'amortissement.",
+    MissingWearPartLifetime:
+      "Une pièce d'usure n'a pas de durée de vie : renseignez-la pour calculer l'usure horaire."
   },
   // Shown as a badge and as a toast in the design-system demo page.
   success: "Succès"

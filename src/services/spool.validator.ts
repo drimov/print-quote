@@ -1,10 +1,11 @@
 import { createInsertSchema } from "drizzle-orm/effect-schema"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
 import {
   defaultAlertThresholdGrams,
   defaultNetWeightGrams,
-  spools
+  spools,
+  weighings
 } from "@/data/schema"
 
 export { defaultAlertThresholdGrams, defaultNetWeightGrams }
@@ -100,6 +101,60 @@ export function checkSpool(input: unknown): CheckResult<SpoolFields> {
   for (const issue of result.issues) {
     const key = issue.path?.[0]
     const field = (typeof key === "object" ? key.key : key) as keyof SpoolFields
+    errors[field] ??= issue.message
+  }
+  return { ok: false, errors }
+}
+
+const wholeGrams = Schema.isInt({ message: "Poids en grammes entiers." })
+
+// A weighing of a spool (INTENT.md, Bobine): remaining = weighed weight - empty
+// spool weight, both in whole grams. The weighed weight is above 0, the empty
+// spool 0 or more and never heavier than the weighed weight.
+export const weighingSchema = createInsertSchema(weighings, {
+  spoolId: (schema) => schema.check(Schema.isInt(), Schema.isGreaterThan(0)),
+  weighedGrams: (schema) =>
+    schema.check(
+      wholeGrams,
+      Schema.isGreaterThan(0, {
+        message: "Le poids pesé doit être supérieur à 0."
+      })
+    ),
+  emptySpoolGrams: (schema) =>
+    schema.check(
+      wholeGrams,
+      Schema.isGreaterThanOrEqualTo(0, {
+        message: "Le poids de la bobine vide vaut 0 ou plus."
+      })
+    )
+})
+  .mapFields(Struct.omit(["weighedAt"]))
+  .check(
+    Schema.makeFilter((weighing) =>
+      weighing.emptySpoolGrams > weighing.weighedGrams
+        ? {
+            path: ["emptySpoolGrams"],
+            issue: "La bobine vide ne peut pas peser plus que le poids pesé."
+          }
+        : undefined
+    )
+  )
+
+export type WeighingFields = typeof weighingSchema.Type
+
+export const weighingValidator = Schema.toStandardSchemaV1(weighingSchema)
+
+// Checks the weighing form before sending it: the message of each refused field.
+export function checkWeighing(input: unknown): CheckResult<WeighingFields> {
+  const result = weighingValidator["~standard"].validate(input)
+  if (result instanceof Promise) throw new Error("Unexpected async schema")
+  if (!result.issues) return { ok: true, value: result.value }
+  const errors: Partial<Record<keyof WeighingFields, string>> = {}
+  for (const issue of result.issues) {
+    const key = issue.path?.[0]
+    const field = (
+      typeof key === "object" ? key.key : key
+    ) as keyof WeighingFields
     errors[field] ??= issue.message
   }
   return { ok: false, errors }

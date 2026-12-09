@@ -1,12 +1,14 @@
-import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
-import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import {
   SettingsGroupPanel,
   type GroupSection
 } from "@/routes/settings/-components/settings-group-panel"
+import {
+  panel,
+  useSavePanel
+} from "@/routes/settings/-components/settings-panel"
 import type {
   Electricity,
   FailureRates,
@@ -211,9 +213,6 @@ export function ProductionCostsPanels({
   )
 }
 
-const panel =
-  "mb-4 flex break-inside-avoid flex-col gap-2 rounded-lg border bg-card p-4"
-
 // Print time: exact, or rounded up to the hour for each plate.
 export function PrintTimePanel({
   roundPrintTimeUp,
@@ -222,21 +221,11 @@ export function PrintTimePanel({
   roundPrintTimeUp: boolean
   save: SaveProductionCosts["printTimeRounding"]
 }) {
-  const router = useRouter()
   const [rounded, setRounded] = useState(roundPrintTimeUp)
-  const [saving, setSaving] = useState(false)
+  const { saving, run } = useSavePanel("Temps d’impression enregistré.")
 
   async function onSave() {
-    setSaving(true)
-    try {
-      await save({ roundPrintTimeUp: rounded })
-      toast.success("Temps d’impression enregistré.")
-      await router.invalidate()
-    } catch {
-      toast.error("Une erreur inattendue est survenue.")
-    } finally {
-      setSaving(false)
-    }
+    await run(() => save({ roundPrintTimeUp: rounded }))
   }
 
   return (

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test"
 
+// The client sheet (/clients/$id) needs a real client, and the clients table is
+// shared with e2e/clients.spec.ts: its overflow is checked there.
 const routes = [
   "/",
   "/quotes",
@@ -10,7 +12,6 @@ const routes = [
   "/products",
   "/spools",
   "/clients",
-  "/clients/c1",
   "/printers",
   "/settings",
   "/design-system"
