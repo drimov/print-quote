@@ -1,5 +1,9 @@
 import { Effect } from "effect"
 
+// A fake reads or writes the fake of the table it shares, as the database
+// does; both stay in tests.
+// oxlint-disable-next-line no-restricted-imports -- fake to fake, tests only
+import { fakePrintRows } from "@/data/prints.repository.fake"
 import type * as Real from "@/data/spool.repository"
 
 // In-memory spools and weighings tables, for the tests only. Ids follow the largest one.
@@ -85,4 +89,12 @@ export const listLastWeighings: typeof Real.listLastWeighings = Effect.sync(
       last.set(weighing.spoolId, weighing)
     return [...last.values()].sort((a, b) => a.spoolId - b.spoolId)
   }
+)
+
+// The prints of the prints fake, in the order they were recorded.
+export const listPrintedWeights: typeof Real.listPrintedWeights = Effect.sync(
+  () =>
+    fakePrintRows()
+      .sort((a, b) => a.id - b.id)
+      .map(({ spoolId, grams, recordedAt }) => ({ spoolId, grams, recordedAt }))
 )
