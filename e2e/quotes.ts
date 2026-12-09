@@ -76,21 +76,18 @@ const headerGroup = (page: Page) =>
     has: page.getByRole("heading", { name: "En-tête du devis PDF" })
   })
 
-// Saves this sender address in the settings (story 3).
-export async function saveSender(page: Page, sender: string) {
-  await openPage(page, "/settings")
-  await headerGroup(page).getByLabel("Email d’envoi").fill(sender)
-  await headerGroup(page).getByRole("button", { name: "Enregistrer" }).click()
-  await expect(page.getByText("En-tête enregistré.")).toBeVisible()
-}
+// The one sender address of every e2e spec: specs running in parallel share
+// the settings, so they all save the same address and never undo another's.
+export const e2eSender = "devis@atelier.test"
 
-// Keeps the sender address of the settings, so as not to change the one
-// another spec checks (e2e/quotes-send.spec.ts); saves this one only when
-// there is none.
-export async function ensureSender(page: Page, sender: string) {
+// Saves the e2e sender address in the settings (story 3), unless it is there.
+export async function saveE2eSender(page: Page) {
   await openPage(page, "/settings")
   const field = headerGroup(page).getByLabel("Email d’envoi")
-  if ((await field.inputValue()) === "") await saveSender(page, sender)
+  if ((await field.inputValue()) === e2eSender) return
+  await field.fill(e2eSender)
+  await headerGroup(page).getByRole("button", { name: "Enregistrer" }).click()
+  await expect(page.getByText("En-tête enregistré.")).toBeVisible()
 }
 
 // Sends a draft to its client from its screen, with the prefilled email

@@ -13,6 +13,7 @@ import {
   resetSlicedFilesFake
 } from "@/data/sliced-file.repository.fake"
 import {
+  acceptedWithoutDate,
   dashboardAt,
   dashboardSettings,
   decidedQuote,
@@ -84,7 +85,7 @@ describe("getDashboard", () => {
     const { dashboard } = await dashboardAt(now)
 
     expect(dashboard).toMatchObject({
-      revenue: { cents: 0, previousCents: 0, changePercent: null },
+      revenue: { cents: 0, previousCents: 0, change: null },
       topProducts: [],
       topClients: []
     })
@@ -119,11 +120,32 @@ describe("getDashboard", () => {
     const { dashboard } = await dashboardAt(now)
 
     expect(dashboard).toMatchObject({
-      revenue: { cents: 4000, previousCents: 2000, changePercent: 100 },
+      revenue: {
+        cents: 4000,
+        previousCents: 2000,
+        change: { percent: 100, sign: "+", rising: true }
+      },
       netProfit: { cents: 2000, previousCents: 1000 },
       realMargin: { percent: 50, previousPercent: 50 },
       hourlyEarnings: { cents: 1000, previousCents: 1000 }
     })
+  })
+
+  it("gives the change of the revenue as a size, a sign and whether it rose", async () => {
+    await decidedQuote(garage, "2026-11-20T10:00:00Z")
+    await decidedQuote(garage, "2026-11-21T10:00:00Z")
+    await decidedQuote(garage, "2026-12-10T10:00:00Z")
+    expect((await dashboardAt(now)).dashboard?.revenue.change).toEqual({
+      percent: 50,
+      sign: "−",
+      rising: false
+    })
+  })
+
+  it("never counts an accepted quote that has no decision date", async () => {
+    await acceptedWithoutDate(garage, "2026-12-10")
+    await decidedQuote(garage, "2026-12-11T10:00:00Z")
+    expect((await dashboardAt(now)).dashboard?.revenue.cents).toBe(2000)
   })
 
   it("gives the net profit, the average real margin and the hourly earnings of the month", async () => {
@@ -136,7 +158,7 @@ describe("getDashboard", () => {
     const { dashboard } = await dashboardAt(now)
 
     expect(dashboard).toMatchObject({
-      revenue: { cents: 6000, previousCents: 0, changePercent: null },
+      revenue: { cents: 6000, previousCents: 0, change: null },
       netProfit: { cents: 2000, previousCents: 0 },
       realMargin: { percent: 33, previousPercent: null },
       hourlyEarnings: { cents: 667, previousCents: null }

@@ -77,6 +77,14 @@ export async function decidedQuote(
   return id
 }
 
+// A quote marked accepted without any decision date, as a broken row would be.
+export async function acceptedWithoutDate(clientId: number, issuedOn: string) {
+  await runOnFakes(addQuote(clientQuote(clientId, issuedOn), line(1000, 50)))
+  const id = fakeQuoteRows().length
+  setFakeQuoteStatus(id, "accepted")
+  return id
+}
+
 // The dashboard at this moment.
 export const dashboardAt = (now: string) =>
   runOnFakes(
