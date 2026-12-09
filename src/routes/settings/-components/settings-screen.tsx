@@ -1,3 +1,4 @@
+import { useCurrency } from "@/routes/-components/currency"
 import { FixedCostsPanel } from "@/routes/settings/-components/fixed-costs-panel"
 import {
   PrintTimePanel,
@@ -31,6 +32,7 @@ export function SettingsScreen({
   quoteSettings: QuoteSettingsView
   saveQuoteSettings: SaveQuoteSettings
 }) {
+  const currency = useCurrency()
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -43,7 +45,8 @@ export function SettingsScreen({
           ses prix.
         </p>
       </div>
-      <div className="columns-[3_300px] gap-x-4">
+      {/* The panels write their amounts as text once, at mount: a new currency remounts them. */}
+      <div key={currency} className="columns-[3_300px] gap-x-4">
         {/* The groups in the order of the prototype. */}
         <QuoteHeaderPanel
           quoteSettings={quoteSettings}

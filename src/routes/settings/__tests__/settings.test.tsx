@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
+import { Button } from "@/components/ui/button"
 import {
   electricityExample,
   failureRatesExample,
@@ -738,6 +740,36 @@ describe("SettingsScreen", () => {
       )
     ).toBeTruthy()
     expect(inputValue(screen.getByLabelText("Finition"))).toBe("30,00 CHF/h")
+    expect(inputValue(screen.getByLabelText("Prix du kWh"))).toBe("0,1948 CHF")
+    expect(inputValue(screen.getByLabelText("Prix minimum"))).toBe("20,00 CHF")
+  })
+  it("shows the amounts in the new currency once it changes", async () => {
+    const fixedCosts = await run(getFixedCosts)
+    const production = await run(getProductionCosts)
+    const quoteSettings = await run(getQuoteSettings)
+    function Switchable() {
+      const [currency, setCurrency] = useState("EUR")
+      return (
+        <CurrencyProvider currency={currency}>
+          <Button type="button" onClick={() => setCurrency("CHF")}>
+            switch
+          </Button>
+          <SettingsScreen
+            fixedCosts={fixedCosts}
+            saveFixedCosts={save}
+            productionCosts={production}
+            saveProductionCosts={saves}
+            quoteSettings={quoteSettings}
+            saveQuoteSettings={quoteSaves}
+          />
+        </CurrencyProvider>
+      )
+    }
+    await renderScreen(<Switchable />)
+    expect(inputValue(screen.getByLabelText("Prix du kWh"))).toBe("0,1948 €")
+
+    fireEvent.click(screen.getByRole("button", { name: "switch" }))
+
     expect(inputValue(screen.getByLabelText("Prix du kWh"))).toBe("0,1948 CHF")
     expect(inputValue(screen.getByLabelText("Prix minimum"))).toBe("20,00 CHF")
   })
