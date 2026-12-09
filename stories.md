@@ -189,7 +189,7 @@ En tant qu'imprimeur, je veux consulter et corriger la fiche d'un client, ou l'a
 
 - [ ] Given un client, when j'ouvre sa fiche, then son contact, son email et son adresse s'affichent.
 - [ ] Given un client, when je modifie son email et j'enregistre, then la fiche affiche le nouvel email.
-- [ ] Given un client, when je l'archive, then il disparaît des listes, apparaît dans Archives et ses devis restent.
+- [ ] Given un client, when je l'archive, then il disparaît des listes et apparaît dans Archives.
 - [ ] Given un client archivé, when je le restaure, then il revient dans la liste.
 
 ## Devis
@@ -225,7 +225,7 @@ En tant qu'imprimeur, je veux que la bobine du G-code soit retrouvée dans mon s
 
 ## Story 15 · Créer un devis pour une pièce ponctuelle
 
-Depends on: 2, 3, 6, 11, 14
+Depends on: 2, 3, 5, 6, 11, 14
 
 En tant qu'imprimeur, je veux créer un devis depuis le G-code d'une pièce ponctuelle, pour connaître son prix et ce qu'il me rapporte.
 
@@ -267,7 +267,6 @@ En tant qu'imprimeur, je veux changer la bobine, l'imprimante, les autres coûts
 
 - [ ] Given un brouillon, when je change la bobine, l'imprimante ou les autres coûts d'une ligne, then le coût de revient et le prix sont recalculés.
 - [ ] Given une pièce ponctuelle sur un brouillon, when je modifie ses minutes de main-d'œuvre, then la main-d'œuvre est recalculée.
-- [ ] Given une ligne de produit, when je l'ouvre, then ses minutes s'affichent sans se saisir.
 - [ ] Given un nombre de minutes négatif ou non entier, when je l'enregistre, then il est refusé.
 - [ ] Given un brouillon, when je modifie son client, son objet ou sa validité, then le devis est mis à jour.
 
@@ -302,14 +301,14 @@ En tant qu'imprimeur, je veux ajouter une autre pièce à un brouillon, pour chi
 
 ## Story 20 · Retrouver ses devis
 
-Depends on: 15
+Depends on: 12, 15
 
 En tant qu'imprimeur, je veux retrouver mes devis par statut et par client, pour savoir où en est chacun.
 
 - Écrans : `/quotes` (onglets), `/clients/$id` (devis du client).
 - Entités : —
 
-- [ ] Given des devis de plusieurs statuts, when je choisis un onglet, then seuls les devis de ce statut s'affichent, avec leur statut en badge.
+- [ ] Given des brouillons, when j'ouvre l'onglet des brouillons, then seuls les brouillons s'affichent, avec leur statut en badge.
 - [ ] Given un client, when j'ouvre sa fiche, then ses devis s'affichent.
 - [ ] Given un client qui a des devis, when je veux le supprimer, then seul l'archivage est possible, et ses devis restent.
 - [ ] Given aucun devis, when j'ouvre la liste, then l'état vide invite à en créer un.
@@ -340,13 +339,12 @@ En tant qu'imprimeur, je veux corriger un produit ou le retirer du catalogue, po
 - Écrans : `/products` (« Modifier », Archives).
 - Entités : —
 
-- [ ] Given un produit, when je modifie ses minutes et j'enregistre, then les prochains devis reprennent les nouvelles minutes.
 - [ ] Given un produit, when je le retire du catalogue, then il est archivé et apparaît dans Archives.
 - [ ] Given un produit archivé, when je le restaure, then il revient dans le catalogue.
 
 ## Story 23 · Chiffrer un produit du catalogue dans un devis
 
-Depends on: 15, 21
+Depends on: 15, 21, 22
 
 En tant qu'imprimeur, je veux choisir un produit du catalogue dans un devis, pour le chiffrer en quelques secondes.
 
@@ -354,6 +352,8 @@ En tant qu'imprimeur, je veux choisir un produit du catalogue dans un devis, pou
 - Entités : —
 
 - [ ] Given un produit, when je l'ajoute à un devis, then la ligne reprend son G-code, ses minutes et sa marge réelle.
+- [ ] Given un produit dont j'ai modifié les minutes, when je l'ajoute à un nouveau devis, then la ligne reprend les nouvelles minutes.
+- [ ] Given une ligne de produit sur un brouillon, when je l'ouvre, then ses minutes s'affichent sans se saisir.
 - [ ] Given un produit utilisé dans un devis, when je le modifie ou l'archive, then ce devis ne change pas.
 - [ ] Given un produit archivé, when je crée un devis, then il n'est pas proposé.
 
@@ -411,7 +411,7 @@ En tant qu'imprimeur, je veux modifier un devis déjà envoyé, pour en envoyer 
 
 ## Story 28 · Annuler les devis expirés
 
-Depends on: 25
+Depends on: 25, 26
 
 En tant qu'imprimeur, je veux qu'un devis envoyé expiré passe en annulé, pour ne pas accepter un prix périmé.
 
@@ -420,10 +420,11 @@ En tant qu'imprimeur, je veux qu'un devis envoyé expiré passe en annulé, pour
 
 - [ ] Given un devis envoyé dont la date de validité est passée sans acceptation, when je l'ouvre, then il est annulé.
 - [ ] Given un devis expiré, when je veux le marquer accepté, then c'est impossible.
+- [ ] Given des devis de plusieurs statuts, when je choisis un onglet de `/quotes`, then seuls les devis de ce statut s'affichent, avec leur statut en badge.
 
 ## Story 29 · Supprimer un brouillon
 
-Depends on: 15
+Depends on: 15, 25, 26, 27, 28
 
 En tant qu'imprimeur, je veux supprimer un brouillon, pour ne pas garder un devis abandonné.
 
