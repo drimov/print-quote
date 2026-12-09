@@ -141,7 +141,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
           },
           {
             label: "Main-d’œuvre",
-            amount: "11,00 €",
+            amount: "13,50 €",
             chart: "chart-5"
           }
         ],
@@ -173,20 +173,20 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             steps: [
               {
                 label: "Retrait et supports",
-                amount: "1,00 €",
-                minutes: "2 min",
-                rate: "30 €/h"
-              },
-              {
-                label: "Finition",
                 amount: "1,50 €",
                 minutes: "3 min",
                 rate: "30 €/h"
               },
               {
+                label: "Finition",
+                amount: "2,50 €",
+                minutes: "5 min",
+                rate: "30 €/h"
+              },
+              {
                 label: "Contrôle qualité",
-                amount: "1,00 €",
-                minutes: "1 min",
+                amount: "2,00 €",
+                minutes: "2 min",
                 rate: "60 €/h"
               }
             ]
@@ -738,7 +738,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
           },
           {
             label: "Main-d’œuvre",
-            amount: "25,50 €",
+            amount: "29,50 €",
             chart: "chart-5"
           }
         ],
@@ -776,20 +776,20 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             steps: [
               {
                 label: "Retrait et supports",
-                amount: "2,00 €",
-                minutes: "4 min",
+                amount: "3,00 €",
+                minutes: "6 min",
                 rate: "30 €/h"
               },
               {
                 label: "Finition",
-                amount: "4,00 €",
-                minutes: "8 min",
+                amount: "5,00 €",
+                minutes: "10 min",
                 rate: "30 €/h"
               },
               {
                 label: "Contrôle qualité",
-                amount: "2,00 €",
-                minutes: "2 min",
+                amount: "4,00 €",
+                minutes: "4 min",
                 rate: "60 €/h"
               }
             ]
@@ -1175,7 +1175,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
           },
           {
             label: "Main-d’œuvre",
-            amount: "46,00 €",
+            amount: "61,00 €",
             chart: "chart-5"
           }
         ],
@@ -1213,20 +1213,20 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             steps: [
               {
                 label: "Retrait et supports",
-                amount: "6,00 €",
-                minutes: "12 min",
-                rate: "30 €/h"
-              },
-              {
-                label: "Finition",
                 amount: "9,00 €",
                 minutes: "18 min",
                 rate: "30 €/h"
               },
               {
+                label: "Finition",
+                amount: "15,00 €",
+                minutes: "30 min",
+                rate: "30 €/h"
+              },
+              {
                 label: "Contrôle qualité",
-                amount: "6,00 €",
-                minutes: "6 min",
+                amount: "12,00 €",
+                minutes: "12 min",
                 rate: "60 €/h"
               }
             ]
@@ -1514,7 +1514,7 @@ export const quoteDetails: Record<string, QuoteDetail> = {
           },
           {
             label: "Main-d’œuvre",
-            amount: "20,00 €",
+            amount: "23,50 €",
             chart: "chart-5"
           }
         ],
@@ -1552,20 +1552,20 @@ export const quoteDetails: Record<string, QuoteDetail> = {
             steps: [
               {
                 label: "Retrait et supports",
-                amount: "0,50 €",
-                minutes: "1 min",
+                amount: "1,50 €",
+                minutes: "3 min",
                 rate: "30 €/h"
               },
               {
                 label: "Finition",
-                amount: "1,00 €",
-                minutes: "2 min",
+                amount: "2,50 €",
+                minutes: "5 min",
                 rate: "30 €/h"
               },
               {
                 label: "Contrôle qualité",
-                amount: "1,00 €",
-                minutes: "1 min",
+                amount: "2,00 €",
+                minutes: "2 min",
                 rate: "60 €/h"
               }
             ]

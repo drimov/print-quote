@@ -70,7 +70,7 @@ function ProductCard({ product }: { product: Product }) {
         {product.copiesPerPlate} pièce(s)
       </p>
       <p className="text-[13px] text-muted-foreground">
-        Réglages : {product.settings}
+        Réglages d’impression : {product.printSettings}
       </p>
       <div className="flex justify-between gap-2 border-t pt-2 text-sm">
         <span className="text-muted-foreground">Marge réelle</span>

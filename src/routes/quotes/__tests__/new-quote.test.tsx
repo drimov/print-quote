@@ -45,7 +45,9 @@ describe("NewQuoteScreen", () => {
     expect(summaryValue("Bobine")).toBe("ABS Artillery turquoise")
     expect(summaryValue("Imprimante")).toBe("Voron 2.4 350")
     expect(summaryValue("Pièces sur le plateau")).toBe("1")
-    expect(summaryValue("Réglages")).toBe("0,20 mm · 25 % · 4 parois")
+    expect(summaryValue("Réglages d’impression")).toBe(
+      "0,20 mm · 25 % · 4 parois"
+    )
     expect(screen.queryByText("Profil de filament")).toBeNull()
     expect(
       screen.getByText(
@@ -69,6 +71,24 @@ describe("NewQuoteScreen", () => {
       )
     ).toBeTruthy()
     expect(summaryValue("Bobine")).toBe("ABS Artillery turquoise")
+  })
+
+  it("shows the spool warning when hovering it", async () => {
+    await readFile(lowStockNewQuoteFixture)
+
+    const trigger = screen.getByLabelText(
+      "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock"
+    )
+    fireEvent.pointerEnter(trigger, { pointerType: "mouse" })
+    fireEvent.pointerMove(trigger, { pointerType: "mouse" })
+    fireEvent.mouseEnter(trigger)
+    fireEvent.mouseMove(trigger)
+    expect(
+      await screen.findByText(
+        "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock",
+        { selector: "[data-slot=popover-content]" }
+      )
+    ).toBeTruthy()
   })
 
   it("offers to create the spool the G-code asks for when none matches", async () => {

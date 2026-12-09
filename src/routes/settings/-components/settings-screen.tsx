@@ -135,7 +135,7 @@ function LaborStepsGrid({ groups }: { groups: LaborStepGroup[] }) {
               </Label>
               <Input
                 id={step.minutesId}
-                defaultValue={step.minutes}
+                defaultValue={step.defaultMinutes}
                 className="tabular-nums"
               />
               <Input
