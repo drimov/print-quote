@@ -110,3 +110,40 @@ export async function sendDraftQuote(page: Page, quoteNumber: string) {
       .getByText("Envoyé", { exact: true })
   ).toBeVisible()
 }
+
+// Marks a sent quote accepted from its screen (story 26).
+export async function acceptSentQuote(page: Page, quoteNumber: string) {
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: "Marquer accepté" })
+    .click()
+  await expect(
+    page
+      .locator("header")
+      .filter({ hasText: quoteNumber })
+      .getByText("Accepté", { exact: true })
+  ).toBeVisible()
+}
+
+// Records a print of an accepted quote's piece from its dialog (story 31):
+// its weight, failed or not; the day and the spool stay as prefilled (today,
+// the piece's spool, checked to be this one).
+export async function recordQuotePrint(
+  page: Page,
+  {
+    spoolName,
+    weight,
+    failed
+  }: { spoolName: string; weight: string; failed: boolean }
+) {
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: "Enregistrer une impression" })
+    .click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByLabel("Bobine utilisée")).toContainText(spoolName)
+  await dialog.getByLabel("Filament utilisé").fill(weight)
+  if (failed) await dialog.getByRole("button", { name: "Ratée" }).click()
+  await dialog.getByRole("button", { name: "Enregistrer et déduire" }).click()
+  await expect(dialog).toBeHidden()
+}

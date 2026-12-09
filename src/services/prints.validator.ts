@@ -60,3 +60,11 @@ export function checkPrint(input: unknown): CheckResult<PrintFields> {
   }
   return { ok: false, errors }
 }
+
+// A print to delete: its id, with the number of its quote.
+export const deletePrintValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    number: Schema.String.check(Schema.isMaxLength(QUOTE_NUMBER_MAX_LENGTH)),
+    printId: rowId()
+  })
+)

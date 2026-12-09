@@ -132,3 +132,22 @@ export function addFakeWearMinutes(printerId: number, minutes: number) {
       : row
   )
 }
+
+// Takes these minutes back off every wear part of a printer, as a deleted
+// print does (prints.repository.fake.ts), never below 0: off the counter kept
+// by the first replacement of a part on a later day than the print, otherwise
+// off the part's own counter.
+export function takeFakeWearMinutes(
+  printerId: number,
+  minutes: number,
+  printedOn: string
+) {
+  const less = (used: number) => Math.max(used - minutes, 0)
+  for (const part of partRows.filter((row) => row.printerId === printerId)) {
+    const [replacement] = replacementRows
+      .filter((row) => row.wearPartId === part.id && row.replacedOn > printedOn)
+      .sort((a, b) => a.replacedOn.localeCompare(b.replacedOn) || a.id - b.id)
+    if (replacement) replacement.usedMinutes = less(replacement.usedMinutes)
+    else part.usedMinutes = less(part.usedMinutes)
+  }
+}

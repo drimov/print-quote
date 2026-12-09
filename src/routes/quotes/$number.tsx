@@ -1,7 +1,11 @@
 import { createFileRoute, notFound } from "@tanstack/react-router"
 
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
-import { getQuotePrintsFn, recordPrintFn } from "@/services/prints.functions"
+import {
+  deletePrintFn,
+  getQuotePrintsFn,
+  recordPrintFn
+} from "@/services/prints.functions"
 import type { PrintFields } from "@/services/prints.validator"
 import { sendQuoteFn } from "@/services/quote-email.functions"
 import type { QuoteEmailFields } from "@/services/quote-email.validator"
@@ -63,6 +67,7 @@ function QuoteDetail() {
       decideQuote={decideQuote}
       prints={prints}
       recordPrint={recordPrint}
+      deletePrint={deletePrint}
     />
   )
 }
@@ -94,3 +99,6 @@ const decideQuote = (number: string, decision: QuoteDecision) =>
 
 const recordPrint = (number: string, fields: PrintFields) =>
   recordPrintFn({ data: { number, ...fields } })
+
+const deletePrint = (number: string, printId: number) =>
+  deletePrintFn({ data: { number, printId } })

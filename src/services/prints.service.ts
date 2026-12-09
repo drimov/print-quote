@@ -2,16 +2,21 @@ import { Data, DateTime, Effect } from "effect"
 
 import {
   addPrint,
+  deletePrint as deletePrintRow,
   listLinePrints,
   listMonthPrints
 } from "@/data/prints.repository"
 import { getQuote as readQuote } from "@/data/quotes.repository"
 import { getSlicedFile } from "@/data/sliced-file.repository"
-import { listArchivedSpools as readArchivedSpools } from "@/data/spool.repository"
+import {
+  listArchivedSpools as readArchivedSpools,
+  listLastWeighings
+} from "@/data/spool.repository"
 import type { PrintFields } from "@/services/prints.validator"
 import { ArchivedSpool, parseQuoteNumber } from "@/services/quotes.service"
 import { getQuoteSettings } from "@/services/settings.service"
 import { listSpools } from "@/services/spool.service"
+import { spoolName } from "@/services/spool.validator"
 
 // Only an accepted quote is printed (INTENT.md, Impression): a page left open
 // on a quote that is not, or no longer, accepted.
@@ -190,4 +195,46 @@ export const getQuotePrints = (number: string) =>
       prints
     }
     return view
+  })
+
+// What the screen says once a print is deleted: the spool its weight went
+// back to, and the grams given back.
+export type DeletedPrint = { spoolName: string; returnedGrams: number }
+
+// Deletes a print of the quote of this number, recorded by mistake
+// (INTENT.md, Impression): its weight goes back to its spool, unless the spool
+// was weighed after it was recorded, since the weighing set the stock; its
+// hours no longer count in the use of the wear parts of the line's printer.
+// Gives back the spool's name and the grams given back.
+export const deletePrint = (number: string, printId: number) =>
+  Effect.gen(function* () {
+    const quote = yield* found(yield* readNumber(number), "quote")
+    const print = yield* found(
+      (yield* listLinePrints(quote.lines.map((line) => line.id))).find(
+        (each) => each.id === printId
+      ),
+      "print"
+    )
+    const line = yield* found(
+      quote.lines.find((each) => each.id === print.quoteLineId),
+      "line"
+    )
+    const spool = yield* found(
+      [...(yield* listSpools), ...(yield* readArchivedSpools)].find(
+        (each) => each.id === print.spoolId
+      ),
+      "spool"
+    )
+    const lastWeighing = (yield* listLastWeighings).find(
+      (weighing) => weighing.spoolId === print.spoolId
+    )
+    yield* deletePrintRow(print.id, line.printerId)
+    const deleted: DeletedPrint = {
+      spoolName: spoolName(spool),
+      returnedGrams:
+        !lastWeighing || print.recordedAt > lastWeighing.weighedAt
+          ? print.grams
+          : 0
+    }
+    return deleted
   })

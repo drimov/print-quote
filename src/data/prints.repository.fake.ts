@@ -3,7 +3,10 @@ import { Effect } from "effect"
 // A fake reads or writes the fake of the table it shares, as the database
 // does; both stay in tests.
 // oxlint-disable-next-line no-restricted-imports -- fake to fake, tests only
-import { addFakeWearMinutes } from "@/data/printers.repository.fake"
+import {
+  addFakeWearMinutes,
+  takeFakeWearMinutes
+} from "@/data/printers.repository.fake"
 import type * as Real from "@/data/prints.repository"
 
 // In-memory prints table, for the tests only. Ids follow the largest one. A
@@ -43,3 +46,14 @@ export const listMonthPrints: typeof Real.listMonthPrints = (month) =>
       .filter((print) => print.printedOn.slice(0, 7) === month)
       .sort(byDayThenId)
   )
+
+// A deleted print takes its minutes back off the wear parts of the printers
+// fake.
+export const deletePrint: typeof Real.deletePrint = (id, printerId) =>
+  Effect.sync(() => {
+    const deleted = rows.find((row) => row.id === id)
+    if (!deleted) return undefined
+    rows = rows.filter((row) => row.id !== id)
+    takeFakeWearMinutes(printerId, deleted.minutes, deleted.printedOn)
+    return { ...deleted }
+  })
