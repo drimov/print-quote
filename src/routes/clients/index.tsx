@@ -4,7 +4,7 @@ import { ClientsScreen } from "@/routes/clients/-components/clients-screen"
 import {
   addClientFn,
   listArchivedClientsFn,
-  listClientsFn,
+  listClientsWithRevenueFn,
   restoreClientFn
 } from "@/services/clients.functions"
 import type { NewClient } from "@/services/clients.service"
@@ -12,7 +12,7 @@ import type { NewClient } from "@/services/clients.service"
 export const Route = createFileRoute("/clients/")({
   loader: async () => {
     const [clients, archived] = await Promise.all([
-      listClientsFn(),
+      listClientsWithRevenueFn(),
       listArchivedClientsFn()
     ])
     return { clients, archived }
