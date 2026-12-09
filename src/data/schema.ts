@@ -220,8 +220,10 @@ export type QuoteStatus =
 
 // The quotes. Its number is D-AAAAMMJJ-NN: the day it was issued, in the time
 // zone of the settings, and its rank that day (INTENT.md, Devis). Validity,
-// deposit and lead time are taken from the settings when it is created. The
-// subject's 80 characters are checked by the form schema.
+// deposit, lead time and minimum price are taken from the settings when it is
+// created; rush surcharge and discount start at 0. Percentages are whole, the
+// minimum price in cents. The subject's 80 characters and the ranges of the
+// adjustments are checked by the form schemas.
 export const quotes = pgTable(
   "quotes",
   {
@@ -235,7 +237,10 @@ export const quotes = pgTable(
     status: text().$type<QuoteStatus>().notNull().default("draft"),
     validityDays: integer().notNull(),
     depositPercent: integer().notNull(),
-    leadTimeBusinessDays: integer().notNull()
+    leadTimeBusinessDays: integer().notNull(),
+    rushSurchargePercent: integer().notNull().default(0),
+    discountPercent: integer().notNull().default(0),
+    minimumPriceCents: integer().notNull().default(0)
   },
   (table) => [unique().on(table.issuedOn, table.dayNumber)]
 )
@@ -253,7 +258,8 @@ export const quoteDayCounters = pgTable("quote_day_counters", {
 // calculated with, kept so that a setting changed later changes nothing
 // (INTENT.md, Cycle de vie): the spool's name and the printer's model, the
 // filament counted (hundredths of g), the plates and the time of one plate
-// (seconds), each cost in cents and the hourly rate of each labor step.
+// (seconds) as counted, each cost in cents and the hourly rate of each labor
+// step. A line calculated before the failures were counted keeps 0 for them.
 export const quoteLines = pgTable("quote_lines", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   quoteId: integer()
@@ -288,6 +294,7 @@ export const quoteLines = pgTable("quote_lines", {
   machineWearCents: integer().notNull(),
   consumablesCents: integer().notNull(),
   fixedCostsCents: integer().notNull(),
+  failuresCents: integer().notNull().default(0),
   laborRateDesignCents: integer().notNull(),
   laborRateSlicerCents: integer().notNull(),
   laborRateLaunchCents: integer().notNull(),

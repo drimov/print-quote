@@ -1,7 +1,8 @@
 import { createFileRoute, notFound } from "@tanstack/react-router"
 
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
-import { getQuoteFn } from "@/services/quotes.functions"
+import { adjustQuoteFn, getQuoteFn } from "@/services/quotes.functions"
+import type { QuoteAdjustmentsFields } from "@/services/quotes.validator"
 
 export const Route = createFileRoute("/quotes/$number")({
   loader: async ({ params }) => {
@@ -16,5 +17,14 @@ export const Route = createFileRoute("/quotes/$number")({
 
 function QuoteDetail() {
   const { quote } = Route.useLoaderData()
-  return <QuoteDetailScreen key={quote.quoteNumber} quote={quote} />
+  return (
+    <QuoteDetailScreen
+      key={quote.quoteNumber}
+      quote={quote}
+      adjustQuote={adjustQuote}
+    />
+  )
 }
+
+const adjustQuote = (number: string, adjustments: QuoteAdjustmentsFields) =>
+  adjustQuoteFn({ data: { number, ...adjustments } })

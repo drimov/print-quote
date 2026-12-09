@@ -2,8 +2,10 @@ import { describe, expect, it } from "vite-plus/test"
 
 import {
   checkNewQuote,
+  checkQuoteAdjustments,
   isQuoteQuantity,
-  type NewQuoteFields
+  type NewQuoteFields,
+  type QuoteAdjustmentsFields
 } from "@/services/quotes.validator"
 
 const quote: NewQuoteFields = {
@@ -104,5 +106,72 @@ describe("isQuoteQuantity", () => {
       expect(isQuoteQuantity(quantity)).toBe(true)
     for (const quantity of [0, -1, 1000, 2.5, Number.NaN])
       expect(isQuoteQuantity(quantity), String(quantity)).toBe(false)
+  })
+})
+
+describe("checkQuoteAdjustments", () => {
+  const adjustments: QuoteAdjustmentsFields = {
+    rushSurchargePercent: 20,
+    discountPercent: 10,
+    depositPercent: 30,
+    leadTimeBusinessDays: 10
+  }
+  const adjustmentErrors = (input: unknown) => {
+    const result = checkQuoteAdjustments(input)
+    return result.ok ? {} : result.errors
+  }
+  const messages = {
+    rushSurchargePercent: "L’urgence va de 0 à 100 %.",
+    discountPercent: "La remise va de 0 à 100 %.",
+    depositPercent: "L’acompte va de 0 à 100 %."
+  } as const
+
+  it("accepts a rush surcharge, a discount, a deposit and a lead time", () => {
+    expect(checkQuoteAdjustments(adjustments)).toEqual({
+      ok: true,
+      value: adjustments
+    })
+  })
+
+  it("accepts a rush surcharge, a discount or a deposit from 0 to 100 % and refuses one outside", () => {
+    for (const [field, message] of Object.entries(messages)) {
+      for (const percent of [0, 100])
+        expect(
+          checkQuoteAdjustments({ ...adjustments, [field]: percent }).ok,
+          `${field} ${percent}`
+        ).toBe(true)
+      for (const percent of [-1, 101])
+        expect(
+          adjustmentErrors({ ...adjustments, [field]: percent }),
+          `${field} ${percent}`
+        ).toEqual({ [field]: message })
+      // The form only sends whole percentages.
+      expect(
+        checkQuoteAdjustments({ ...adjustments, [field]: 12.5 }).ok,
+        `${field} 12.5`
+      ).toBe(false)
+    }
+  })
+
+  it("accepts a lead time from 0 to 365 business days and refuses one outside", () => {
+    for (const days of [0, 365])
+      expect(
+        checkQuoteAdjustments({ ...adjustments, leadTimeBusinessDays: days }).ok
+      ).toBe(true)
+    for (const days of [-1, 366])
+      expect(
+        adjustmentErrors({ ...adjustments, leadTimeBusinessDays: days })
+      ).toEqual({
+        leadTimeBusinessDays:
+          "Le délai de réalisation va de 0 à 365 jours ouvrés."
+      })
+    expect(
+      checkQuoteAdjustments({ ...adjustments, leadTimeBusinessDays: 2.5 }).ok
+    ).toBe(false)
+  })
+
+  it("requires every adjustment", () => {
+    const { discountPercent: _, ...withoutDiscount } = adjustments
+    expect(checkQuoteAdjustments(withoutDiscount).ok).toBe(false)
   })
 })

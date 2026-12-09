@@ -14,6 +14,7 @@ import {
   deleteWearPart,
   hourlyDepreciationCents,
   hourlyWearCents,
+  isNozzle,
   listArchivedPrinters,
   listPrinters,
   listQuotablePrinters,
@@ -119,6 +120,44 @@ describe("hourlyWearCents", () => {
     expect(exit._tag).toBe("Failure")
     expect(JSON.stringify(exit)).toContain("MissingWearPartLifetime")
     expect(new MissingWearPartLifetime()._tag).toBe("MissingWearPartLifetime")
+  })
+})
+
+describe("hourlyWearCents with the wear factor of the filament", () => {
+  // A 15 € nozzle over 500 h (3 c/h) and a 45 € bed over 1 500 h (3 c/h).
+  const parts = [part("Buse", 15, 500, 0), part("Plateau PEI", 45, 1500, 0)]
+
+  it("multiplies the nozzle's share by a wear factor of 5, not the other parts'", () => {
+    expect(Effect.runSync(hourlyWearCents(parts))).toEqual(6)
+    expect(Effect.runSync(hourlyWearCents(parts, 500))).toEqual(18)
+    // Nothing to multiply on a printer without a nozzle.
+    expect(Effect.runSync(hourlyWearCents(parts.slice(1), 500))).toEqual(3)
+  })
+
+  it("counts a factor in hundredths, rounding the sum once", () => {
+    // 3 × 1,2 + 3 = 6,6 c/h.
+    expect(Effect.runSync(hourlyWearCents(parts, 120))).toEqual(7)
+  })
+
+  it("multiplies every nozzle, whatever its case", () => {
+    const nozzles = [
+      part("Buse", 15, 500, 0),
+      part("buse acier trempé", 30, 1000, 0)
+    ]
+    expect(Effect.runSync(hourlyWearCents(nozzles, 200))).toEqual(12)
+  })
+})
+
+describe("isNozzle", () => {
+  it.each([
+    ["Buse", true],
+    ["Buse acier trempé", true],
+    ["  buse 0,6 mm", true],
+    ["Plateau PEI", false],
+    ["Hotend", false],
+    ["Embuse", false]
+  ])("tells whether %s is the nozzle", (name, nozzle) => {
+    expect(isNozzle({ name })).toBe(nozzle)
   })
 })
 

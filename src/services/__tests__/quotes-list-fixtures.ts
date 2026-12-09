@@ -7,7 +7,10 @@ export const clientQuote = (clientId: number, issuedOn: string): NewQuote => ({
   subject: "Supports de téléphone",
   validityDays: 30,
   depositPercent: 30,
-  leadTimeBusinessDays: 10
+  leadTimeBusinessDays: 10,
+  rushSurchargePercent: 0,
+  discountPercent: 0,
+  minimumPriceCents: 0
 })
 
 // A line costing 10 € of filament only, sold at 50 % of real margin: 20 €.
@@ -33,6 +36,7 @@ export const clientQuoteLine = (): NewQuoteLine => ({
   filamentCents: 1000,
   electricityCents: 0,
   machineWearCents: 0,
+  failuresCents: 0,
   consumablesCents: 0,
   fixedCostsCents: 0,
   laborRateDesignCents: 3000,

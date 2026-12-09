@@ -5,6 +5,8 @@ import {
   getQuote as readQuote,
   listClientQuotes as readClientQuotes,
   listQuotes as readQuotes,
+  updateQuoteAdjustments,
+  type QuoteAdjustments,
   type QuoteLine,
   type QuoteWithLines
 } from "@/data/quotes.repository"
@@ -19,13 +21,15 @@ import {
   listArchivedClients,
   listClients
 } from "@/services/clients.service"
-import { listPrinters } from "@/services/printers.service"
+import { hourlyWearCents, listPrinters } from "@/services/printers.service"
 import { defaultMinutes } from "@/services/products.validator"
 import type { NewQuoteFields } from "@/services/quotes.validator"
 import {
   getFixedCosts,
   getProductionCosts,
-  getQuoteSettings
+  getQuoteSettings,
+  type FailureRates,
+  type WearFactors
 } from "@/services/settings.service"
 import { filamentHundredthsGrams } from "@/services/sliced-file.service"
 import {
@@ -48,6 +52,7 @@ export type CostItem =
   | "filament"
   | "electricity"
   | "machineWear"
+  | "failures"
   | "consumables"
   | "fixedCosts"
   | "labor"
@@ -90,9 +95,17 @@ export type QuoteLineView = {
   unitPriceCents: number
 }
 
-// What a quote brings in (INTENT.md, Devis), in cents. No real margin without
+// What a quote brings in (INTENT.md, Devis), in cents; the rush surcharge and
+// the discount as amounts, so that subtotal + rush surcharge − discount is the
+// total before the minimum price. No real margin without
 // a total, no hourly earnings without time spent.
 export type QuoteFigures = {
+  // Sum of the lines' prices, before the adjustments.
+  subtotalCents: number
+  rushSurchargeCents: number
+  discountCents: number
+  // The total is the quote's minimum price.
+  minimumPriceApplied: boolean
   totalCents: number
   costPriceCents: number
   netProfitCents: number
@@ -116,9 +129,10 @@ export type QuoteView = QuoteFigures & {
   validityDays: number
   depositPercent: number
   leadTimeBusinessDays: number
-  // Rush surcharge and discount come with story 18: none yet.
   rushSurchargePercent: number
   discountPercent: number
+  // Taken from the settings when the quote was created.
+  minimumPriceCents: number
   lines: QuoteLineView[]
   // The references whose stock is short for the quote.
   stockShortages: StockShortage[]
@@ -200,8 +214,9 @@ const quoteStockShortages = (quote: QuoteWithLines) =>
   })
 
 // What a line is calculated from: its G-code, the rates of its spool and
-// printer (as the tool shows them, to the cent), the rates of the settings and
-// the quantity.
+// printer (as the tool shows them, to the cent; the hourly wear with the
+// filament's wear factor), the rates of the settings (the failure rate of the
+// spool's material, the print time rounded up or not) and the quantity.
 export type LineInputs = {
   file: Pick<
     SlicedFile,
@@ -214,6 +229,7 @@ export type LineInputs = {
   spool: { densityThousandths: number | null; pricePerKgCents: number }
   printer: {
     powerWatts: number
+    preheatMinutes: number
     hourlyDepreciationCents: number
     hourlyWearCents: number
   }
@@ -221,12 +237,15 @@ export type LineInputs = {
     kwhPriceTenThousandths: number
     consumablesCentsPerHour: number
     fixedCostPerHourCents: number
+    failurePercent: number
+    roundPrintTimeUp: boolean
   }
   quantity: number
 }
 
 // What a line keeps of its calculation: the filament counted (hundredths of
-// g), the plates, the time of one plate (seconds) and each cost, in cents.
+// g), the plates, the time of one plate as counted (seconds) and each cost, in
+// cents.
 export type LineCalculation = {
   filamentHundredthsGrams: number
   plates: number
@@ -236,6 +255,7 @@ export type LineCalculation = {
   machineWearCents: number
   consumablesCents: number
   fixedCostsCents: number
+  failuresCents: number
 }
 
 // "2026-12-09", 1 → "D-20261209-01" (INTENT.md, Devis).
@@ -268,10 +288,59 @@ export function salePriceCents(
 
 const secondsPerHour = 3600
 
+// The words of a material, in upper case: "PETG-CF" → ["PETG", "CF"].
+const materialWords = (material: string) =>
+  material
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/u)
+    .filter(Boolean)
+
+// The failure rate of a material, from the four of the settings by its first
+// word ("PLA+" and "PLA-CF" fail as PLA). Another material, or failure rates
+// never saved, count 0 %.
+export function failurePercent(
+  material: string,
+  rates: FailureRates | null
+): number {
+  if (!rates) return 0
+  switch (materialWords(material)[0]) {
+    case "PLA":
+      return rates.failurePercentPla
+    case "PETG":
+      return rates.failurePercentPetg
+    case "ABS":
+    case "ASA":
+      return rates.failurePercentAbsAsa
+    case "TPU":
+      return rates.failurePercentTpu
+    default:
+      return 0
+  }
+}
+
+const glow = /glow|phospho|lumin/iu
+
+// The nozzle wear factor of a filament, in hundredths: abrasive with carbon or
+// glass fibers (CF, GF), then glow in the dark (by its material or its color
+// name), then TPU, normal otherwise.
+export function wearFactorHundredths(
+  spool: { material: string; colorName: string },
+  factors: WearFactors
+): number {
+  const words = materialWords(spool.material)
+  if (words.includes("CF") || words.includes("GF"))
+    return factors.wearFactorAbrasiveHundredths
+  if (glow.test(spool.material) || glow.test(spool.colorName))
+    return factors.wearFactorGlowHundredths
+  if (words[0] === "TPU") return factors.wearFactorTpuHundredths
+  return factors.wearFactorNormalHundredths
+}
+
 // The line's cost items that depend on its G-code, spool, printer and the
-// settings (INTENT.md, Ligne de devis), each rounded to the cent. Failures,
-// preheat, the nozzle's wear factor and the rounding of the print time come
-// with story 16.
+// settings (INTENT.md, Ligne de devis), each rounded to the cent. The time of
+// a plate is rounded up to the hour when the settings ask for it; the preheat
+// counts in the electricity, on each plate; the failures add, to filament,
+// electricity and machine wear, × (1 / (1 − failure rate) − 1).
 export function calculateLine({
   file,
   spool,
@@ -280,32 +349,47 @@ export function calculateLine({
   quantity
 }: LineInputs): LineCalculation {
   const plates = Math.ceil(quantity / file.copies)
-  const printSeconds = plates * file.printSeconds
+  const plateSeconds = costs.roundPrintTimeUp
+    ? Math.ceil(file.printSeconds / secondsPerHour) * secondsPerHour
+    : file.printSeconds
+  const printSeconds = plates * plateSeconds
   // The plate's filament, from the volume for a spool of another density.
   const plateGrams = filamentHundredthsGrams(file, spool.densityThousandths)
   // Weight of one piece × quantity, in hundredths of g.
   const lineGrams = (plateGrams * quantity) / file.copies
   const perHour = (centsPerHour: number) =>
     Math.round((printSeconds * centsPerHour) / secondsPerHour)
+  // grams / 1000 × price per kg.
+  const filamentCents = Math.round(
+    (lineGrams * spool.pricePerKgCents) / 100_000
+  )
+  // plates × power (kW) × (time of a plate + preheat) (h) × kWh price (cents).
+  const electricityCents = Math.round(
+    (plates *
+      printer.powerWatts *
+      (plateSeconds + printer.preheatMinutes * 60) *
+      costs.kwhPriceTenThousandths) /
+      (1000 * secondsPerHour * 100)
+  )
+  const machineWearCents = perHour(
+    printer.hourlyDepreciationCents + printer.hourlyWearCents
+  )
+  // × (1 / (1 − rate) − 1) = × rate / (1 − rate); the rate is at most 99 %.
+  const failuresCents = Math.round(
+    ((filamentCents + electricityCents + machineWearCents) *
+      costs.failurePercent) /
+      (100 - costs.failurePercent)
+  )
   return {
     filamentHundredthsGrams: Math.round(lineGrams),
     plates,
-    plateSeconds: file.printSeconds,
-    // grams / 1000 × price per kg.
-    filamentCents: Math.round((lineGrams * spool.pricePerKgCents) / 100_000),
-    // plates × power (kW) × time of a plate (h) × kWh price (cents).
-    electricityCents: Math.round(
-      (plates *
-        printer.powerWatts *
-        file.printSeconds *
-        costs.kwhPriceTenThousandths) /
-        (1000 * secondsPerHour * 100)
-    ),
-    machineWearCents: perHour(
-      printer.hourlyDepreciationCents + printer.hourlyWearCents
-    ),
+    plateSeconds,
+    filamentCents,
+    electricityCents,
+    machineWearCents,
     consumablesCents: perHour(costs.consumablesCentsPerHour),
-    fixedCostsCents: perHour(costs.fixedCostPerHourCents)
+    fixedCostsCents: perHour(costs.fixedCostPerHourCents),
+    failuresCents
   }
 }
 
@@ -347,6 +431,7 @@ export function lineView(line: QuoteLine, status: QuoteStatus): QuoteLineView {
     { item: "filament", amountCents: line.filamentCents },
     { item: "electricity", amountCents: line.electricityCents },
     { item: "machineWear", amountCents: line.machineWearCents },
+    { item: "failures", amountCents: line.failuresCents },
     { item: "consumables", amountCents: line.consumablesCents },
     { item: "fixedCosts", amountCents: line.fixedCostsCents },
     { item: "labor", amountCents: laborCents },
@@ -379,19 +464,43 @@ export function lineView(line: QuoteLine, status: QuoteStatus): QuoteLineView {
   }
 }
 
-// Total HT = sum of the lines' prices (rush, discount and minimum price come
-// with story 18); net profit, real margin, time spent = print time + labor,
-// hourly earnings = net profit / time spent; deposit and balance.
+// What the total of a quote is adjusted with: whole percentages, the minimum
+// price in cents.
+export type TotalAdjustments = {
+  rushSurchargePercent: number
+  discountPercent: number
+  depositPercent: number
+  minimumPriceCents: number
+}
+
+// Total HT = max(sum of the lines' prices × (1 + rush surcharge) × (1 −
+// discount), minimum price), rounded once to the cent; net profit, real
+// margin, deposit and balance from it; time spent = print time + labor, hourly
+// earnings = net profit / time spent.
 export function quoteFigures(
   lines: readonly Pick<
     QuoteLineView,
     "salePriceCents" | "costPriceCents" | "printSeconds" | "laborMinutes"
   >[],
-  depositPercent: number
+  {
+    rushSurchargePercent,
+    discountPercent,
+    depositPercent,
+    minimumPriceCents
+  }: TotalAdjustments
 ): QuoteFigures {
   const sum = (value: (line: (typeof lines)[number]) => number) =>
     lines.reduce((total, line) => total + value(line), 0)
-  const totalCents = sum((line) => line.salePriceCents)
+  const subtotalCents = sum((line) => line.salePriceCents)
+  const rushedCents = Math.round(
+    (subtotalCents * (100 + rushSurchargePercent)) / 100
+  )
+  const adjustedCents = Math.round(
+    (subtotalCents * (100 + rushSurchargePercent) * (100 - discountPercent)) /
+      10_000
+  )
+  const minimumPriceApplied = adjustedCents < minimumPriceCents
+  const totalCents = minimumPriceApplied ? minimumPriceCents : adjustedCents
   const costPriceCents = sum((line) => line.costPriceCents)
   const netProfitCents = totalCents - costPriceCents
   const timeSpentSeconds = sum(
@@ -399,6 +508,10 @@ export function quoteFigures(
   )
   const depositCents = Math.round((totalCents * depositPercent) / 100)
   return {
+    subtotalCents,
+    rushSurchargeCents: rushedCents - subtotalCents,
+    discountCents: rushedCents - adjustedCents,
+    minimumPriceApplied,
     totalCents,
     costPriceCents,
     netProfitCents,
@@ -452,11 +565,23 @@ export const createQuote = (input: NewQuoteFields) =>
       (yield* listPrinters).find((each) => each.id === input.printerId),
       "printer"
     )
+    // A missing lifetime leaves the printer without a rate (#155).
     const hourlyDepreciationCents = printer.hourlyDepreciationCents
-    const hourlyWearCents = printer.hourlyWearCents
-    if (hourlyDepreciationCents === null || hourlyWearCents === null)
+    if (hourlyDepreciationCents === null || printer.hourlyWearCents === null)
       return yield* new MissingPrinterRate()
     const production = yield* getProductionCosts
+    // The printer's wear, its nozzle worn as the spool's filament wears it,
+    // over the lifetimes it shows.
+    const hourlyWear = yield* Effect.orDie(
+      hourlyWearCents(
+        printer.wearParts.map((part) => ({
+          name: part.name,
+          priceCents: part.priceCents,
+          lifetimeMinutes: part.shownLifetimeMinutes
+        })),
+        wearFactorHundredths(spool, production.wearFactors)
+      )
+    )
     const fixedCosts = yield* getFixedCosts
     const quoteSettings = yield* getQuoteSettings
     const rates = production.laborRates
@@ -472,15 +597,18 @@ export const createQuote = (input: NewQuoteFields) =>
       spool: { densityThousandths: spool.densityThousandths, pricePerKgCents },
       printer: {
         powerWatts: printer.powerWatts,
+        preheatMinutes: printer.preheatMinutes,
         hourlyDepreciationCents,
-        hourlyWearCents
+        hourlyWearCents: hourlyWear
       },
       costs: {
         kwhPriceTenThousandths:
           production.electricity?.kwhPriceTenThousandths ?? 0,
         consumablesCentsPerHour:
           production.electricity?.consumablesCentsPerHour ?? 0,
-        fixedCostPerHourCents: fixedCosts?.perHourCents ?? 0
+        fixedCostPerHourCents: fixedCosts?.perHourCents ?? 0,
+        failurePercent: failurePercent(spool.material, production.failureRates),
+        roundPrintTimeUp: production.roundPrintTimeUp
       },
       quantity: input.quantity
     })
@@ -491,7 +619,10 @@ export const createQuote = (input: NewQuoteFields) =>
         subject: input.subject,
         validityDays: quoteSettings.defaults.validityDays,
         depositPercent: quoteSettings.defaults.depositPercent ?? 0,
-        leadTimeBusinessDays: quoteSettings.defaults.leadTimeBusinessDays ?? 0
+        leadTimeBusinessDays: quoteSettings.defaults.leadTimeBusinessDays ?? 0,
+        rushSurchargePercent: 0,
+        discountPercent: 0,
+        minimumPriceCents: quoteSettings.defaults.minimumPriceCents ?? 0
       },
       {
         slicedFileId: input.slicedFileId,
@@ -544,13 +675,31 @@ export const getQuote = (number: string) =>
       validityDays: quote.validityDays,
       depositPercent: quote.depositPercent,
       leadTimeBusinessDays: quote.leadTimeBusinessDays,
-      rushSurchargePercent: 0,
-      discountPercent: 0,
+      rushSurchargePercent: quote.rushSurchargePercent,
+      discountPercent: quote.discountPercent,
+      minimumPriceCents: quote.minimumPriceCents,
       lines,
       stockShortages: yield* quoteStockShortages(quote),
-      ...quoteFigures(lines, quote.depositPercent)
+      ...quoteFigures(lines, quote)
     }
     return view
+  })
+
+// A quote that is no longer a draft keeps its adjustments (INTENT.md, Cycle de
+// vie): a page left open after it was sent.
+export class QuoteNotDraft extends Data.TaggedError("QuoteNotDraft")<{}> {}
+
+// Saves the adjustments of a draft: rush surcharge, discount, deposit and lead
+// time. Its total follows when it is read again.
+export const adjustQuote = (number: string, adjustments: QuoteAdjustments) =>
+  Effect.gen(function* () {
+    const parsed = parseQuoteNumber(number)
+    const quote = yield* found(
+      parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber)),
+      "quote"
+    )
+    if (quote.status !== "draft") return yield* new QuoteNotDraft()
+    yield* updateQuoteAdjustments(quote.id, adjustments)
   })
 
 // A quote of the list, ready to show; amounts in cents.
@@ -603,11 +752,12 @@ export function quotesByTab(
   return tabs
 }
 
-// The total and net profit of a quote, as it shows when opened.
+// The total and net profit of a quote, as it shows when opened: with its
+// rush surcharge, discount and minimum price.
 const totals = (quote: QuoteWithLines) =>
   quoteFigures(
     quote.lines.map((line) => lineView(line, quote.status)),
-    quote.depositPercent
+    quote
   )
 
 // Every quote, the latest first, in the tab of its status. The client's name

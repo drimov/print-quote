@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import {
   electricityExample,
+  failureRatesExample,
   fixedCostsExample,
   laborRatesExample,
-  quoteDefaultsExample
+  quoteDefaultsExample,
+  wearFactorsExample
 } from "@/data/__tests__/settings-fixtures"
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
@@ -23,14 +25,17 @@ import type { Spool } from "@/data/spool.repository"
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
+  adjustQuote,
   calculateLine,
   createQuote,
+  failurePercent,
   formatQuoteNumber,
   getQuote,
   parseQuoteNumber,
   quoteFigures,
   salePriceCents,
   stockShortages,
+  wearFactorHundredths,
   type QuoteLineView
 } from "@/services/quotes.service"
 import type { NewQuoteFields } from "@/services/quotes.validator"
@@ -64,7 +69,8 @@ import {
 } from "@/services/__tests__/run-on-fakes"
 
 // A printer at 20 c/h of depreciation (1 600 € over 8 000 h) and 6 c/h of
-// wear (a 15 € nozzle over 500 h, a 45 € bed over 1 500 h), drawing 200 W.
+// wear (a 15 € nozzle over 500 h, a 45 € bed over 1 500 h), drawing 200 W,
+// without preheat (the preheat has tests of its own).
 const printer = {
   model: "Voron 2.4 350",
   purchasePriceCents: 160000,
@@ -72,7 +78,7 @@ const printer = {
   resaleValueCents: 0,
   lifetimeMinutes: 8000 * 60,
   powerWatts: 200,
-  preheatMinutes: 10
+  preheatMinutes: 0
 }
 const wearParts = [
   {
@@ -215,13 +221,16 @@ describe("calculateLine", () => {
     spool: { densityThousandths: null, pricePerKgCents: 2500 },
     printer: {
       powerWatts: 200,
+      preheatMinutes: 0,
       hourlyDepreciationCents: 20,
       hourlyWearCents: 6
     },
     costs: {
       kwhPriceTenThousandths: 2000,
       consumablesCentsPerHour: 10,
-      fixedCostPerHourCents: 140
+      fixedCostPerHourCents: 140,
+      failurePercent: 0,
+      roundPrintTimeUp: false
     }
   }
 
@@ -248,7 +257,8 @@ describe("calculateLine", () => {
       // 6 h × 0,10 €/h.
       consumablesCents: 60,
       // 6 h × 1,40 €/h.
-      fixedCostsCents: 840
+      fixedCostsCents: 840,
+      failuresCents: 0
     })
   })
 
@@ -282,11 +292,185 @@ describe("calculateLine", () => {
     expect(line.machineWearCents).toBe(1)
     expect(line.fixedCostsCents).toBe(4)
   })
+
+  // One piece of 400 g on a plate of 1 h: 10 € of filament, nothing else.
+  const tenEuros = {
+    file: {
+      ...plate,
+      copies: 1,
+      filamentHundredthsGrams: 40000,
+      printSeconds: 3600
+    },
+    spool: rates.spool,
+    printer: {
+      ...rates.printer,
+      hourlyDepreciationCents: 0,
+      hourlyWearCents: 0
+    },
+    costs: { ...rates.costs, kwhPriceTenThousandths: 0 },
+    quantity: 1
+  }
+
+  it("adds 1,11 € of failures to 10 € of filament, electricity and machine wear at 10 % of failures", () => {
+    const line = calculateLine({
+      ...tenEuros,
+      costs: { ...tenEuros.costs, failurePercent: 10 }
+    })
+
+    expect(line.filamentCents).toBe(1000)
+    expect(line.failuresCents).toBe(111)
+  })
+
+  it("counts the failures on filament, electricity and machine wear only, to the cent", () => {
+    const line = calculateLine({
+      file: plate,
+      ...rates,
+      costs: { ...rates.costs, failurePercent: 5 },
+      quantity: 10
+    })
+
+    // (5,00 + 0,24 + 1,56) € × (1 / 0,95 − 1) = 0,358 €.
+    expect(line.failuresCents).toBe(36)
+    expect(line.consumablesCents).toBe(60)
+    expect(line.fixedCostsCents).toBe(840)
+  })
+
+  it("adds no failures at 0 %", () => {
+    expect(calculateLine(tenEuros).failuresCents).toBe(0)
+  })
+
+  // 2 plates of 1 h on a 1 000 W printer, at 1 € the kWh.
+  const twoPlates = {
+    ...tenEuros,
+    printer: {
+      ...tenEuros.printer,
+      powerWatts: 1000,
+      hourlyDepreciationCents: 100
+    },
+    costs: { ...tenEuros.costs, kwhPriceTenThousandths: 10000 },
+    quantity: 2
+  }
+
+  it("counts 20 min of preheat in the electricity of 2 plates with a preheat of 10 min", () => {
+    expect(calculateLine(twoPlates).electricityCents).toBe(200)
+
+    const line = calculateLine({
+      ...twoPlates,
+      printer: { ...twoPlates.printer, preheatMinutes: 10 }
+    })
+
+    // 2 × 1 kW × (1 h + 10 min) at 1 €.
+    expect(line.electricityCents).toBe(233)
+    // Neither in the print time nor in the machine wear.
+    expect(line.plateSeconds).toBe(3600)
+    expect(line.machineWearCents).toBe(200)
+  })
+
+  // 3 plates of 1 h 13.
+  const longPlates = {
+    file: { ...plate, printSeconds: 73 * 60 },
+    ...rates,
+    quantity: 10
+  }
+
+  it("counts a plate of 1 h 13 as 2 h with the print time rounded up", () => {
+    const line = calculateLine({
+      ...longPlates,
+      costs: { ...rates.costs, roundPrintTimeUp: true }
+    })
+
+    expect(line.plateSeconds).toBe(7200)
+    // 6 h, as plates of 2 h: 0,24 € of electricity, 1,56 € of wear, 0,60 €
+    // of consumables, 8,40 € of fixed costs.
+    expect(line).toMatchObject({
+      electricityCents: 24,
+      machineWearCents: 156,
+      consumablesCents: 60,
+      fixedCostsCents: 840
+    })
+    // Exact without the rounding; a whole hour stays as it is.
+    expect(calculateLine(longPlates).plateSeconds).toBe(4380)
+    expect(
+      calculateLine({
+        file: plate,
+        ...rates,
+        costs: { ...rates.costs, roundPrintTimeUp: true },
+        quantity: 10
+      }).plateSeconds
+    ).toBe(7200)
+  })
 })
+
+describe("failurePercent", () => {
+  it.each([
+    ["PLA", 3],
+    ["PLA+", 3],
+    ["pla", 3],
+    ["PLA-CF", 3],
+    ["PETG", 5],
+    ["PETG-CF", 5],
+    ["ABS", 8],
+    ["ASA", 8],
+    ["TPU", 10],
+    ["TPU 95A", 10],
+    ["PA", 0],
+    ["PC", 0]
+  ])("takes the failure rate of %s from its material", (material, percent) => {
+    expect(failurePercent(material, failureRatesExample)).toBe(percent)
+  })
+
+  it("counts 0 % while the failure rates were never saved", () => {
+    expect(failurePercent("PETG", null)).toBe(0)
+  })
+})
+
+describe("wearFactorHundredths", () => {
+  it.each([
+    ["PLA", "orange", 100],
+    ["PETG", "noir", 100],
+    ["ABS", "blanc", 100],
+    ["TPU", "noir", 120],
+    ["PLA-CF", "noir", 500],
+    ["PETG-GF", "gris", 500],
+    ["TPU-CF", "noir", 500],
+    ["PLA", "Glow vert", 400],
+    ["PLA", "phosphorescent", 400],
+    ["PLA-Glow", "vert", 400],
+    ["PLA", "luminescent", 400]
+  ])(
+    "takes the wear factor of %s %s from its filament",
+    (material, colorName, factor) => {
+      expect(
+        wearFactorHundredths({ material, colorName }, wearFactorsExample)
+      ).toBe(factor)
+    }
+  )
+})
+
+// A quote without rush surcharge, discount, deposit or minimum price.
+const noAdjustment = {
+  rushSurchargePercent: 0,
+  discountPercent: 0,
+  depositPercent: 0,
+  minimumPriceCents: 0
+}
+
+// A line of this sale price and cost price, of 1 h of print and 30 min of labor.
+const pricedLine = (salePrice: number, costPrice = 0) =>
+  ({
+    salePriceCents: salePrice,
+    costPriceCents: costPrice,
+    printSeconds: 3600,
+    laborMinutes: 30
+  }) as QuoteLineView
 
 describe("quoteFigures", () => {
   it("has no real margin without a total, and no hourly earnings without time spent", () => {
-    expect(quoteFigures([], 30)).toEqual({
+    expect(quoteFigures([], { ...noAdjustment, depositPercent: 30 })).toEqual({
+      subtotalCents: 0,
+      rushSurchargeCents: 0,
+      discountCents: 0,
+      minimumPriceApplied: false,
       totalCents: 0,
       costPriceCents: 0,
       netProfitCents: 0,
@@ -307,7 +491,16 @@ describe("quoteFigures", () => {
         laborMinutes: 30
       }) as QuoteLineView
 
-    expect(quoteFigures([line(1001, 500), line(2000, 1000)], 30)).toEqual({
+    expect(
+      quoteFigures([line(1001, 500), line(2000, 1000)], {
+        ...noAdjustment,
+        depositPercent: 30
+      })
+    ).toEqual({
+      subtotalCents: 3001,
+      rushSurchargeCents: 0,
+      discountCents: 0,
+      minimumPriceApplied: false,
       totalCents: 3001,
       costPriceCents: 1500,
       netProfitCents: 1501,
@@ -316,6 +509,83 @@ describe("quoteFigures", () => {
       balanceCents: 2101,
       timeSpentMinutes: 180,
       hourlyEarningsCents: 500
+    })
+  })
+})
+
+describe("quoteFigures with adjustments", () => {
+  it("raises the total by the rush surcharge and lowers it by the discount, rounded once to the cent", () => {
+    // 42,67 € × 1,2 × 0,9 = 46,0836 €.
+    expect(
+      quoteFigures([pricedLine(4267, 2000)], {
+        ...noAdjustment,
+        rushSurchargePercent: 20,
+        discountPercent: 10
+      })
+    ).toMatchObject({
+      subtotalCents: 4267,
+      // 51,204 € rounded, less the subtotal.
+      rushSurchargeCents: 853,
+      // 51,20 € less the total.
+      discountCents: 512,
+      minimumPriceApplied: false,
+      totalCents: 4608,
+      costPriceCents: 2000,
+      netProfitCents: 2608,
+      realMarginPercent: 57
+    })
+  })
+
+  it("takes the minimum price when the adjusted total is below it", () => {
+    expect(
+      quoteFigures([pricedLine(1200, 600)], {
+        ...noAdjustment,
+        discountPercent: 10,
+        minimumPriceCents: 1500
+      })
+    ).toMatchObject({
+      subtotalCents: 1200,
+      discountCents: 120,
+      minimumPriceApplied: true,
+      totalCents: 1500,
+      netProfitCents: 900
+    })
+    expect(
+      quoteFigures([pricedLine(1500, 600)], {
+        ...noAdjustment,
+        minimumPriceCents: 1500
+      })
+    ).toMatchObject({ minimumPriceApplied: false, totalCents: 1500 })
+  })
+
+  it("asks a deposit of 300 € and a balance of 700 € on a total of 1 000 € at 30 %", () => {
+    expect(
+      quoteFigures([pricedLine(100000)], {
+        ...noAdjustment,
+        depositPercent: 30
+      })
+    ).toMatchObject({
+      totalCents: 100000,
+      depositCents: 30000,
+      balanceCents: 70000
+    })
+  })
+
+  it("takes the deposit from the adjusted total", () => {
+    expect(
+      quoteFigures([pricedLine(100000)], {
+        rushSurchargePercent: 50,
+        discountPercent: 100,
+        depositPercent: 30,
+        minimumPriceCents: 2000
+      })
+    ).toMatchObject({
+      rushSurchargeCents: 50000,
+      discountCents: 150000,
+      minimumPriceApplied: true,
+      totalCents: 2000,
+      depositCents: 600,
+      balanceCents: 1400
     })
   })
 })
@@ -377,6 +647,7 @@ describe("createQuote", () => {
           { item: "filament", amountCents: 500 },
           { item: "electricity", amountCents: 24 },
           { item: "machineWear", amountCents: 156 },
+          { item: "failures", amountCents: 0 },
           { item: "consumables", amountCents: 60 },
           { item: "fixedCosts", amountCents: 840 },
           { item: "labor", amountCents: 7250 },
@@ -490,6 +761,7 @@ describe("createQuote", () => {
       { item: "filament", amountCents: 500 },
       { item: "electricity", amountCents: 0 },
       { item: "machineWear", amountCents: 156 },
+      { item: "failures", amountCents: 0 },
       { item: "consumables", amountCents: 0 },
       { item: "fixedCosts", amountCents: 0 },
       { item: "labor", amountCents: 0 },
@@ -558,6 +830,64 @@ describe("createQuote", () => {
       if (exit._tag === "Failure")
         expect(Cause.pretty(exit.cause)).toContain(defect)
     }
+  })
+})
+
+describe("createQuote, with failures, preheat, nozzle wear and rounding", () => {
+  const costOf = async (item: string) => {
+    const quote = await run(getQuote(await createAt("2026-12-09T09:00:00Z")))
+    return quote?.lines[0]?.costs.find((cost) => cost.item === item)
+      ?.amountCents
+  }
+
+  it("adds the failures at the rate of the spool's material", async () => {
+    resetSettingsFake({ ...savedSettings, ...failureRatesExample })
+
+    const quote = await run(getQuote(await createAt("2026-12-09T09:00:00Z")))
+
+    // PETG at 5 %: (5,00 + 0,24 + 1,56) € × (1 / 0,95 − 1).
+    expect(quote?.lines[0]?.costs).toContainEqual({
+      item: "failures",
+      amountCents: 36
+    })
+    expect(quote?.lines[0]?.costPriceCents).toBe(8866)
+  })
+
+  it("counts the preheat of the printer on each plate in the electricity", async () => {
+    resetPrintersFake([{ ...printer, preheatMinutes: 10 }], wearParts)
+
+    // 3 plates × 0,2 kW × (2 h + 10 min) at 0,20 €.
+    expect(await costOf("electricity")).toBe(26)
+  })
+
+  it("multiplies the nozzle's wear by the wear factor of an abrasive filament", async () => {
+    resetSettingsFake({ ...savedSettings, ...wearFactorsExample })
+    resetSpoolsFake([{ ...spool, material: "PETG-CF" }])
+
+    // 6 h × (0,20 € + 0,03 € × 5 + 0,03 €).
+    expect(await costOf("machineWear")).toBe(228)
+  })
+
+  it("counts a plate of 1 h 13 as 2 h with the print time rounded up", async () => {
+    resetSettingsFake({ ...savedSettings, roundPrintTimeUp: true })
+    const file = await run(addSlicedFile({ ...plate, printSeconds: 73 * 60 }))
+
+    const quote = await run(
+      getQuote(
+        await createAt("2026-12-09T09:00:00Z", input({ slicedFileId: file.id }))
+      )
+    )
+
+    expect(quote?.lines[0]).toMatchObject({
+      plates: 3,
+      plateMinutes: 120,
+      printSeconds: 21600
+    })
+    expect(quote?.lines[0]?.costs.slice(0, 3)).toEqual([
+      { item: "filament", amountCents: 500 },
+      { item: "electricity", amountCents: 24 },
+      { item: "machineWear", amountCents: 156 }
+    ])
   })
 })
 
@@ -670,6 +1000,92 @@ describe("getQuote and the stock", () => {
     for (const status of ["accepted", "declined", "cancelled"] as const) {
       setFakeQuoteStatus(1, status)
       expect((await run(getQuote(number)))?.stockShortages, status).toEqual([])
+    }
+  })
+})
+
+describe("adjustQuote", () => {
+  const adjustments = {
+    rushSurchargePercent: 20,
+    discountPercent: 10,
+    depositPercent: 30,
+    leadTimeBusinessDays: 15
+  }
+
+  it("opens without rush surcharge or discount, with the minimum price of the settings", async () => {
+    const quote = await run(getQuote(await createAt("2026-12-09T09:00:00Z")))
+    expect(quote).toMatchObject({
+      rushSurchargePercent: 0,
+      discountPercent: 0,
+      minimumPriceCents: 2000,
+      minimumPriceApplied: false
+    })
+
+    resetSettingsFake()
+    const bare = await run(getQuote(await createAt("2026-12-09T10:00:00Z")))
+    expect(bare?.minimumPriceCents).toBe(0)
+  })
+
+  it("saves the adjustments of a draft: the rush surcharge raises the total, the discount lowers it", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    const before = await run(getQuote(number))
+    if (!before) throw new Error("The quote was not created")
+
+    expect(await runResult(adjustQuote(number, adjustments))).toEqual({
+      ok: true,
+      value: undefined
+    })
+
+    const after = await run(getQuote(number))
+    const total = Math.round((before.totalCents * 120 * 90) / 10000)
+    expect(after).toMatchObject({
+      ...adjustments,
+      subtotalCents: before.totalCents,
+      totalCents: total,
+      costPriceCents: before.costPriceCents,
+      netProfitCents: total - before.costPriceCents,
+      depositCents: Math.round((total * 30) / 100),
+      balanceCents: total - Math.round((total * 30) / 100)
+    })
+    expect(after?.totalCents).toBeGreaterThan(before.totalCents)
+  })
+
+  it("keeps the minimum price of the quote when the settings change later", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    resetSettingsFake({ ...savedSettings, minimumPriceCents: 9_999_999 })
+
+    await runResult(adjustQuote(number, adjustments))
+
+    expect(await run(getQuote(number))).toMatchObject({
+      minimumPriceCents: 2000,
+      minimumPriceApplied: false
+    })
+  })
+
+  it("refuses to adjust a quote that is no longer a draft, and changes nothing", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    setFakeQuoteStatus(1, "sent")
+
+    expect(await runResult(adjustQuote(number, adjustments))).toEqual({
+      ok: false,
+      error: "QuoteNotDraft"
+    })
+    expect(await run(getQuote(number))).toMatchObject({
+      rushSurchargePercent: 0,
+      discountPercent: 0,
+      depositPercent: 40,
+      leadTimeBusinessDays: 5
+    })
+  })
+
+  it("dies on a quote number the screen could not have sent", async () => {
+    for (const number of ["D-20261209-07", "not-a-number"]) {
+      const exit = await run(
+        Effect.exit(Effect.result(adjustQuote(number, adjustments)))
+      )
+      expect(exit._tag, number).toBe("Failure")
+      if (exit._tag === "Failure")
+        expect(Cause.pretty(exit.cause)).toContain("No quote")
     }
   })
 })

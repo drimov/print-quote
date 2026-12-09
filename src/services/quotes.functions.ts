@@ -2,12 +2,14 @@ import { createServerFn } from "@tanstack/react-start"
 
 import { clientIdValidator } from "@/services/clients.validator"
 import {
+  adjustQuote,
   createQuote,
   getQuote,
   listClientQuotes,
   listQuotes
 } from "@/services/quotes.service"
 import {
+  adjustQuoteValidator,
   newQuoteValidator,
   quoteNumberValidator
 } from "@/services/quotes.validator"
@@ -23,6 +25,14 @@ export const createQuoteFn = createServerFn({ method: "POST" })
 export const getQuoteFn = createServerFn({ method: "GET" })
   .validator(quoteNumberValidator)
   .handler(async ({ data }) => (await run(getQuote(data.number))) ?? null)
+
+// Saves the adjustments of a draft; a quote that is no longer a draft gives
+// back the error's tag.
+export const adjustQuoteFn = createServerFn({ method: "POST" })
+  .validator(adjustQuoteValidator)
+  .handler(({ data: { number, ...adjustments } }) =>
+    run(toResult(adjustQuote(number, adjustments)))
+  )
 
 // Every quote, in the tab of its status.
 export const listQuotesFn = createServerFn({ method: "GET" }).handler(() =>
