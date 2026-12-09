@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { formatCents } from "@/lib/format"
 import { unexpectedError } from "@/lib/messages"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   EmptyPanel,
   ListPageHeader
@@ -26,6 +27,7 @@ export function ClientsScreen({
   addClient: (input: NewClient) => Promise<number>
   restoreClient: (id: number) => Promise<void>
 }) {
+  const currency = useCurrency()
   const router = useRouter()
   const [formOpen, setFormOpen] = useState(false)
   // A new key at each opening starts the form empty.
@@ -75,7 +77,7 @@ export function ClientsScreen({
                 {client.email}
               </span>
               <span className="text-right whitespace-nowrap tabular-nums">
-                {formatCents(client.revenueCents)}
+                {formatCents(client.revenueCents, currency)}
               </span>
             </Link>
           ))}

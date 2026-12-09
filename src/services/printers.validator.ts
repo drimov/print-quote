@@ -14,7 +14,8 @@ const modelMessage = {
 
 // A new printer, from its table (INTENT.md, Imprimante): model required, 80
 // characters at most; purchase price, lifetime and power above 0; upgrades,
-// resale value and preheat 0 or more.
+// resale value and preheat 0 or more. The archiving time is left out: no form
+// archives a printer.
 export const printerSchema = createInsertSchema(printers, {
   model: (schema) =>
     schema.check(
@@ -29,11 +30,26 @@ export const printerSchema = createInsertSchema(printers, {
   lifetimeMinutes: greaterThanZero("La durée de vie doit être supérieure à 0."),
   powerWatts: greaterThanZero("La puissance doit être supérieure à 0."),
   preheatMinutes: atLeastZero("Le préchauffage vaut 0 ou plus.")
-})
+}).mapFields(Struct.omit(["archivedAt"]))
 
 export type PrinterFields = typeof printerSchema.Type
 
 export const printerValidator = Schema.toStandardSchemaV1(printerSchema)
+
+// A printer id: a whole number of the integer column (1 to 2 147 483 647).
+const printerIdSchema = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: 2_147_483_647 })
+)
+
+export const printerIdValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({ id: printerIdSchema })
+)
+
+// An edited printer: its id and the fields of the printer form.
+export const updatePrinterValidator = Schema.toStandardSchemaV1(
+  printerSchema.mapFields(Struct.assign({ id: printerIdSchema }))
+)
 
 const nameMessage = {
   message: "Le nom est obligatoire, 80 caractères au plus."

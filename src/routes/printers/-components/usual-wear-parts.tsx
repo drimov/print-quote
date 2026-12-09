@@ -22,10 +22,10 @@ export type UsualPartTexts = {
   errors: { price?: string; lifetime?: string }
 }
 
-export function initialUsualParts(): UsualPartTexts[] {
+export function initialUsualParts(currency: string): UsualPartTexts[] {
   return usualWearParts.map((part) => ({
     name: part.name,
-    price: formatCents(part.priceCents),
+    price: formatCents(part.priceCents, currency),
     lifetime: formatMinutes(part.lifetimeMinutes),
     errors: {}
   }))
@@ -34,18 +34,19 @@ export function initialUsualParts(): UsualPartTexts[] {
 // Reads the kept usual parts, new (0 h done): their values, or each row with
 // its errors.
 export function readUsualParts(
-  rows: UsualPartTexts[]
+  rows: UsualPartTexts[],
+  currency: string
 ):
   | { ok: true; parts: WearPartFields[] }
   | { ok: false; rows: UsualPartTexts[] } {
   let ok = true
   const parts: WearPartFields[] = []
   const checked = rows.map((row) => {
-    const priceCents = parseCents(row.price)
+    const priceCents = parseCents(row.price, currency)
     const lifetimeMinutes = parseMinutes(row.lifetime)
     const errors: UsualPartTexts["errors"] = {}
     if (priceCents === undefined)
-      errors.price = "Montant invalide, par exemple 25 €."
+      errors.price = `Montant invalide, par exemple ${formatCents(2500, currency)}.`
     if (lifetimeMinutes === undefined)
       errors.lifetime = "Durée invalide, par exemple 2 000 h."
     if (priceCents !== undefined && lifetimeMinutes !== undefined) {

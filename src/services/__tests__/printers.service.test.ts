@@ -1,4 +1,5 @@
 import { Effect } from "effect"
+import { TestClock } from "effect/testing"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import {
@@ -8,12 +9,17 @@ import {
 import {
   addPrinter,
   addWearPart,
+  archivePrinter,
   deleteWearPart,
   hourlyDepreciationCents,
   hourlyWearCents,
+  listArchivedPrinters,
   listPrinters,
+  listQuotablePrinters,
   MissingLifetime,
   MissingWearPartLifetime,
+  restorePrinter,
+  updatePrinter,
   updateWearPart,
   wearPartStatus
 } from "@/services/printers.service"
@@ -270,5 +276,102 @@ describe("printers service", () => {
     ])
     // 0,0925 − 0,025 = 0,0675 € per hour.
     expect(printer?.hourlyWearCents).toBe(7)
+  })
+})
+
+// Archives a printer at this time, from the Effect clock.
+function archiveAt(id: number, isoTime: string) {
+  return run(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(isoTime))
+      yield* archivePrinter({ id })
+    }).pipe(Effect.provide(TestClock.layer()))
+  )
+}
+
+const prusa = { ...voron, model: "Prusa MK4S" }
+
+describe("editing a printer", () => {
+  it("saves a new purchase price: the hourly depreciation is computed again, the wear parts stay", async () => {
+    resetPrintersFake(
+      [voron],
+      voronParts.map((wearPart) => ({ printerId: 1, ...wearPart }))
+    )
+
+    await run(updatePrinter({ id: 1, ...voron, purchasePriceCents: 205000 }))
+
+    const [printer] = await run(listPrinters)
+    // (2 050 € + 250 € − 400 €) / 8 000 h = 0,2375 € per hour.
+    expect(printer?.purchasePriceCents).toBe(205000)
+    expect(printer?.hourlyDepreciationCents).toBe(24)
+    expect(printer?.hourlyCostCents).toBe(33)
+    expect(printer?.wearParts).toHaveLength(voronParts.length)
+  })
+})
+
+describe("archiving a printer", () => {
+  it("takes it out of the list, into the archives, with the day from the clock", async () => {
+    resetPrintersFake([voron, prusa])
+
+    await archiveAt(1, "2026-09-03T08:00:00Z")
+
+    expect((await run(listPrinters)).map(({ model }) => model)).toEqual([
+      "Prusa MK4S"
+    ])
+    expect(await run(listArchivedPrinters)).toEqual([
+      { id: 1, model: "Voron 2.4 350", archivedOn: "3 sept." }
+    ])
+  })
+
+  it("shows the archiving day in the Europe/Paris time zone", async () => {
+    resetPrintersFake([voron])
+
+    await archiveAt(1, "2026-09-02T23:30:00Z")
+
+    expect(await run(listArchivedPrinters)).toEqual([
+      { id: 1, model: "Voron 2.4 350", archivedOn: "3 sept." }
+    ])
+  })
+
+  it("lists the latest archived printer first", async () => {
+    resetPrintersFake([voron, prusa])
+
+    await archiveAt(2, "2026-09-01T08:00:00Z")
+    await archiveAt(1, "2026-09-03T08:00:00Z")
+
+    expect((await run(listArchivedPrinters)).map(({ model }) => model)).toEqual(
+      ["Voron 2.4 350", "Prusa MK4S"]
+    )
+  })
+
+  it("brings a restored printer back to the list", async () => {
+    resetPrintersFake([voron, prusa])
+    await archiveAt(1, "2026-09-03T08:00:00Z")
+
+    await run(restorePrinter({ id: 1 }))
+
+    expect((await run(listPrinters)).map(({ model }) => model)).toEqual([
+      "Voron 2.4 350",
+      "Prusa MK4S"
+    ])
+    expect(await run(listArchivedPrinters)).toEqual([])
+  })
+})
+
+describe("listQuotablePrinters", () => {
+  it("does not propose an archived printer for a new quote, until it is restored", async () => {
+    resetPrintersFake([voron, prusa])
+    await archiveAt(1, "2026-09-03T08:00:00Z")
+
+    expect(await run(listQuotablePrinters)).toEqual([
+      { id: 2, model: "Prusa MK4S" }
+    ])
+
+    await run(restorePrinter({ id: 1 }))
+
+    expect(await run(listQuotablePrinters)).toEqual([
+      { id: 1, model: "Voron 2.4 350" },
+      { id: 2, model: "Prusa MK4S" }
+    ])
   })
 })

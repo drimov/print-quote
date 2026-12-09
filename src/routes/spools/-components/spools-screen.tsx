@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { formatCents, formatGrams } from "@/lib/format"
 import { unexpectedError } from "@/lib/messages"
 import { cn } from "@/lib/utils"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   EmptyPanel,
   ListPageHeader
@@ -25,12 +26,15 @@ import type {
 } from "@/services/spool.service"
 
 // Values the edit form opens with, by field id.
-function editValues(spool: SpoolView): Record<string, string> {
+function editValues(
+  spool: SpoolView,
+  currency: string
+): Record<string, string> {
   return {
     "f-mat": spool.material,
     "f-brand": spool.brand,
     "f-net": formatGrams(spool.netWeightGrams),
-    "f-price": formatCents(spool.purchasePriceCents),
+    "f-price": formatCents(spool.purchasePriceCents, currency),
     "f-th": formatGrams(spool.alertThresholdGrams)
   }
 }
@@ -53,6 +57,7 @@ export function SpoolsScreen({
   restoreSpool: (id: number) => Promise<void>
 }) {
   const router = useRouter()
+  const currency = useCurrency()
   const [spoolOpen, setSpoolOpen] = useState(false)
   const [editing, setEditing] = useState<SpoolView | null>(null)
   const [color, setColor] = useState(defaultSpoolColor)
@@ -74,7 +79,7 @@ export function SpoolsScreen({
     }
   }
 
-  const values = editing ? editValues(editing) : {}
+  const values = editing ? editValues(editing, currency) : {}
 
   return (
     <>
@@ -152,6 +157,7 @@ function SpoolCard({
   onArchive: () => void
   onWeigh: () => void
 }) {
+  const currency = useCurrency()
   return (
     <article className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3.5">
       <div className="flex items-center gap-2.5">
@@ -200,7 +206,7 @@ function SpoolCard({
         <span className="text-muted-foreground tabular-nums">
           {spool.pricePerKgCents === null
             ? "—"
-            : formatCents(spool.pricePerKgCents)}{" "}
+            : formatCents(spool.pricePerKgCents, currency)}{" "}
           le kg, alerte sous {formatGrams(spool.alertThresholdGrams)}
         </span>
         <span className="ml-auto flex flex-wrap gap-0.5">

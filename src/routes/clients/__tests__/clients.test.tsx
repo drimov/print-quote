@@ -9,6 +9,7 @@ import {
   fakeClientRows,
   resetClientsFake
 } from "@/data/clients.repository.fake"
+import { CurrencyProvider } from "@/routes/-components/currency"
 import { ClientDetailScreen } from "@/routes/clients/-components/client-detail-screen"
 import { ClientsScreen } from "@/routes/clients/-components/clients-screen"
 import {
@@ -48,16 +49,18 @@ const garage: NewClient = {
 const save = vi.fn((input: NewClient) => run(addClient(input)))
 const restore = vi.fn((id: number) => run(restoreClient(id)))
 
-async function renderClients() {
+async function renderClients(currency = "EUR") {
   const clients = await run(listClients)
   const archived = await run(listArchivedClients)
   return renderScreen(
-    <ClientsScreen
-      clients={clients}
-      archived={archived}
-      addClient={save}
-      restoreClient={restore}
-    />
+    <CurrencyProvider currency={currency}>
+      <ClientsScreen
+        clients={clients}
+        archived={archived}
+        addClient={save}
+        restoreClient={restore}
+      />
+    </CurrencyProvider>
   )
 }
 
@@ -99,6 +102,14 @@ describe("ClientsScreen", () => {
     expect(link.getAttribute("href")).toBe("/clients/1")
     expect(screen.getByText("commandes@tactical-lyon.fr")).toBeTruthy()
     expect(screen.getByText("0,00 €")).toBeTruthy()
+  })
+
+  it("shows the revenue in the currency of the settings", async () => {
+    await run(addClient(boutique))
+    await renderClients("CHF")
+
+    expect(screen.getByText("0,00 CHF")).toBeTruthy()
+    expect(screen.queryByText("0,00 €")).toBeNull()
   })
 
   it("opens the new client form", async () => {

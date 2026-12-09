@@ -11,6 +11,8 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { AppShell } from "@/routes/-components/app-shell"
+import { CurrencyProvider } from "@/routes/-components/currency"
+import { getCurrencyFn } from "@/services/settings.functions"
 
 import appCss from "@/styles.css?url"
 
@@ -25,21 +27,29 @@ export const Route = createRootRoute({
     ],
     links: [{ rel: "stylesheet", href: appCss }]
   }),
+  // The currency of the settings, for every amount of every screen; reloaded
+  // by router.invalidate() once the settings are saved.
+  loader: async () => ({ currency: await getCurrencyFn() }),
   shellComponent: RootDocument,
   component: RootLayout
 })
 
 function RootLayout() {
+  const { currency } = Route.useLoaderData()
   const pathname = useRouterState({
     select: (state) => state.location.pathname
   })
 
-  if (pagesWithoutShell.includes(pathname)) return <Outlet />
-
   return (
-    <AppShell>
-      <Outlet />
-    </AppShell>
+    <CurrencyProvider currency={currency}>
+      {pagesWithoutShell.includes(pathname) ? (
+        <Outlet />
+      ) : (
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      )}
+    </CurrencyProvider>
   )
 }
 

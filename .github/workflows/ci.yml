@@ -57,6 +57,9 @@ jobs:
         with:
           cache: true
       - run: vp exec playwright install --with-deps chromium
+      # Every page reads the settings (currency): the database is migrated before
+      # the servers start, not only in the e2e global setup that runs after them.
+      - run: vp run db:migrate
       - run: vp run test:e2e
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { Effect } from "effect"
+import { TestClock } from "effect/testing"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
@@ -8,15 +10,21 @@ import {
   fakeWearPartRows,
   resetPrintersFake
 } from "@/data/printers.repository.fake"
+import { CurrencyProvider } from "@/routes/-components/currency"
 import { PrintersScreen } from "@/routes/printers/-components/printers-screen"
 import {
   addPrinter,
   addWearPart,
+  archivePrinter,
   deleteWearPart,
+  listArchivedPrinters,
   listPrinters,
+  restorePrinter,
+  updatePrinter,
   updateWearPart,
   type NewPrinterInput,
   type PrinterInput,
+  type PrinterUpdate,
   type WearPartInput,
   type WearPartUpdate
 } from "@/services/printers.service"
@@ -59,17 +67,38 @@ const save = vi.fn((input: NewPrinterInput) => run(addPrinter(input)))
 const addPart = vi.fn((input: WearPartInput) => run(addWearPart(input)))
 const updatePart = vi.fn((input: WearPartUpdate) => run(updateWearPart(input)))
 const removePart = vi.fn((input: { id: number }) => run(deleteWearPart(input)))
+const edit = vi.fn((input: PrinterUpdate) => run(updatePrinter(input)))
+const archive = vi.fn((input: { id: number }) => run(archivePrinter(input)))
+const restore = vi.fn((input: { id: number }) => run(restorePrinter(input)))
 
-async function renderPrinters() {
+// The screen as the app shows it, under the currency of the settings.
+async function renderPrinters(currency = "EUR") {
   const printers = await run(listPrinters)
+  const archived = await run(listArchivedPrinters)
   return renderScreen(
-    <PrintersScreen
-      printers={printers}
-      addPrinter={save}
-      addWearPart={addPart}
-      updateWearPart={updatePart}
-      deleteWearPart={removePart}
-    />
+    <CurrencyProvider currency={currency}>
+      <PrintersScreen
+        printers={printers}
+        archived={archived}
+        addPrinter={save}
+        updatePrinter={edit}
+        archivePrinter={archive}
+        restorePrinter={restore}
+        addWearPart={addPart}
+        updateWearPart={updatePart}
+        deleteWearPart={removePart}
+      />
+    </CurrencyProvider>
+  )
+}
+
+// Archives a printer on September 3, 2026.
+function archiveOnSeptember3(id: number) {
+  return run(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-09-03T08:00:00Z"))
+      yield* archivePrinter({ id })
+    }).pipe(Effect.provide(TestClock.layer()))
   )
 }
 
@@ -116,7 +145,16 @@ const required = {
 
 beforeEach(() => {
   resetPrintersFake([voron], voronParts)
-  for (const mock of [save, addPart, updatePart, removePart]) mock.mockClear()
+  for (const mock of [
+    save,
+    addPart,
+    updatePart,
+    removePart,
+    edit,
+    archive,
+    restore
+  ])
+    mock.mockClear()
   vi.spyOn(toast, "success").mockClear()
   vi.spyOn(toast, "error").mockClear()
 })
@@ -167,6 +205,49 @@ describe("PrintersScreen", () => {
     ).toBeTruthy()
   })
 
+  it("gives the examples of invalid amounts in the currency of the settings", async () => {
+    await renderPrinters("CHF")
+
+    const form = await openForm()
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      (await form.findAllByText("Montant invalide, par exemple 1 200,00 CHF."))
+        .length
+    ).toBeGreaterThan(0)
+    expect(form.queryByText(/€/)).toBeNull()
+  })
+
+  it("gives the example of an invalid wear part price in the currency of the settings", async () => {
+    await renderPrinters("CHF")
+    const partForm = await openPartForm(
+      "Ajouter une pièce d’usure",
+      "Nouvelle pièce d’usure"
+    )
+
+    fill(partForm, { Pièce: "Buse", Prix: "abc", "Durée de vie": "480 h" })
+    fireEvent.click(partForm.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      await partForm.findByText("Montant invalide, par exemple 25,00 CHF.")
+    ).toBeTruthy()
+    expect(partForm.queryByText(/€/)).toBeNull()
+  })
+
+  it("gives the example of an invalid usual wear part price in the currency of the settings", async () => {
+    resetPrintersFake()
+    await renderPrinters("CHF")
+    const form = await openForm()
+
+    fill(form, { ...required, "Prix : Buse": "abc" })
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      (await form.findAllByText("Montant invalide, par exemple 25,00 CHF."))
+        .length
+    ).toBeGreaterThan(0)
+  })
+
   it("warns about a part close to its end of life and one to change, only them", async () => {
     resetPrintersFake(
       [
@@ -198,6 +279,20 @@ describe("PrintersScreen", () => {
     ).toEqual(["Buse à changer : 520 h sur 500 h, durée de vie dépassée."])
   })
 
+  it("shows the amounts in the currency of the settings", async () => {
+    await renderPrinters("CHF")
+
+    const voronCard = card("Voron 2.4 350")
+    expect(
+      (voronCard.getByLabelText("Prix d’achat") as HTMLInputElement).value
+    ).toBe("1 650,00 CHF")
+    expect(voronCard.getAllByRole("cell")[1]?.textContent).toBe("12,00 CHF")
+    expect(voronCard.getByText("0,28 CHF/h")).toBeTruthy()
+    expect(
+      voronCard.getByText(/: amortissement 0,19 CHF\/h \+ usure 0,09 CHF\/h$/)
+    ).toBeTruthy()
+  })
+
   it("invites to add a printer when there is none", async () => {
     resetPrintersFake()
     await renderPrinters()
@@ -209,11 +304,164 @@ describe("PrintersScreen", () => {
     ).toBeTruthy()
   })
 
-  it("opens the archives, empty until printers can be archived", async () => {
-    await renderPrinters()
+  describe("archives", () => {
+    it("archives a printer, then confirms: it leaves the list", async () => {
+      await renderPrinters()
 
-    fireEvent.click(screen.getByRole("button", { name: "Archives (0)" }))
-    expect(screen.getByRole("heading", { name: "Archives" })).toBeTruthy()
+      fireEvent.click(
+        card("Voron 2.4 350").getByRole("button", { name: "Archiver" })
+      )
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(
+          "Voron 2.4 350 archivée : elle n’est plus proposée pour un nouveau devis."
+        )
+      )
+      expect(archive).toHaveBeenCalledWith({ id: 1 })
+      await reload()
+      expect(
+        screen.queryByRole("heading", { name: "Voron 2.4 350" })
+      ).toBeNull()
+      expect(screen.getByRole("button", { name: "Archives (1)" })).toBeTruthy()
+    })
+
+    it("lists the archived printers, with their archiving day, out of the list", async () => {
+      resetPrintersFake([voron, { ...voron, model: "Prusa MK4S" }], voronParts)
+      await archiveOnSeptember3(1)
+      await renderPrinters()
+
+      expect(
+        screen.queryByRole("heading", { name: "Voron 2.4 350" })
+      ).toBeNull()
+      fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
+      const archives = within(
+        screen
+          .getByRole("heading", { name: "Archives" })
+          .closest("section") as HTMLElement
+      )
+      expect(archives.getByText("Voron 2.4 350")).toBeTruthy()
+      expect(archives.getByText("archivée le 3 sept.")).toBeTruthy()
+    })
+
+    it("restores an archived printer, then confirms: it comes back to the list", async () => {
+      await archiveOnSeptember3(1)
+      await renderPrinters()
+
+      fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
+      fireEvent.click(screen.getByRole("button", { name: "Restaurer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Voron 2.4 350 restaurée.")
+      )
+      expect(restore).toHaveBeenCalledWith({ id: 1 })
+      await reload()
+      expect(card("Voron 2.4 350").getByText("0,28 €/h")).toBeTruthy()
+      expect(screen.getByRole("button", { name: "Archives (0)" })).toBeTruthy()
+    })
+
+    it("shows the generic message when a printer cannot be archived", async () => {
+      archive.mockRejectedValueOnce(new Error("database down"))
+      await renderPrinters()
+
+      fireEvent.click(
+        card("Voron 2.4 350").getByRole("button", { name: "Archiver" })
+      )
+
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          "Une erreur inattendue est survenue."
+        )
+      )
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("edit printer form", () => {
+    async function openEditForm() {
+      fireEvent.click(
+        card("Voron 2.4 350").getByRole("button", { name: "Modifier" })
+      )
+      const dialog = await screen.findByRole("dialog")
+      expect(within(dialog).getByText("Modifier : Voron 2.4 350")).toBeTruthy()
+      return within(dialog)
+    }
+
+    it("edits the purchase price, filled with its values: the hourly depreciation is computed again", async () => {
+      await renderPrinters()
+      const form = await openEditForm()
+
+      const filled = [
+        "Modèle",
+        "Prix d’achat",
+        "Durée de vie",
+        "Puissance moyenne",
+        "Améliorations",
+        "Valeur de revente",
+        "Préchauffage"
+      ].map((label) => (form.getByLabelText(label) as HTMLInputElement).value)
+      expect(filled).toEqual([
+        "Voron 2.4 350",
+        "1 650,00 €",
+        "8 000 h",
+        "180 W",
+        "250,00 €",
+        "400,00 €",
+        "10 min"
+      ])
+      expect(form.queryByText("Pièces d’usure habituelles")).toBeNull()
+      fill(form, { "Prix d’achat": "2 050" })
+      fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Imprimante modifiée.")
+      )
+      expect(edit).toHaveBeenCalledWith({
+        id: 1,
+        ...voron,
+        purchasePriceCents: 205000
+      })
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+      await reload()
+      const voronCard = card("Voron 2.4 350")
+      expect(
+        (voronCard.getByLabelText("Prix d’achat") as HTMLInputElement).value
+      ).toBe("2 050,00 €")
+      expect(voronCard.getByText(/: amortissement 0,24 €\/h \+/)).toBeTruthy()
+    })
+
+    it("shows and reads the amounts in the currency of the settings", async () => {
+      await renderPrinters("CHF")
+      const form = await openEditForm()
+
+      expect(
+        (form.getByLabelText("Prix d’achat") as HTMLInputElement).value
+      ).toBe("1 650,00 CHF")
+      fill(form, { "Prix d’achat": "2 050,00 CHF" })
+      fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(edit).toHaveBeenCalledWith({
+          id: 1,
+          ...voron,
+          purchasePriceCents: 205000
+        })
+      )
+    })
+
+    it("refuses an empty model without saving", async () => {
+      await renderPrinters()
+      const form = await openEditForm()
+
+      fill(form, { Modèle: "" })
+      fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+      expect(
+        await form.findByText(
+          "Le modèle est obligatoire, 80 caractères au plus."
+        )
+      ).toBeTruthy()
+      expect(edit).not.toHaveBeenCalled()
+    })
   })
 
   describe("new printer form", () => {
@@ -234,7 +482,7 @@ describe("PrintersScreen", () => {
         expect(toast.success).toHaveBeenCalledWith("Imprimante ajoutée.")
       )
       expect(save).toHaveBeenCalledWith({ ...voron, wearParts: usualWearParts })
-      expect(fakePrinterRows()).toEqual([{ id: 1, ...voron }])
+      expect(fakePrinterRows()).toEqual([{ id: 1, ...voron, archivedAt: null }])
       expect(fakeWearPartRows()).toHaveLength(usualWearParts.length)
       await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     })

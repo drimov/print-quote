@@ -12,18 +12,20 @@ import {
 import {
   formatCents,
   formatMinutes,
+  formatRate,
   formatUsage,
   formatWholeNumber
 } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   InlineField,
   type FormFieldData
 } from "@/routes/-components/form-dialog"
 import type { PrinterView, WearPartView } from "@/services/printers.service"
 
-const perHour = (cents: number | null) =>
-  cents === null ? "—" : `${formatCents(cents)}/h`
+const perHour = (cents: number | null, currency: string) =>
+  cents === null ? "—" : formatRate(cents, currency)
 
 // Alert of a wear part close to its end of life or to change, null otherwise.
 function alertOf(part: WearPartView) {
@@ -38,24 +40,33 @@ function alertOf(part: WearPartView) {
 const headClass =
   "h-auto bg-muted px-2 py-2 text-xs font-semibold text-muted-foreground"
 
-// The saved values, shown read-only until editing comes (story 5); the wear
-// parts with their alerts; the hourly cost, depreciation plus wear.
+// The saved values, shown read-only (edited in the dialog "Modifier"); the
+// wear parts with their alerts; the hourly cost, depreciation plus wear.
 export function PrinterCard({
   printer,
+  onEdit,
+  onArchive,
   onAddPart,
   onEditPart,
   onDeletePart
 }: {
   printer: PrinterView
+  onEdit: () => void
+  onArchive: () => void
   onAddPart: () => void
   onEditPart: (part: WearPartView) => void
   onDeletePart: (part: WearPartView) => void
 }) {
+  const currency = useCurrency()
   const id = `p${printer.id}`
   const fields: FormFieldData[] = [
-    ["buy", "Prix d’achat", formatCents(printer.purchasePriceCents)],
-    ["up", "Améliorations", formatCents(printer.upgradesCents)],
-    ["resale", "Valeur de revente", formatCents(printer.resaleValueCents)],
+    ["buy", "Prix d’achat", formatCents(printer.purchasePriceCents, currency)],
+    ["up", "Améliorations", formatCents(printer.upgradesCents, currency)],
+    [
+      "resale",
+      "Valeur de revente",
+      formatCents(printer.resaleValueCents, currency)
+    ],
     ["life", "Durée de vie", formatMinutes(printer.lifetimeMinutes)],
     ["w", "Puissance moyenne", formatWholeNumber(printer.powerWatts, "W")],
     ["pre", "Préchauffage", formatWholeNumber(printer.preheatMinutes, "min")]
@@ -72,9 +83,27 @@ export function PrinterCard({
 
   return (
     <article className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-4 corner-cut">
-      <h2 className="min-w-0 font-heading text-lg font-bold break-words">
-        {printer.model}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="min-w-0 font-heading text-lg font-bold break-words">
+          {printer.model}
+        </h2>
+        <span className="flex shrink-0 gap-0.5">
+          <Button
+            variant="ghost"
+            className="h-9 px-3.5 font-semibold"
+            onClick={onEdit}
+          >
+            Modifier
+          </Button>
+          <Button
+            variant="ghost"
+            className="h-9 px-3.5 font-semibold"
+            onClick={onArchive}
+          >
+            Archiver
+          </Button>
+        </span>
+      </div>
       {fields.map((field) => (
         <InlineField key={field.id} field={field} />
       ))}
@@ -115,7 +144,7 @@ export function PrinterCard({
                     {part.name}
                   </TableCell>
                   <TableCell className="hidden px-2 py-2 text-right whitespace-nowrap md:table-cell">
-                    {formatCents(part.priceCents)}
+                    {formatCents(part.priceCents, currency)}
                   </TableCell>
                   <TableCell
                     className={cn(
@@ -161,10 +190,10 @@ export function PrinterCard({
       </Button>
       <p className="rounded-lg px-3 py-2.5 text-sm pei-plate">
         <b className="whitespace-nowrap tabular-nums">
-          {perHour(printer.hourlyCostCents)}
+          {perHour(printer.hourlyCostCents, currency)}
         </b>{" "}
-        : amortissement {perHour(printer.hourlyDepreciationCents)} + usure{" "}
-        {perHour(printer.hourlyWearCents)}
+        : amortissement {perHour(printer.hourlyDepreciationCents, currency)} +
+        usure {perHour(printer.hourlyWearCents, currency)}
       </p>
     </article>
   )
