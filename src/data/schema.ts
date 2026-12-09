@@ -13,6 +13,17 @@ export const settings = pgTable("settings", {
   printMinutesPerMonth: integer().notNull()
 })
 
+// The workshop's clients. An optional field left empty is null; the lengths
+// from INTENT.md are checked by the shared schema (clients.validator.ts).
+export const clients = pgTable("clients", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  company: text(),
+  contactLastName: text(),
+  contactFirstName: text(),
+  email: text().notNull(),
+  address: text()
+})
+
 // The printers of the workshop. Amounts in cents, durations in minutes, power
 // in watts. The model's 80 characters are checked by the form schema.
 export const printers = pgTable("printers", {

@@ -72,7 +72,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 ### Client
 
-- Société (facultative, 100 caractères au plus) ; nom et prénom du contact (facultatifs, 2 à 20 caractères chacun) ; au moins la société ou le nom du contact. Email (obligatoire, format email). Adresse (facultative).
+- Société (facultative, 100 caractères au plus) ; nom et prénom du contact (facultatifs, 2 à 20 caractères chacun) ; au moins la société ou le nom du contact. Email (obligatoire, format email, 254 caractères au plus). Adresse (facultative, 200 caractères au plus).
 - Un client se crée depuis la liste des clients ou depuis un nouveau devis.
 - Un client qui a des devis ne se supprime pas : il s'archive.
 - Les clients n'ont aucun accès à l'outil.

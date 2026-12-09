@@ -20,9 +20,9 @@ export type FormFieldData = {
   readOnly?: boolean
 }
 
-// Record form in a dialog. Without onSave, saving changes nothing yet: both
-// buttons close it. With onSave, "Enregistrer" calls it and the caller closes
-// the dialog once the record is saved.
+// Record form in a dialog. With `onSave`, "Enregistrer" calls it and the
+// caller closes the dialog; without it (screens still on fixtures), both
+// buttons close it.
 export function FormDialog({
   open,
   onOpenChange,
@@ -75,17 +75,19 @@ export function FormDialog({
   )
 }
 
-// Label on the left, input on the right; stacked on a phone. With onChange,
-// the input is controlled by `text`, and `error` shows under it.
+// Label on the left, input on the right; stacked on a phone. With `onChange`,
+// the input is controlled by `text` (or `field.value`); `error` shows under it.
 export function FormField({
   field,
+  type,
   text,
   onChange,
   error
 }: {
   field: FormFieldData
+  type?: React.HTMLInputTypeAttribute
   text?: string
-  onChange?: (text: string) => void
+  onChange?: (value: string) => void
   error?: string
 }) {
   const errorId = `${field.id}-error`
@@ -99,11 +101,12 @@ export function FormField({
       </Label>
       <Input
         id={field.id}
+        type={type}
         placeholder={field.placeholder}
         maxLength={field.maxLength}
         {...(onChange
           ? {
-              value: text ?? "",
+              value: text ?? field.value ?? "",
               onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
                 onChange(event.target.value)
             }
@@ -112,7 +115,7 @@ export function FormField({
         aria-describedby={error ? errorId : undefined}
       />
       {error && (
-        <p id={errorId} className="text-[13px] text-destructive md:col-span-2">
+        <p id={errorId} className="text-[13px] text-destructive md:col-start-2">
           {error}
         </p>
       )}
