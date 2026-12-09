@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { openPage, replayUpload } from "./helpers"
 import { createDraftQuote } from "./quotes"
 
 // One settings row for the whole app: the logo is uploaded, previewed, then
@@ -86,20 +86,10 @@ test("a logo form well over 1 Mo is refused before it is read", async ({
     })
   const call = await captured
   const replay = (size: number) =>
-    request.fetch(call.url(), {
-      method: "POST",
-      headers: {
-        origin: new URL(baseURL ?? "").origin,
-        "sec-fetch-site": "same-origin",
-        "x-tsr-serverfn": "true"
-      },
-      multipart: {
-        file: {
-          name: "logo.png",
-          mimeType: "image/png",
-          buffer: Buffer.alloc(size)
-        }
-      }
+    replayUpload(request, call, baseURL, {
+      name: "logo.png",
+      mimeType: "image/png",
+      buffer: Buffer.alloc(size)
     })
 
   expect((await replay(2 * 1024 * 1024)).status()).toBe(413)

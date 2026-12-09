@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { openPage, summaryRow } from "./helpers"
+import { openPage, replayUpload, summaryRow } from "./helpers"
 
 // The printers table is shared by the whole app: these tests run one after the
 // other, the first one before the G-code's printer is added.
@@ -72,22 +72,17 @@ test("a G-code form well over 50 Mo is refused before it is read", async ({
   request,
   baseURL
 }) => {
+  await openPage(page, "/quotes/new")
   const captured = page.waitForRequest((call) =>
     call.url().includes("/_serverFn/")
   )
-  await importSample(page)
+  await page.getByLabel("Fichier G-code").setInputFiles(sample)
   const call = await captured
   const replay = (buffer: Buffer) =>
-    request.fetch(call.url(), {
-      method: "POST",
-      headers: {
-        origin: new URL(baseURL ?? "").origin,
-        "sec-fetch-site": "same-origin",
-        "x-tsr-serverfn": "true"
-      },
-      multipart: {
-        file: { name: "big.gcode", mimeType: "text/plain", buffer }
-      }
+    replayUpload(request, call, baseURL, {
+      name: "big.gcode",
+      mimeType: "text/plain",
+      buffer
     })
 
   expect((await replay(Buffer.alloc(52 * 1024 * 1024))).status()).toBe(413)
