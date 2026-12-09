@@ -16,19 +16,27 @@ export type FormFieldData = {
   placeholder?: string
   // Longest accepted text, from INTENT.md.
   maxLength?: number
+  // Shown, not edited (a value whose editing comes in a later story).
+  readOnly?: boolean
 }
 
-// Record form in a dialog. Saving changes nothing yet: both buttons close it.
+// Record form in a dialog. Without onSave, saving changes nothing yet: both
+// buttons close it. With onSave, "Enregistrer" calls it and the caller closes
+// the dialog once the record is saved.
 export function FormDialog({
   open,
   onOpenChange,
   title,
-  children
+  children,
+  onSave,
+  saving = false
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
   children: React.ReactNode
+  onSave?: () => void
+  saving?: boolean
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -46,17 +54,41 @@ export function FormDialog({
           >
             Annuler
           </DialogClose>
-          <DialogClose render={<Button className="h-9 px-3.5 font-semibold" />}>
-            Enregistrer
-          </DialogClose>
+          {onSave ? (
+            <Button
+              className="h-9 px-3.5 font-semibold"
+              disabled={saving}
+              onClick={onSave}
+            >
+              Enregistrer
+            </Button>
+          ) : (
+            <DialogClose
+              render={<Button className="h-9 px-3.5 font-semibold" />}
+            >
+              Enregistrer
+            </DialogClose>
+          )}
         </div>
       </DialogContent>
     </Dialog>
   )
 }
 
-// Label on the left, input on the right; stacked on a phone.
-export function FormField({ field }: { field: FormFieldData }) {
+// Label on the left, input on the right; stacked on a phone. With onChange,
+// the input is controlled by `text`, and `error` shows under it.
+export function FormField({
+  field,
+  text,
+  onChange,
+  error
+}: {
+  field: FormFieldData
+  text?: string
+  onChange?: (text: string) => void
+  error?: string
+}) {
+  const errorId = `${field.id}-error`
   return (
     <div className="grid gap-1 text-sm md:grid-cols-[minmax(0,1fr)_190px] md:items-center md:gap-2">
       <Label
@@ -67,10 +99,23 @@ export function FormField({ field }: { field: FormFieldData }) {
       </Label>
       <Input
         id={field.id}
-        defaultValue={field.value}
         placeholder={field.placeholder}
         maxLength={field.maxLength}
+        {...(onChange
+          ? {
+              value: text ?? "",
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                onChange(event.target.value)
+            }
+          : { defaultValue: field.value })}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
       />
+      {error && (
+        <p id={errorId} className="text-[13px] text-destructive md:col-span-2">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -104,6 +149,7 @@ export function InlineField({
         id={field.id}
         defaultValue={field.value}
         maxLength={field.maxLength}
+        readOnly={field.readOnly}
         className="tabular-nums"
       />
     </div>
