@@ -1,0 +1,186 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c5d836b1-89db-4343-84af-0bf21caaed7d",
+  "prevIds": [
+    "1a81a6d9-fdcc-40c7-95d2-93aa742a33bb"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "wear_part_replacements"
+      ],
+      "writes": [
+        "s|tbl|public.wear_part_replacements",
+        "n|tbl|public.wear_part_replacements",
+        "e|tbl|public.wear_part_replacements",
+        "n|rel|public.wear_part_replacements",
+        "n|type|public.wear_part_replacements",
+        "n|rel|public.wear_part_replacements_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "wear_part_replacements"
+      ],
+      "writes": [
+        "s|fk|public.wear_part_replacements.wear_part_replacements_wearPartId_wear_parts_id_fkey",
+        "n|fk|public.wear_part_replacements.wear_part_replacements_wearPartId_wear_parts_id_fkey",
+        "e|fk|public.wear_part_replacements.wear_part_replacements_wearPartId_wear_parts_id_fkey",
+        "n|con|public.wear_part_replacements.wear_part_replacements_wearPartId_wear_parts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.wear_part_replacements",
+        "n|sch|public",
+        "n|tbl|public.wear_parts",
+        "n|sch|public",
+        "n|col|public.wear_part_replacements.wearPartId",
+        "n|col|public.wear_parts.id",
+        "e|uniqueness|public.wear_parts.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "wear_part_replacements",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_part_replacements",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "wear_part_replacements_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_part_replacements",
+        "name": "wearPartId",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_part_replacements",
+        "name": "replacedOn",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_part_replacements",
+        "name": "priceCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_part_replacements",
+        "name": "usedMinutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_part_replacements",
+        "name": "wear_part_replacements_wearPartId_wear_parts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "wearPartId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "wear_parts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_part_replacements",
+        "name": "wear_part_replacements_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

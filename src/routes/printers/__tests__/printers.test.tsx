@@ -19,12 +19,14 @@ import {
   deleteWearPart,
   listArchivedPrinters,
   listPrinters,
+  replaceWearPart,
   restorePrinter,
   updatePrinter,
   updateWearPart,
   type NewPrinterInput,
   type PrinterInput,
   type PrinterUpdate,
+  type ReplacementInput,
   type WearPartInput,
   type WearPartUpdate
 } from "@/services/printers.service"
@@ -67,6 +69,9 @@ const save = vi.fn((input: NewPrinterInput) => run(addPrinter(input)))
 const addPart = vi.fn((input: WearPartInput) => run(addWearPart(input)))
 const updatePart = vi.fn((input: WearPartUpdate) => run(updateWearPart(input)))
 const removePart = vi.fn((input: { id: number }) => run(deleteWearPart(input)))
+const replacePart = vi.fn((input: ReplacementInput) =>
+  run(replaceWearPart(input))
+)
 const edit = vi.fn((input: PrinterUpdate) => run(updatePrinter(input)))
 const archive = vi.fn((input: { id: number }) => run(archivePrinter(input)))
 const restore = vi.fn((input: { id: number }) => run(restorePrinter(input)))
@@ -87,6 +92,7 @@ async function renderPrinters(currency = "EUR") {
         addWearPart={addPart}
         updateWearPart={updatePart}
         deleteWearPart={removePart}
+        replaceWearPart={replacePart}
       />
     </CurrencyProvider>
   )
@@ -150,6 +156,7 @@ beforeEach(() => {
     addPart,
     updatePart,
     removePart,
+    replacePart,
     edit,
     archive,
     restore
@@ -729,5 +736,126 @@ describe("PrintersScreen", () => {
       )
     )
     expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  describe("replacement form", () => {
+    const note =
+      "Le compteur de la pièce repart de 0 h. Sa durée de vie réelle est recalculée avec les heures imprimées depuis le remplacement précédent."
+
+    afterEach(() => vi.useRealTimers())
+
+    it("notes a replacement, filled with today in Europe/Paris and the part's price, then confirms: the counter restarts from 0 h", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      vi.setSystemTime(new Date("2026-12-09T23:30:00Z"))
+      await renderPrinters()
+      const form = await openPartForm(
+        "Noter le remplacement de Buse",
+        "Remplacement : Buse"
+      )
+
+      expect(form.getByText(note)).toBeTruthy()
+      expect((form.getByLabelText("Date") as HTMLInputElement).value).toBe(
+        "2026-12-10"
+      )
+      expect((form.getByLabelText("Prix payé") as HTMLInputElement).value).toBe(
+        "12,00 €"
+      )
+      fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(
+          "Remplacement noté : compteur remis à 0 h."
+        )
+      )
+      expect(replacePart).toHaveBeenCalledWith({
+        wearPartId: 1,
+        replacedOn: "2026-12-10",
+        priceCents: 1200
+      })
+      await reload()
+      const voronCard = card("Voron 2.4 350")
+      expect(voronCard.getByText("0 / 480 h")).toBeTruthy()
+      expect(voronCard.queryByRole("status")).toBeNull()
+    })
+
+    it("sends the day and the price typed", async () => {
+      await renderPrinters()
+      const form = await openPartForm(
+        "Noter le remplacement de Plateau PEI",
+        "Remplacement : Plateau PEI"
+      )
+
+      fill(form, { Date: "2026-12-01", "Prix payé": "39,90" })
+      fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(replacePart).toHaveBeenCalledWith({
+          wearPartId: 2,
+          replacedOn: "2026-12-01",
+          priceCents: 3990
+        })
+      )
+    })
+
+    it.each([
+      ["Date", "", "Date invalide."],
+      ["Prix payé", "-1", "Le prix vaut 0 ou plus."],
+      ["Prix payé", "douze", "Montant invalide, par exemple 25,00 €."]
+    ])("refuses %s at %s without saving", async (label, value, message) => {
+      await renderPrinters()
+      const form = await openPartForm(
+        "Noter le remplacement de Buse",
+        "Remplacement : Buse"
+      )
+
+      fill(form, { [label]: value })
+      fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+      expect(await form.findByText(message)).toBeTruthy()
+      expect(replacePart).not.toHaveBeenCalled()
+    })
+
+    it("shows the generic message when a replacement cannot be saved", async () => {
+      replacePart.mockRejectedValueOnce(
+        new Error("Une erreur inattendue est survenue.")
+      )
+      await renderPrinters()
+      const form = await openPartForm(
+        "Noter le remplacement de Buse",
+        "Remplacement : Buse"
+      )
+
+      fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          "Une erreur inattendue est survenue."
+        )
+      )
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+  })
+
+  it("shows the real average lifetime of a part after several replacements", async () => {
+    resetPrintersFake(
+      [voron],
+      [{ printerId: 1, ...part("Buse", 12, 480, 320) }, ...voronParts.slice(1)],
+      [hours(500), hours(300), hours(400)].map((usedMinutes) => ({
+        wearPartId: 1,
+        replacedOn: "2026-12-09",
+        priceCents: 1200,
+        usedMinutes
+      }))
+    )
+    await renderPrinters()
+
+    const voronCard = card("Voron 2.4 350")
+    expect(voronCard.getByText("320 / 350 h")).toBeTruthy()
+    expect(voronCard.getByRole("status").textContent).toBe(
+      "Buse à changer dans environ 30 h (320 h sur 350 h)."
+    )
+    expect(
+      voronCard.getByText(/: amortissement 0,19 €\/h \+ usure 0,10 €\/h$/)
+    ).toBeTruthy()
   })
 })

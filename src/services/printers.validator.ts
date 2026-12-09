@@ -1,7 +1,7 @@
 import { createInsertSchema } from "drizzle-orm/effect-schema"
 import { Schema, Struct } from "effect"
 
-import { printers, wearParts } from "@/data/schema"
+import { printers, wearPartReplacements, wearParts } from "@/data/schema"
 import type { CheckResult } from "@/services/settings.validator"
 
 const greaterThanZero = (message: string) => (schema: Schema.Number) =>
@@ -138,6 +138,79 @@ export function checkPrinter(input: unknown): CheckResult<PrinterFields> {
     const field = (
       typeof key === "object" ? key.key : key
     ) as keyof PrinterFields
+    errors[field] ??= issue.message
+  }
+  return { ok: false, errors }
+}
+
+// A day of the calendar, as "2026-12-09" (an <input type="date">): checked as a
+// real date, so "2026-02-30" is refused.
+const isCalendarDay = Schema.makeFilter<string>(
+  (text) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
+    if (!match) return false
+    const [year, month, day] = match.slice(1).map(Number) as [
+      number,
+      number,
+      number
+    ]
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+    const daysInMonth = [
+      31,
+      leap ? 29 : 28,
+      31,
+      30,
+      31,
+      30,
+      31,
+      31,
+      30,
+      31,
+      30,
+      31
+    ]
+    const lastDay = daysInMonth[month - 1]
+    return lastDay !== undefined && day >= 1 && day <= lastDay
+  },
+  { message: "Date invalide." }
+)
+
+// A replacement of a wear part, from its table (INTENT.md, Imprimante: date and
+// price): a real day, a price paid of 0 or more as a part's price. The hours
+// done are the part's counter, read when the replacement is saved.
+export const wearPartReplacementSchema = createInsertSchema(
+  wearPartReplacements,
+  {
+    replacedOn: (schema) => schema.check(isCalendarDay),
+    priceCents: atLeastZero("Le prix vaut 0 ou plus.")
+  }
+).mapFields(Struct.omit(["usedMinutes"]))
+
+export const wearPartReplacementValidator = Schema.toStandardSchemaV1(
+  wearPartReplacementSchema
+)
+
+// What the replacement form enters: the day and the price paid.
+export const wearPartReplacementFieldsSchema =
+  wearPartReplacementSchema.mapFields(Struct.omit(["wearPartId"]))
+
+export type ReplacementFields = typeof wearPartReplacementFieldsSchema.Type
+
+// Checks the replacement form before sending it: the message of each refused field.
+export function checkWearPartReplacement(
+  input: unknown
+): CheckResult<ReplacementFields> {
+  const result = Schema.toStandardSchemaV1(wearPartReplacementFieldsSchema)[
+    "~standard"
+  ].validate(input)
+  if (result instanceof Promise) throw new Error("Unexpected async schema")
+  if (!result.issues) return { ok: true, value: result.value }
+  const errors: Partial<Record<keyof ReplacementFields, string>> = {}
+  for (const issue of result.issues) {
+    const key = issue.path?.[0]
+    const field = (
+      typeof key === "object" ? key.key : key
+    ) as keyof ReplacementFields
     errors[field] ??= issue.message
   }
   return { ok: false, errors }
