@@ -39,6 +39,7 @@ import {
   type EditQuoteLine,
   type SetLineMinutes
 } from "@/routes/quotes/-components/quote-line-panel"
+import type { QuotePdf } from "@/services/quote-pdf.service"
 import type {
   QuoteChoices,
   QuoteView,
@@ -89,6 +90,7 @@ function shortageText({
 
 export function QuoteDetailScreen({
   quote,
+  pdf,
   choices,
   adjustQuote,
   editQuote,
@@ -96,6 +98,8 @@ export function QuoteDetailScreen({
   setLineMinutes
 }: {
   quote: QuoteView
+  // What the PDF shows, prepared by the server without any cost.
+  pdf: QuotePdf
   choices: QuoteChoices
   adjustQuote: AdjustQuote
   editQuote: EditQuote
@@ -366,7 +370,12 @@ export function QuoteDetailScreen({
       )}
 
       <EmailDialog quote={quote} open={dialog === "email"} onClose={close} />
-      <PdfDialog quote={quote} open={dialog === "pdf"} onClose={close} />
+      <PdfDialog
+        quoteNumber={quote.quoteNumber}
+        pdf={pdf}
+        open={dialog === "pdf"}
+        onClose={close}
+      />
     </>
   )
 }

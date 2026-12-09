@@ -37,6 +37,8 @@ export default defineConfig({
     {
       name: "production",
       testMatch: "**/production.spec.ts",
+      // Its PDF test creates a quote, and so a client.
+      dependencies: ["empty-tables"],
       use: { baseURL: prodURL }
     }
   ],

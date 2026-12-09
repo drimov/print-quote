@@ -32,6 +32,7 @@ import { formatCents } from "@/lib/format"
 import { labels } from "@/lib/labels"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+import { getQuotePdf } from "@/services/quote-pdf.service"
 import {
   adjustQuote,
   createQuote,
@@ -205,6 +206,7 @@ async function renderQuote(quote?: QuoteView) {
   return renderScreen(
     <QuoteDetailScreen
       quote={quote ?? (await readQuote())}
+      pdf={(await run(getQuotePdf(number)))!}
       choices={choices}
       adjustQuote={adjustQuoteFn}
       editQuote={editQuoteFn}
@@ -344,6 +346,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     await renderScreen(
       <QuoteDetailScreen
         quote={await readQuote()}
+        pdf={(await run(getQuotePdf(number)))!}
         choices={{
           ...choices,
           spools: choices.spools.filter((each) => each.id !== 1)
@@ -366,6 +369,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     await renderScreen(
       <QuoteDetailScreen
         quote={await readQuote()}
+        pdf={(await run(getQuotePdf(number)))!}
         choices={{
           ...choices,
           printers: choices.printers.filter((each) => each.id !== 1)
@@ -386,12 +390,14 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
   it("keeps the minutes typed but not saved when the spool is saved", async () => {
     const choices: QuoteChoices = await run(listQuoteChoices)
     const first = await readQuote()
+    const pdf = (await run(getQuotePdf(number)))!
     // The quote is read again after a save, as the router does.
     function Reloading() {
       const [quote, setQuote] = useState(first)
       return (
         <QuoteDetailScreen
           quote={quote}
+          pdf={pdf}
           choices={choices}
           adjustQuote={adjustQuoteFn}
           editQuote={editQuoteFn}
