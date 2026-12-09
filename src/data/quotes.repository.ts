@@ -78,16 +78,22 @@ export type QuoteAdjustments = Pick<
   | "leadTimeBusinessDays"
 >
 
-// Sets the adjustments of a quote.
+// Sets the adjustments of a quote, only while it is a draft, in one statement;
+// says whether a quote was updated.
 export const updateQuoteAdjustments = (
   id: number,
   adjustments: QuoteAdjustments
-): Effect.Effect<void, never, Database> =>
+): Effect.Effect<boolean, never, Database> =>
   Effect.gen(function* () {
     const db = yield* Database
-    yield* Effect.promise(() =>
-      db.update(quotes).set(adjustments).where(eq(quotes.id, id))
+    const updated = yield* Effect.promise(() =>
+      db
+        .update(quotes)
+        .set(adjustments)
+        .where(and(eq(quotes.id, id), eq(quotes.status, "draft")))
+        .returning({ id: quotes.id })
     )
+    return updated.length > 0
   })
 
 // These quotes with their lines, read in one query, in the order given.
