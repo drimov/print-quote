@@ -1147,3 +1147,7 @@ const cancelExpired = Effect.gen(function* () {
   const { day, now } = yield* today
   yield* cancelExpiredQuotes(day, now)
 })
+
+// The dashboard (story 35) cancels the expired quotes before following the
+// sent ones, and reads their end of validity as the quote's screen does.
+export { addDays, cancelExpired }

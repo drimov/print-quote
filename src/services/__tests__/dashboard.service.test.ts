@@ -12,10 +12,12 @@ import {
   addSlicedFile,
   resetSlicedFilesFake
 } from "@/data/sliced-file.repository.fake"
+import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import {
   acceptedWithoutDate,
   dashboardAt,
   dashboardSettings,
+  dashboardSpool,
   decidedQuote,
   line
 } from "@/services/__tests__/dashboard-fixtures"
@@ -42,6 +44,15 @@ vi.mock(
   "@/data/sliced-file.repository",
   () => import("@/data/sliced-file.repository.fake")
 )
+vi.mock(
+  "@/data/prints.repository",
+  () => import("@/data/prints.repository.fake")
+)
+vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
+vi.mock(
+  "@/data/printers.repository",
+  () => import("@/data/printers.repository.fake")
+)
 
 import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
 
@@ -66,6 +77,7 @@ beforeEach(async () => {
   resetClientsFake()
   resetProductsFake()
   resetSlicedFilesFake()
+  resetSpoolsFake([dashboardSpool()])
   resetSettingsFake(dashboardSettings())
   garage = await company("Garage Moreau")
 })
