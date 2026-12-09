@@ -143,3 +143,38 @@ export function formatFactor(hundredths: number) {
 export function parseFactor(text: string): number | undefined {
   return parseScaled(text.replace(/^\s*[×x]/i, ""), 2)
 }
+
+const twoDecimals = new Intl.NumberFormat("fr-FR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+})
+
+// A value read in a G-code, kept in hundredths: 1665, "g" → "16,65 g"
+export function formatHundredths(hundredths: number, unit: string) {
+  return `${plainSpaces(twoDecimals.format(hundredths / 100))} ${unit}`
+}
+
+// A print time in seconds: 4375 → "1 h 12 min 55 s", 725 → "12 min 5 s"
+export function formatDuration(seconds: number) {
+  const parts = [
+    [Math.floor(seconds / 3600), "h"],
+    [Math.floor((seconds % 3600) / 60), "min"],
+    [seconds % 60, "s"]
+  ] as const
+  const shown = parts
+    .filter(([value]) => value > 0)
+    .map(
+      ([value, unit]) => `${plainSpaces(wholeNumbers.format(value))} ${unit}`
+    )
+  return shown.length === 0 ? "0 s" : shown.join(" ")
+}
+
+const layerHeights = new Intl.NumberFormat("fr-FR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 3
+})
+
+// A layer height in micrometers: 200 → "0,20 mm", 75 → "0,075 mm"
+export function formatLayerHeight(microns: number) {
+  return `${layerHeights.format(microns / 1000)} mm`
+}

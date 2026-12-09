@@ -1,0 +1,23 @@
+CREATE TABLE "sliced_files" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "sliced_files_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"fileName" text NOT NULL,
+	"slicer" text NOT NULL,
+	"partName" text NOT NULL,
+	"copies" integer NOT NULL,
+	"filamentHundredthsMm" integer NOT NULL,
+	"filamentHundredthsCm3" integer NOT NULL,
+	"filamentHundredthsGrams" integer NOT NULL,
+	"printSeconds" integer NOT NULL,
+	"material" text NOT NULL,
+	"brand" text NOT NULL,
+	"colorCode" text NOT NULL,
+	"diameterHundredthsMm" integer NOT NULL,
+	"densityThousandths" integer NOT NULL,
+	"printerModel" text NOT NULL,
+	"supportsEnabled" boolean NOT NULL,
+	"supportType" text NOT NULL,
+	"layerHeightMicrons" integer NOT NULL,
+	"infillPercent" integer NOT NULL,
+	"wallLoops" integer NOT NULL,
+	"thumbnail" text
+);

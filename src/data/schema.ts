@@ -108,3 +108,33 @@ export const weighings = pgTable("weighings", {
   emptySpoolGrams: integer().notNull(),
   weighedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 })
+
+// A G-code imported from OrcaSlicer: the values read in it and its largest
+// thumbnail, never the file itself (INTENT.md, Fichier tranché). Each value is a
+// whole number at the scale the slicer writes it: filament in hundredths of mm,
+// cm³ and g, print time in seconds, diameter in hundredths of mm, density in
+// thousandths of g/cm³, layer height in µm. The thumbnail is a data URL, null
+// when the G-code has none.
+export const slicedFiles = pgTable("sliced_files", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  fileName: text().notNull(),
+  slicer: text().notNull(),
+  partName: text().notNull(),
+  copies: integer().notNull(),
+  filamentHundredthsMm: integer().notNull(),
+  filamentHundredthsCm3: integer().notNull(),
+  filamentHundredthsGrams: integer().notNull(),
+  printSeconds: integer().notNull(),
+  material: text().notNull(),
+  brand: text().notNull(),
+  colorCode: text().notNull(),
+  diameterHundredthsMm: integer().notNull(),
+  densityThousandths: integer().notNull(),
+  printerModel: text().notNull(),
+  supportsEnabled: boolean().notNull(),
+  supportType: text().notNull(),
+  layerHeightMicrons: integer().notNull(),
+  infillPercent: integer().notNull(),
+  wallLoops: integer().notNull(),
+  thumbnail: text()
+})
