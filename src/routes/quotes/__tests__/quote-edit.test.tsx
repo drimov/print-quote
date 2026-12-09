@@ -369,6 +369,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     await renderScreen(
       <QuoteDetailScreen
         quote={await readQuote()}
+        pdf={(await run(getQuotePdf(number)))!}
         choices={{
           ...choices,
           printers: choices.printers.filter((each) => each.id !== 1)
@@ -389,12 +390,14 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
   it("keeps the minutes typed but not saved when the spool is saved", async () => {
     const choices: QuoteChoices = await run(listQuoteChoices)
     const first = await readQuote()
+    const pdf = (await run(getQuotePdf(number)))!
     // The quote is read again after a save, as the router does.
     function Reloading() {
       const [quote, setQuote] = useState(first)
       return (
         <QuoteDetailScreen
           quote={quote}
+          pdf={pdf}
           choices={choices}
           adjustQuote={adjustQuoteFn}
           editQuote={editQuoteFn}
