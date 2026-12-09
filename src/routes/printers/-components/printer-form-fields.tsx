@@ -97,7 +97,7 @@ export function readPrinterForm(texts: PrinterTexts, currency: string) {
     if (value === undefined) errors[name] = message
     return value ?? 0
   }
-  const amount = "Montant invalide, par exemple 1 200 €."
+  const amount = `Montant invalide, par exemple ${formatCents(120000, currency)}.`
   const values = {
     model: texts.model.trim(),
     purchasePriceCents: read(

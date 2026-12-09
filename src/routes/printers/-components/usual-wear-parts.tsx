@@ -46,7 +46,7 @@ export function readUsualParts(
     const lifetimeMinutes = parseMinutes(row.lifetime)
     const errors: UsualPartTexts["errors"] = {}
     if (priceCents === undefined)
-      errors.price = "Montant invalide, par exemple 25 €."
+      errors.price = `Montant invalide, par exemple ${formatCents(2500, currency)}.`
     if (lifetimeMinutes === undefined)
       errors.lifetime = "Durée invalide, par exemple 2 000 h."
     if (priceCents !== undefined && lifetimeMinutes !== undefined) {

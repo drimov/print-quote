@@ -205,6 +205,49 @@ describe("PrintersScreen", () => {
     ).toBeTruthy()
   })
 
+  it("gives the examples of invalid amounts in the currency of the settings", async () => {
+    await renderPrinters("CHF")
+
+    const form = await openForm()
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      (await form.findAllByText("Montant invalide, par exemple 1 200,00 CHF."))
+        .length
+    ).toBeGreaterThan(0)
+    expect(form.queryByText(/€/)).toBeNull()
+  })
+
+  it("gives the example of an invalid wear part price in the currency of the settings", async () => {
+    await renderPrinters("CHF")
+    const partForm = await openPartForm(
+      "Ajouter une pièce d’usure",
+      "Nouvelle pièce d’usure"
+    )
+
+    fill(partForm, { Pièce: "Buse", Prix: "abc", "Durée de vie": "480 h" })
+    fireEvent.click(partForm.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      await partForm.findByText("Montant invalide, par exemple 25,00 CHF.")
+    ).toBeTruthy()
+    expect(partForm.queryByText(/€/)).toBeNull()
+  })
+
+  it("gives the example of an invalid usual wear part price in the currency of the settings", async () => {
+    resetPrintersFake()
+    await renderPrinters("CHF")
+    const form = await openForm()
+
+    fill(form, { ...required, "Prix : Buse": "abc" })
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      (await form.findAllByText("Montant invalide, par exemple 25,00 CHF."))
+        .length
+    ).toBeGreaterThan(0)
+  })
+
   it("warns about a part close to its end of life and one to change, only them", async () => {
     resetPrintersFake(
       [
