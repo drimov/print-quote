@@ -184,6 +184,30 @@ describe("PrintersScreen", () => {
     expect(form.queryByText(/€/)).toBeNull()
   })
 
+  it("gives the example of an invalid wear part price in the currency of the settings", async () => {
+    await renderPrinters("CHF")
+
+    const usual = await openForm()
+    fill(usual, { "Prix : Buse": "abc" })
+    fireEvent.click(usual.getByRole("button", { name: "Enregistrer" }))
+    expect(
+      (await usual.findAllByText("Montant invalide, par exemple 25,00 CHF."))
+        .length
+    ).toBeGreaterThan(0)
+    fireEvent.click(usual.getByRole("button", { name: "Annuler" }))
+
+    const form = await openPartForm(
+      "Ajouter une pièce d’usure",
+      "Nouvelle pièce d’usure"
+    )
+    fill(form, { Pièce: "Buse", Prix: "abc", "Durée de vie": "480 h" })
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+    expect(
+      await form.findByText("Montant invalide, par exemple 25,00 CHF.")
+    ).toBeTruthy()
+    expect(form.queryByText(/€/)).toBeNull()
+  })
+
   it("warns about a part close to its end of life and one to change, only them", async () => {
     resetPrintersFake(
       [
