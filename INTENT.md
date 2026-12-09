@@ -211,7 +211,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 | Objet                 | subject             |
 | Marque                | brand               |
 | Réglages d'impression | printSettings       |
-| Minutes par défaut    | defaultMinutes      |
+| Minutes préremplies   | defaultMinutes      |
 
 ## Contraintes
 
@@ -240,7 +240,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - Un fichier de plus de 50 Mo est refusé avec un message.
 - Avec une bobine de densité différente de celle du profil, le poids est recalculé depuis le volume.
 - La bobine est choisie seule quand matériau, marque et code couleur correspondent ; avec seulement le matériau et la marque, l'imprimeur choisit parmi ces bobines ou crée la bobine ; l'imprimante est reconnue par modèle.
-- Sans bobine correspondante, « Créer la bobine » ouvre une fiche préremplie avec le matériau, la marque et le code couleur du G-code ; un nouveau G-code avec le même matériau, la même marque et le même code couleur la retrouve.
+- Sans bobine de ce matériau et de cette marque, « Créer la bobine » ouvre une fiche préremplie avec le matériau, la marque et le code couleur du G-code ; un nouveau G-code avec le même matériau, la même marque et le même code couleur la retrouve.
 - Une bobine dont le stock ne suffit pas pour la quantité affiche une icône d'avertissement, dont le détail s'affiche au survol ou au toucher.
 - La désignation et l'objet d'un nouveau devis sont préremplis avec le nom de la pièce lu dans le G-code.
 - Les supports et les réglages d'impression (hauteur de couche, remplissage, parois) lus dans le G-code s'affichent.
