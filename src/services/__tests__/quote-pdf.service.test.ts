@@ -123,6 +123,7 @@ const quote: QuoteView = {
   stockShortages: [],
   replacement: null,
   settingsChanged: false,
+  sentPdfHeader: null,
   subtotalCents: 17660,
   rushSurchargeCents: 0,
   discountCents: 0,
