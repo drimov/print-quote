@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { openPage, summary } from "./helpers"
 import { createDraftQuote } from "./quotes"
 
 // The quote is created by the first test and previewed by the next ones: they
@@ -13,7 +13,6 @@ test.describe.configure({ mode: "serial" })
 const run = Date.now()
 let quoteNumber = ""
 
-const summary = (page: Page) => page.getByRole("complementary")
 // The white paper of the preview: what the client receives.
 const paper = (page: Page) => page.getByRole("dialog").getByRole("article")
 

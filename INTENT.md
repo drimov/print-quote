@@ -138,6 +138,7 @@ Brouillon → Envoyé → Accepté, Refusé ou Annulé.
 ### Impression
 
 - Sur un devis accepté, l'imprimeur enregistre chaque impression : date, ligne, bobine utilisée, poids réel, réussie ou ratée. Le poids est déduit de la bobine ; une impression ratée se déduit aussi et compte dans le coût des impressions ratées.
+- Le poids réel d'une impression, en grammes entiers, est supérieur à 0.
 - Une impression enregistrée par erreur se supprime : son poids revient sur la bobine.
 - Les heures imprimées font avancer l'usage des pièces d'usure de l'imprimante.
 

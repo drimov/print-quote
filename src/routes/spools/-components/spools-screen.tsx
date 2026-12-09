@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { formatCents, formatGrams } from "@/lib/format"
+import type { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
 import { cn } from "@/lib/utils"
 import { useCurrency } from "@/routes/-components/currency"
@@ -18,6 +19,7 @@ import {
   spoolPalette
 } from "@/routes/-components/spool-form-dialog"
 import { WeighSpoolDialog } from "@/routes/spools/-components/weigh-spool-dialog"
+import type { Result } from "@/services/result"
 import type {
   ArchivedSpoolView,
   SpoolInput,
@@ -52,7 +54,10 @@ export function SpoolsScreen({
   archived: ArchivedSpoolView[]
   addSpool: (input: SpoolInput) => Promise<void>
   weighSpool: (input: WeighingInput) => Promise<void>
-  updateSpool: (id: number, input: SpoolInput) => Promise<void>
+  updateSpool: (
+    id: number,
+    input: SpoolInput
+  ) => Promise<Result<void, keyof typeof labels.errors>>
   archiveSpool: (id: number) => Promise<void>
   restoreSpool: (id: number) => Promise<void>
 }) {

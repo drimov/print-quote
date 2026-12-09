@@ -22,7 +22,10 @@ import {
 
 vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
 
-import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+import {
+  runOnFakes as run,
+  runResultOnFakes as runResult
+} from "@/services/__tests__/run-on-fakes"
 
 const spool = (
   id: number,
@@ -54,7 +57,7 @@ const stock = [
 const save = vi.fn((input: SpoolInput) => run(addSpool(input)))
 const weigh = vi.fn((input: WeighingInput) => run(weighSpool(input)))
 const update = vi.fn((id: number, input: SpoolInput) =>
-  run(updateSpool(id, input))
+  runResult(updateSpool(id, input))
 )
 const archive = vi.fn((id: number) =>
   run(
@@ -399,6 +402,28 @@ describe("SpoolsScreen", () => {
         "24,50 € le kg, alerte sous 150 g"
       )
     ).toBeTruthy()
+  })
+
+  it("refuses to save a spool archived meanwhile, and says why", async () => {
+    vi.spyOn(toast, "error").mockClear()
+    await renderSpools()
+    await archive(2)
+
+    fireEvent.click(
+      card("ABS Artillery turquoise").getByRole("button", { name: "Modifier" })
+    )
+    expect(
+      await screen.findByText("Modifier : ABS Artillery turquoise")
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }))
+
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Cette bobine est archivée : choisissez une bobine en service."
+      )
+    )
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(screen.getByRole("dialog")).toBeTruthy()
   })
 
   it("keeps an empty spool in the stock while it is not archived", async () => {
