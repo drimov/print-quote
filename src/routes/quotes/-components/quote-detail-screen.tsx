@@ -77,6 +77,12 @@ export type DecideQuote = (
   decision: QuoteDecision
 ) => Promise<Result<{ month: string }, keyof typeof labels.errors>>
 
+// Recalculates a draft with the settings of the moment (recalculateQuoteFn):
+// nothing, or the tag of its error.
+export type RecalculateQuote = (
+  number: string
+) => Promise<Result<void, keyof typeof labels.errors>>
+
 // The actions of each status; recording a print comes with story 31.
 const actionsByStatus: Record<QuoteView["status"], Action[]> = {
   draft: [
@@ -132,7 +138,8 @@ export function QuoteDetailScreen({
   setLineMinutes,
   sendQuote,
   decideQuote,
-  reviseQuote
+  reviseQuote,
+  recalculateQuote
 }: {
   quote: QuoteView
   // The line to open first, the one just added; the first line otherwise.
@@ -147,6 +154,7 @@ export function QuoteDetailScreen({
   sendQuote: SendQuote
   decideQuote: DecideQuote
   reviseQuote: ReviseQuote
+  recalculateQuote: RecalculateQuote
 }) {
   const currency = useCurrency()
   const router = useRouter()
@@ -206,6 +214,22 @@ export function QuoteDetailScreen({
     }
   }
 
+  // « Recalculer »: the draft takes the settings of the moment.
+  async function recalculate() {
+    setRunning(true)
+    try {
+      const recalculated = await recalculateQuote(quote.quoteNumber)
+      if (recalculated.ok)
+        toast.success("Brouillon recalculé avec les réglages actuels.")
+      else toast.error(labels.errors[recalculated.error])
+      await router.invalidate()
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setRunning(false)
+    }
+  }
+
   // Opens the dialog of an action, marks the answer of the client, or
   // modifies the sent quote.
   const runAction = (action: Action) => {
@@ -214,7 +238,14 @@ export function QuoteDetailScreen({
     else if (action.revise) void revise()
   }
   const primaryAction = actionsByStatus[quote.status][0]
-  const warnings = quote.stockShortages.map(shortageText)
+  const stockWarnings = quote.stockShortages.map(shortageText)
+  // The bar below `lg` gathers every warning of the quote (prototype).
+  const warnings = [
+    ...stockWarnings,
+    ...(quote.settingsChanged
+      ? ["Réglages modifiés depuis le calcul : à recalculer."]
+      : [])
+  ]
   const realMargin = orDash(
     quote.realMarginPercent === null
       ? null
@@ -305,7 +336,24 @@ export function QuoteDetailScreen({
         </output>
       )}
 
-      {warnings.map((warning) => (
+      {quote.settingsChanged && (
+        <output className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-status-draft bg-status-draft/10 px-3 py-2.5">
+          <span className="min-w-0 font-semibold">
+            Réglages modifiés depuis le calcul de ce brouillon.
+          </span>
+          <Button
+            variant="outline"
+            size="lg"
+            className="bg-card font-semibold"
+            disabled={running}
+            onClick={() => void recalculate()}
+          >
+            Recalculer
+          </Button>
+        </output>
+      )}
+
+      {stockWarnings.map((warning) => (
         <output
           key={warning}
           className="block rounded-lg border border-status-declined bg-status-declined/10 px-3 py-2.5 font-semibold text-status-declined"

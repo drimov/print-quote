@@ -11,6 +11,7 @@ import {
   editQuoteLineFn,
   getQuoteFn,
   listQuoteChoicesFn,
+  recalculateQuoteFn,
   reviseQuoteFn,
   setLineMinutesFn
 } from "@/services/quotes.functions"
@@ -58,6 +59,7 @@ function QuoteDetail() {
       sendQuote={sendQuote}
       reviseQuote={reviseQuote}
       decideQuote={decideQuote}
+      recalculateQuote={recalculateQuote}
     />
   )
 }
@@ -86,3 +88,5 @@ const sendQuote = (number: string, email: QuoteEmailFields) =>
 const reviseQuote = (number: string) => reviseQuoteFn({ data: { number } })
 const decideQuote = (number: string, decision: QuoteDecision) =>
   decideQuoteFn({ data: { number, decision } })
+const recalculateQuote = (number: string) =>
+  recalculateQuoteFn({ data: { number } })

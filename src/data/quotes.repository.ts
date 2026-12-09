@@ -358,3 +358,33 @@ export const markQuoteDecided = (
     )
     return updated.length > 0
   })
+
+// The columns of a line a recalculation sets, with the line's id.
+export type RepricedLine = { id: number } & Partial<NewQuoteLine>
+
+// Sets the given columns of the lines of a quote, only while it is a draft,
+// in one transaction; says whether the quote was still a draft.
+export const repriceQuoteLines = (
+  quoteId: number,
+  lines: readonly RepricedLine[]
+): Effect.Effect<boolean, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    return yield* Effect.promise(() =>
+      db.transaction(async (tx) => {
+        // The quote stays a draft until its lines are set.
+        const [draft] = await tx
+          .select({ id: quotes.id })
+          .from(quotes)
+          .where(and(eq(quotes.id, quoteId), eq(quotes.status, "draft")))
+          .for("update")
+        if (!draft) return false
+        for (const { id, ...changes } of lines)
+          await tx
+            .update(quoteLines)
+            .set(changes)
+            .where(and(eq(quoteLines.id, id), eq(quoteLines.quoteId, quoteId)))
+        return true
+      })
+    )
+  })

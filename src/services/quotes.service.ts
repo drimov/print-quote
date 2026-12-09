@@ -13,6 +13,7 @@ import {
   updateQuoteDetails,
   updateQuoteLine,
   replaceSentQuote,
+  repriceQuoteLines,
   type NewQuoteLine,
   type Quote,
   type QuoteDecision,
@@ -168,6 +169,9 @@ export type QuoteView = QuoteFigures & {
   // A quote modified after it was sent: the day it was cancelled and the
   // number of the draft that replaces it; null for any other quote.
   replacement: QuoteReplacement | null
+  // A draft whose lines, priced again now, would change (« Réglages modifiés
+  // », story 30); never for a quote that is no longer a draft.
+  settingsChanged: boolean
 }
 
 // A filament reference short for a quote: the filament its lines count and the
@@ -801,6 +805,7 @@ export const getQuote = (number: string) =>
       lines,
       stockShortages: yield* quoteStockShortages(quote),
       replacement: yield* quoteReplacement(quote),
+      settingsChanged: yield* settingsChanged(quote),
       ...quoteFigures(lines, quote)
     }
     return view
@@ -1129,3 +1134,51 @@ function quoteReplacement(quote: Quote) {
     return replacement
   })
 }
+
+// What a line priced again now would keep, without the names of its spool
+// and printer: its rates and amounts.
+const repricedLine = (line: QuoteLine) =>
+  Effect.map(
+    priceLine(line),
+    ({ spoolName: _spoolName, printerModel: _printerModel, ...priced }) =>
+      priced
+  )
+
+// Whether a draft, priced again now, would change (INTENT.md, Cycle de vie):
+// each line is priced with the settings, spools and printers of the moment and
+// compared to what it kept, nothing is written. A line that can no longer be
+// priced (spool or printer archived, rate missing) counts as unchanged; a quote
+// that is no longer a draft never changes.
+function settingsChanged(quote: QuoteWithLines) {
+  return Effect.gen(function* () {
+    if (quote.status !== "draft") return false
+    for (const line of quote.lines) {
+      const priced = yield* repricedLine(line).pipe(
+        Effect.catch(() => Effect.succeed(null))
+      )
+      if (
+        priced &&
+        (Object.keys(priced) as (keyof typeof priced)[]).some(
+          (column) => priced[column] !== line[column]
+        )
+      )
+        return true
+    }
+    return false
+  })
+}
+
+// Recalculates every line of a draft with the settings of the moment
+// (INTENT.md, Cycle de vie, « Recalculer »): each line keeps its quantity,
+// minutes, real margin, other costs and product. A line that can no longer be
+// priced fails the whole quote with its typed error, and nothing changes.
+export const recalculateQuote = (number: string) =>
+  Effect.gen(function* () {
+    const quote = yield* draftQuote(number)
+    const lines = yield* Effect.forEach(quote.lines, (line) =>
+      Effect.map(priceLine(line), (priced) => ({ id: line.id, ...priced }))
+    )
+    // The status is checked again by the update: a quote sent in between is kept.
+    const updated = yield* repriceQuoteLines(quote.id, lines)
+    if (!updated) return yield* new QuoteNotDraft()
+  })
