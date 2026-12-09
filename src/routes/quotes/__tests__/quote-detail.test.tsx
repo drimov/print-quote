@@ -8,7 +8,8 @@ import {
   electricityExample,
   fixedCostsExample,
   laborRatesExample,
-  quoteDefaultsExample
+  quoteDefaultsExample,
+  quoteHeaderExample
 } from "@/data/__tests__/settings-fixtures"
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
@@ -21,6 +22,7 @@ import {
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+import { getQuotePdf, type QuotePdf } from "@/services/quote-pdf.service"
 import {
   createQuote,
   getQuote,
@@ -61,6 +63,7 @@ async function calculatedQuote(): Promise<QuoteView> {
     kwhPriceTenThousandths: 2000,
     ...fixedCostsExample,
     ...quoteDefaultsExample,
+    ...quoteHeaderExample,
     currency: "EUR",
     timeZone: "Europe/Paris"
   })
@@ -145,8 +148,10 @@ async function calculatedQuote(): Promise<QuoteView> {
 const adjustQuote = vi.fn()
 
 let quote: QuoteView
+let pdf: QuotePdf
 beforeEach(async () => {
   quote = await calculatedQuote()
+  pdf = (await run(getQuotePdf(quote.quoteNumber)))!
 })
 afterEach(cleanup)
 
@@ -159,7 +164,7 @@ const costRow = (label: string) =>
 describe("QuoteDetailScreen", () => {
   it("opens a calculated quote as a draft, with its client, subject and dates", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
     )
 
     expect(
@@ -181,7 +186,7 @@ describe("QuoteDetailScreen", () => {
 
   it("lists the piece with its spool, the filament counted and its plates", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
     )
 
     const piece = screen.getByRole("button", { name: /10 × phone-stand/ })
@@ -194,7 +199,7 @@ describe("QuoteDetailScreen", () => {
 
   it("details the cost price of the piece, item by item, and its sale price", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
     )
 
     expect(costRow("Filament")).toBe("Filament5,00 €")
@@ -217,7 +222,7 @@ describe("QuoteDetailScreen", () => {
 
   it("prefills the labor minutes of the one-off part, by unit, with their amount", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
     )
 
     const labor = within(
@@ -241,7 +246,7 @@ describe("QuoteDetailScreen", () => {
 
   it("sums the quote up: total, deposit, net profit, real margin, hourly earnings and time spent", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
     )
 
     const column = summary()
@@ -261,7 +266,7 @@ describe("QuoteDetailScreen", () => {
 
   it("shows the adjustments taken from the settings", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
     )
 
     const value = (label: string) =>
@@ -275,7 +280,7 @@ describe("QuoteDetailScreen", () => {
 
   it("sums the quote up in a bar with its main action, without warning", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
     )
 
     const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
@@ -305,7 +310,7 @@ describe("QuoteDetailScreen", () => {
     const short = await run(getQuote(quote.quoteNumber))
     if (!short) throw new Error("No quote")
     await renderScreen(
-      <QuoteDetailScreen quote={short} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={short} pdf={pdf} adjustQuote={adjustQuote} />
     )
     const warning =
       "Stock de PETG Prusament orange insuffisant : 200 g nécessaires, 150 g en bobine."
@@ -328,6 +333,7 @@ describe("QuoteDetailScreen", () => {
     await renderScreen(
       <QuoteDetailScreen
         adjustQuote={adjustQuote}
+        pdf={pdf}
         quote={{
           ...quote,
           stockShortages: [
@@ -356,7 +362,7 @@ describe("QuoteDetailScreen", () => {
 
   it("opens the email to the client of the quote", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
     )
 
     fireEvent.click(
@@ -379,7 +385,7 @@ describe("QuoteDetailScreen", () => {
 
   it("previews the PDF with the price of each piece, without costs or margin", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
     )
 
     fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
@@ -393,5 +399,36 @@ describe("QuoteDetailScreen", () => {
     ).toBeTruthy()
     expect(dialog.queryByText(/Coût de revient/)).toBeNull()
     expect(dialog.queryByText(/Marge réelle/)).toBeNull()
+  })
+
+  it("previews the PDF prepared by the server: header of the settings, client, totals, terms and approval box", async () => {
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+    )
+
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const dialog = within(await screen.findByRole("dialog"))
+    const text = dialog.getByRole("article").textContent ?? ""
+    for (const shown of [
+      "Atelier Dupont 3D",
+      "12 rue des Imprimeurs, 69002 Lyon",
+      "SIRET 123 456 789 00012",
+      "devis@atelier-dupont.fr",
+      "04 72 00 00 00",
+      "Garage Moreau",
+      "Émis le 9 déc. 2026, valable jusqu’au 7 févr. 2027. Objet : Supports de téléphone.",
+      "phone-stand",
+      "Total HT",
+      "Acompte à la commande (40 %)",
+      "Solde à la livraison",
+      "Conditions de paiement : acompte à la commande, solde à la livraison.",
+      quoteDefaultsExample.legalNotice ?? "",
+      "Bon pour accord, date et signature :"
+    ])
+      expect(text).toContain(shown)
+    expect(text).toContain(pdf.totals[0]?.value)
+    // No rush surcharge nor discount on this quote: no line for them.
+    expect(text).not.toMatch(/Majoration|Remise|Sous-total/)
+    expect(text).not.toMatch(/Bénéfice|Marge|Coût|Main-d’œuvre|Filament/)
   })
 })

@@ -31,6 +31,7 @@ import { formatCents } from "@/lib/format"
 import { labels } from "@/lib/labels"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+import { getQuotePdf } from "@/services/quote-pdf.service"
 import {
   adjustQuote,
   createQuote,
@@ -151,8 +152,14 @@ const adjustQuoteFn = vi.fn(
 
 const money = (cents: number) => formatCents(cents, "EUR")
 
-const renderQuote = (quote: QuoteView) =>
-  renderScreen(<QuoteDetailScreen quote={quote} adjustQuote={adjustQuoteFn} />)
+const renderQuote = async (quote: QuoteView) =>
+  renderScreen(
+    <QuoteDetailScreen
+      quote={quote}
+      pdf={(await run(getQuotePdf(number)))!}
+      adjustQuote={adjustQuoteFn}
+    />
+  )
 
 const panel = () =>
   within(screen.getByRole("region", { name: "Ajustements du devis" }))
@@ -230,6 +237,36 @@ describe("QuoteDetailScreen, adjustments", () => {
     expect(summary().getByText(money(quote.totalCents))).toBeTruthy()
     expect(summary().queryByText("Prix minimum appliqué")).toBeNull()
     expect(bar().getByText(money(quote.totalCents))).toBeTruthy()
+  })
+
+  it("previews the PDF with the subtotal, the rush surcharge and the discount saved", async () => {
+    await runResultOnFakes(
+      adjustQuote(number, {
+        rushSurchargePercent: 20,
+        discountPercent: 10,
+        depositPercent: 30,
+        leadTimeBusinessDays: 5
+      })
+    )
+    const quote = await readQuote()
+    await renderQuote(quote)
+
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const paper = within(
+      within(await screen.findByRole("dialog")).getByRole("article")
+    )
+    const total = (label: string) =>
+      paper.getByText(label, { selector: "p" }).textContent
+    expect(total("Sous-total HT")).toBe(
+      `Sous-total HT ${money(quote.subtotalCents)}`
+    )
+    expect(total("Majoration urgence (20 %)")).toBe(
+      `Majoration urgence (20 %) ${money(quote.rushSurchargeCents)}`
+    )
+    expect(total("Remise (10 %)")).toBe(
+      `Remise (10 %) − ${money(quote.discountCents)}`
+    )
+    expect(total("Total HT")).toBe(`Total HT ${money(quote.totalCents)}`)
   })
 
   it("shows neither subtotal, rush surcharge nor discount without them", async () => {

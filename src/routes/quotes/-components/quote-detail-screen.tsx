@@ -36,6 +36,7 @@ import {
   QuoteField
 } from "@/routes/quotes/-components/quote-field"
 import { QuoteLinePanel } from "@/routes/quotes/-components/quote-line-panel"
+import type { QuotePdf } from "@/services/quote-pdf.service"
 import type { QuoteView, StockShortage } from "@/services/quotes.service"
 
 // Label above its control, across the whole width.
@@ -85,9 +86,12 @@ function shortageText({
 
 export function QuoteDetailScreen({
   quote,
+  pdf,
   adjustQuote
 }: {
   quote: QuoteView
+  // What the PDF shows, prepared by the server without any cost.
+  pdf: QuotePdf
   adjustQuote: AdjustQuote
 }) {
   const currency = useCurrency()
@@ -352,7 +356,7 @@ export function QuoteDetailScreen({
       )}
 
       <EmailDialog quote={quote} open={dialog === "email"} onClose={close} />
-      <PdfDialog quote={quote} open={dialog === "pdf"} onClose={close} />
+      <PdfDialog pdf={pdf} open={dialog === "pdf"} onClose={close} />
     </>
   )
 }
