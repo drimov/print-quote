@@ -11,7 +11,7 @@ export function getRouter() {
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
-    // The CSP nonce of the request (src/services/security.functions.ts), put
+    // The CSP nonce of the request (src/services/security.middleware.ts), put
     // by Start on the scripts and styles it renders; the client reads it back
     // from the csp-nonce meta tag.
     ssr: { nonce: getGlobalStartContext()?.nonce }

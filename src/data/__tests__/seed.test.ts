@@ -125,6 +125,18 @@ describe("reset guard", () => {
     ).toThrow("test database")
   })
 
+  it("refuses the test database behind the IPv6 loopback", () => {
+    expect(() =>
+      assertResettable("postgres://u:p@[::1]:5432/print_test", test)
+    ).toThrow("test database")
+  })
+
+  it("accepts a database behind the IPv6 loopback", () => {
+    expect(() =>
+      assertResettable("postgres://u:p@[::1]:5432/print_dev", test)
+    ).not.toThrow()
+  })
+
   it("accepts another database of the same server", () => {
     expect(() =>
       assertResettable("postgres://u:p@localhost:5432/print_dev", test)
