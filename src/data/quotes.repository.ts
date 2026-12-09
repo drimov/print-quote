@@ -358,3 +358,27 @@ export const markQuoteDecided = (
     )
     return updated.length > 0
   })
+
+// Cancels every sent quote whose end of validity (its day of issue plus its
+// validity) is before this day (INTENT.md, Cycle de vie), at this moment, in
+// one statement; gives back how many were cancelled.
+export const cancelExpiredQuotes = (
+  today: string,
+  cancelledAt: Date
+): Effect.Effect<number, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const cancelled = yield* Effect.promise(() =>
+      db
+        .update(quotes)
+        .set({ status: "cancelled", cancelledAt })
+        .where(
+          and(
+            eq(quotes.status, "sent"),
+            sql`${quotes.issuedOn} + ${quotes.validityDays} < ${today}::date`
+          )
+        )
+        .returning({ id: quotes.id })
+    )
+    return cancelled.length
+  })

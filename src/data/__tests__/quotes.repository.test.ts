@@ -561,6 +561,57 @@ describe.each(implementations)(
       expect(listed[0]).toEqual(await run(repository.getQuote("2026-12-10", 1)))
     })
 
+    it("cancels the sent quotes whose validity ended before the day, those only, at this moment, and says how many", async () => {
+      const cancelledAt = new Date("2027-01-09T07:00:00Z")
+      // Issued on 9 December 2026, valid 30 days: until 8 January 2027.
+      for (let rank = 1; rank <= 3; rank++)
+        await run(repository.addQuote(quote("2026-12-09"), line()))
+      const [sent, otherSent] = await Promise.all(
+        [1, 2].map((rank) => run(repository.getQuote("2026-12-09", rank)))
+      )
+      if (!sent || !otherSent) throw new Error("The quotes were not added")
+      await send(sent.id)
+      await send(otherSent.id)
+      await run(
+        repository.markQuoteDecided(
+          otherSent.id,
+          "accepted",
+          new Date("2026-12-12T15:00:00Z")
+        )
+      )
+      const statuses = async () =>
+        Promise.all(
+          [1, 2, 3].map(
+            async (rank) =>
+              (await run(repository.getQuote("2026-12-09", rank)))?.status
+          )
+        )
+
+      expect(
+        await run(repository.cancelExpiredQuotes("2027-01-08", cancelledAt))
+      ).toBe(0)
+      expect(await statuses()).toEqual(["sent", "accepted", "draft"])
+
+      expect(
+        await run(repository.cancelExpiredQuotes("2027-01-09", cancelledAt))
+      ).toBe(1)
+      expect(await statuses()).toEqual(["cancelled", "accepted", "draft"])
+      expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
+        ...quote("2026-12-09"),
+        decidedAt: null,
+        cancelledAt,
+        replacedById: null
+      })
+      for (const rank of [2, 3])
+        expect(
+          (await run(repository.getQuote("2026-12-09", rank)))?.cancelledAt
+        ).toBeNull()
+
+      expect(
+        await run(repository.cancelExpiredQuotes("2027-01-09", cancelledAt))
+      ).toBe(0)
+    })
+
     it("replaces a sent quote with a draft copy of the day, its lines as they are, and cancels it", async () => {
       await run(
         repository.addQuote(
