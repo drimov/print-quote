@@ -127,11 +127,20 @@ describe("NewQuoteScreen", () => {
     expect(summaryValue("Bobine")).toBe("ABS Artillery turquoise")
     expect(screen.queryByText("Profil de filament")).toBeNull()
     expect(
-      screen.getByText(
-        "Bobine et imprimante reconnues d’après le G-code (matériau, marque, couleur ; modèle)."
-      )
+      screen.getByText("Imprimante reconnue d’après le modèle du G-code.")
     ).toBeTruthy()
     expect(screen.queryByLabelText(/^Attention/)).toBeNull()
+  })
+
+  it("announces the import with a toast and refreshes the route data", async () => {
+    const success = vi.spyOn(toast, "success").mockClear()
+    const { router } = await renderNewQuote()
+    const invalidate = vi.spyOn(router, "invalidate")
+    chooseFile(gcodeFile())
+    await screen.findByText("phone-stand.gcode")
+
+    expect(success).toHaveBeenCalledWith("G-code importé.")
+    expect(invalidate).toHaveBeenCalled()
   })
 
   it("shows the supports and the print settings read from the G-code", async () => {
@@ -271,7 +280,7 @@ describe("NewQuoteScreen", () => {
     await readFile(unknownSpoolNewQuoteFixture)
 
     expect(summaryValue("Bobine")).toBe("Aucune bobine en stock")
-    expect(screen.queryByText(/^Bobine et imprimante reconnues/)).toBeNull()
+    expect(screen.queryByText(/reconnue d’après/)).toBeNull()
     const alert = screen.getByRole("status")
     expect(alert.textContent).toBe(
       "Le G-code demande ABS Artillery, couleur #2B2B33 : aucune bobine ne correspond.Créer la bobine"
