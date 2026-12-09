@@ -24,6 +24,8 @@ vp build
 
 Les emails envoyés en dev arrivent dans Mailpit : http://localhost:8025.
 
+L'envoi des devis par email est facultatif : `SMTP_URL` et `RESEND_API_KEY` sont toutes deux facultatives. `RESEND_API_KEY` sert en production, `SMTP_URL` en dev, en e2e et en CI (Mailpit de `compose.yml`) ; Resend l'emporte quand les deux sont définies. Sans aucune des deux, l'application démarre sans email, et « Envoyer au client » devient « Marquer envoyé » : l'imprimeur télécharge le PDF et l'envoie lui-même.
+
 ## Visuals
 
 | Canvas                                                          | Lien                                                        |

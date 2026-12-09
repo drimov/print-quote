@@ -1,6 +1,11 @@
 import { Data, DateTime, Effect } from "effect"
 
-import { getQuote as readQuote, markQuoteSent } from "@/data/quotes.repository"
+import {
+  getQuote as readQuote,
+  markQuoteSent as saveQuoteSent,
+  type PdfLogo,
+  type SentPdfHeader
+} from "@/data/quotes.repository"
 import { Mailer } from "@/lib/mailer"
 import { renderQuotePdf } from "@/lib/quote-pdf-document"
 import type { QuoteEmailFields } from "@/services/quote-email.validator"
@@ -22,13 +27,21 @@ export class MissingSenderEmail extends Data.TaggedError(
   "MissingSenderEmail"
 )<{}> {}
 
-// Sends a draft to its client (INTENT.md, Envoi au client): from the sender
-// address of the settings, with the subject and the message of the printer
-// and the PDF attached; then the quote is sent. An email that does not leave
-// fails with MailNotSent and the quote stays a draft, to try again. Gives
-// back where the email went.
-export const sendQuote = (number: string, email: QuoteEmailFields) =>
+// Whether the quotes can be emailed: without any email configured, the screen
+// offers « Marquer envoyé » instead of « Envoyer au client ».
+export const emailEnabled = Effect.gen(function* () {
+  return (yield* Mailer).enabled
+})
+
+// The draft to send, its row and the settings of the moment, once the email
+// configuration is the one this path expects: one path per configuration.
+const draftToSend = (number: string, withEmail: boolean) =>
   Effect.gen(function* () {
+    const mailer = yield* Mailer
+    if (mailer.enabled !== withEmail)
+      return yield* Effect.die(
+        new Error(`Email sending is ${mailer.enabled ? "enabled" : "disabled"}`)
+      )
     const parsed = parseQuoteNumber(number)
     const row = parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber))
     const quote = yield* getQuote(number)
@@ -36,10 +49,34 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
       return yield* Effect.die(new Error(`No quote ${number}`))
     if (quote.status !== "draft") return yield* new QuoteNotDraft()
     const settings = yield* getQuoteSettings
+    return { mailer, row, quote, settings }
+  })
+
+// Marks the quote sent at this moment, with the header, the logo and the legal
+// notices of its PDF, kept on the quote with its status: its PDF no longer changes
+// (INTENT.md, Cycle de vie). The status is checked again by the update: a
+// quote changed in between is kept.
+const saveSent = (
+  id: number,
+  sentPdfHeader: SentPdfHeader,
+  sentLogo: PdfLogo | null
+) =>
+  Effect.gen(function* () {
+    const sentAt = DateTime.toDateUtc(yield* DateTime.now)
+    const updated = yield* saveQuoteSent(id, sentAt, sentPdfHeader, sentLogo)
+    if (!updated) return yield* new QuoteNotDraft()
+  })
+
+// Sends a draft to its client (INTENT.md, Envoi au client): from the sender
+// address of the settings, with the subject and the message of the printer
+// and the PDF attached; then the quote is sent. An email that does not leave
+// fails with MailNotSent and the quote stays a draft, to try again. Gives
+// back where the email went.
+export const sendQuote = (number: string, email: QuoteEmailFields) =>
+  Effect.gen(function* () {
+    const { mailer, row, quote, settings } = yield* draftToSend(number, true)
     const { companyName, senderEmail } = settings.header
     if (!senderEmail) return yield* new MissingSenderEmail()
-    // The header and the legal notices sent are kept on the quote with its
-    // status: its PDF no longer changes (INTENT.md, Cycle de vie).
     const sentPdfHeader = pdfHeader(settings)
     const logo = yield* getCompanyLogoFile
     const pdf = quotePdf(quote, {
@@ -48,7 +85,6 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
       logo: logoDataUrl(logo)
     })
     const content = yield* Effect.promise(() => renderQuotePdf(pdf))
-    const mailer = yield* Mailer
     yield* mailer.send({
       from: { name: companyName, address: senderEmail },
       to: quote.clientEmail,
@@ -58,14 +94,15 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
         { filename: pdf.fileName, content, contentType: "application/pdf" }
       ]
     })
-    const sentAt = DateTime.toDateUtc(yield* DateTime.now)
-    // The status is checked again by the update: a quote changed in between is kept.
-    const updated = yield* markQuoteSent(
-      row.id,
-      sentAt,
-      sentPdfHeader,
-      logo ?? null
-    )
-    if (!updated) return yield* new QuoteNotDraft()
+    yield* saveSent(row.id, sentPdfHeader, logo ?? null)
     return { to: quote.clientEmail }
+  })
+
+// Without any email configured (issue #216): the printer downloads the PDF,
+// sends it himself, then marks the draft sent, as an email would.
+export const markQuoteSent = (number: string) =>
+  Effect.gen(function* () {
+    const { row, settings } = yield* draftToSend(number, false)
+    const logo = yield* getCompanyLogoFile
+    yield* saveSent(row.id, pdfHeader(settings), logo ?? null)
   })

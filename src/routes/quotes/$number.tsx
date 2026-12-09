@@ -7,7 +7,11 @@ import {
   recordPrintFn
 } from "@/services/prints.functions"
 import type { PrintFields } from "@/services/prints.validator"
-import { sendQuoteFn } from "@/services/quote-email.functions"
+import {
+  getEmailEnabledFn,
+  markQuoteSentFn,
+  sendQuoteFn
+} from "@/services/quote-email.functions"
 import type { QuoteEmailFields } from "@/services/quote-email.validator"
 import { getQuotePdfFn } from "@/services/quote-pdf.functions"
 import {
@@ -38,20 +42,21 @@ export const Route = createFileRoute("/quotes/$number")({
     // A number is 20 characters at most: a longer one is no quote.
     if (params.number.length > 20) throw notFound()
     const data = { number: params.number }
-    const [quote, pdf, choices, prints] = await Promise.all([
+    const [quote, pdf, choices, prints, emailEnabled] = await Promise.all([
       getQuoteFn({ data }),
       getQuotePdfFn({ data }),
       listQuoteChoicesFn(),
-      getQuotePrintsFn({ data })
+      getQuotePrintsFn({ data }),
+      getEmailEnabledFn()
     ])
     if (!quote || !pdf || !prints) throw notFound()
-    return { quote, pdf, choices, prints }
+    return { quote, pdf, choices, prints, emailEnabled }
   },
   component: QuoteDetail
 })
 
 function QuoteDetail() {
-  const { quote, pdf, choices, prints } = Route.useLoaderData()
+  const { quote, pdf, choices, prints, emailEnabled } = Route.useLoaderData()
   const { line } = Route.useSearch()
   return (
     <QuoteDetailScreen
@@ -65,6 +70,8 @@ function QuoteDetail() {
       editQuoteLine={editQuoteLine}
       setLineMinutes={setLineMinutes}
       sendQuote={sendQuote}
+      // Without any email configured, the draft is marked sent instead.
+      markQuoteSent={emailEnabled ? undefined : markQuoteSent}
       reviseQuote={reviseQuote}
       decideQuote={decideQuote}
       deleteQuote={deleteQuote}
@@ -97,6 +104,8 @@ const setLineMinutes = (
 
 const sendQuote = (number: string, email: QuoteEmailFields) =>
   sendQuoteFn({ data: { number, ...email } })
+
+const markQuoteSent = (number: string) => markQuoteSentFn({ data: { number } })
 
 const reviseQuote = (number: string) => reviseQuoteFn({ data: { number } })
 const decideQuote = (number: string, decision: QuoteDecision) =>

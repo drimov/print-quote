@@ -121,7 +121,7 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
 Brouillon → Envoyé → Accepté, Refusé ou Annulé.
 
 - **Brouillon** : modifiable, supprimable. Calculé avec les réglages du moment ; si un réglage change ensuite, le brouillon le signale et propose de recalculer, rien ne change sans ce clic.
-- **Envoyé** : le PDF est parti par email. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer. L'en-tête de l'entreprise, son logo et les mentions légales du PDF sont figés à l'envoi : un devis envoyé, accepté, refusé ou annulé les garde, quand un brouillon suit les réglages.
+- **Envoyé** : le PDF est parti par email. Sans email configuré, l'imprimeur télécharge le PDF, l'envoie lui-même, puis marque le devis envoyé (« Marquer envoyé ») : il passe en envoyé avec sa date d'envoi, comme après un email. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer. L'en-tête de l'entreprise, son logo et les mentions légales du PDF sont figés à l'envoi : un devis envoyé, accepté, refusé ou annulé les garde, quand un brouillon suit les réglages.
 - **Accepté** : l'imprimeur le marque accepté à la signature du client. Ses prix sont figés.
 - **Refusé** : l'imprimeur le marque refusé. Ses prix sont figés.
 - **Annulé** : remplacé par une nouvelle version, ou expiré. Un devis envoyé dont la date de validité passe sans acceptation devient annulé ; il ne peut plus être accepté. Ses prix sont figés.
@@ -134,6 +134,7 @@ Brouillon → Envoyé → Accepté, Refusé ou Annulé.
 - Le client ne voit que le prix de chaque pièce : jamais le détail des coûts, la marge ni le bénéfice.
 - L'email part depuis l'adresse d'envoi des réglages, joint le PDF, avec un objet et un message préremplis que l'imprimeur modifie avant l'envoi.
 - Si l'envoi échoue, le devis reste en brouillon, un message d'erreur s'affiche et l'imprimeur peut réessayer.
+- L'envoi par email est facultatif : sans configuration d'email, « Envoyer au client » devient « Marquer envoyé », sans dialogue d'email, et le PDF reste téléchargeable.
 
 ### Impression
 
@@ -332,6 +333,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - Le PDF ne montre jamais le détail des coûts, la marge ni le bénéfice.
 - L'email part de l'adresse d'envoi des réglages, avec le PDF joint et un objet et un message modifiables ; l'envoi passe le devis en envoyé.
 - Un envoi qui échoue laisse le devis en brouillon et affiche une erreur.
+- Sans email configuré, l'application démarre ; « Marquer envoyé » passe le brouillon en envoyé, avec sa date d'envoi et son en-tête figé, sans email.
 
 ### Impression
 

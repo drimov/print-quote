@@ -27,6 +27,7 @@ export function afterFakeMailSent(callback: () => void) {
 }
 
 export const fakeMailerLayer = Layer.succeed(Mailer, {
+  enabled: true,
   send: (message) =>
     failing
       ? Effect.fail(new MailNotSent())
@@ -34,4 +35,10 @@ export const fakeMailerLayer = Layer.succeed(Mailer, {
           sent.push(message)
           afterSend()
         })
+})
+
+// A server without any email configured: the email is disabled.
+export const disabledFakeMailerLayer = Layer.succeed(Mailer, {
+  enabled: false,
+  send: () => Effect.die(new Error("Email sending is disabled"))
 })

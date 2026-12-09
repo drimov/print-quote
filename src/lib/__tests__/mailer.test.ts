@@ -182,11 +182,50 @@ describe("mailerLayer without RESEND_API_KEY", () => {
   })
 })
 
+// The mailer of the real layer, configured by the given variables.
+function mailerWith(env: Record<string, string>) {
+  return Effect.runPromiseExit(
+    Effect.gen(function* () {
+      return yield* Mailer
+    }).pipe(
+      Effect.provide(mailerLayer),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env)))
+    )
+  )
+}
+
+describe("mailerLayer enabled", () => {
+  it("says the email is enabled with RESEND_API_KEY or SMTP_URL", async () => {
+    const configs: Record<string, string>[] = [
+      { RESEND_API_KEY: "re_test_key" },
+      { SMTP_URL: "smtp://localhost:1025" }
+    ]
+    for (const env of configs) {
+      const exit = await mailerWith(env)
+      expect(Exit.isSuccess(exit) && exit.value.enabled).toBe(true)
+    }
+  })
+})
+
 describe("mailerLayer without any email configuration", () => {
-  it("does not start", async () => {
+  it("starts with the email disabled, and sends nothing", async () => {
+    const exit = await mailerWith({})
+
+    expect(Exit.isSuccess(exit) && exit.value.enabled).toBe(false)
+    expect(fakes.resendKeys).toEqual([])
+    expect(fakes.smtpUrls).toEqual([])
+  })
+
+  it("treats an empty RESEND_API_KEY and an empty SMTP_URL as missing", async () => {
+    const exit = await mailerWith({ RESEND_API_KEY: "", SMTP_URL: "" })
+
+    expect(Exit.isSuccess(exit) && exit.value.enabled).toBe(false)
+  })
+
+  it("stops on an email sent anyway: the app never offers it", async () => {
     const exit = await sendWith({})
 
-    expect(Exit.isFailure(exit)).toBe(true)
+    expect(Exit.hasDies(exit)).toBe(true)
     expect(fakes.resendSend).not.toHaveBeenCalled()
     expect(fakes.smtpSend).not.toHaveBeenCalled()
   })

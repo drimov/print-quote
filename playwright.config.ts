@@ -17,6 +17,8 @@ const testEnv = {
 
 const baseURL = "http://localhost:3000"
 const prodURL = "http://localhost:4173"
+// A second dev server without any email configured (issue #216).
+const withoutEmailURL = "http://localhost:3001"
 
 export default defineConfig({
   testDir: "./e2e",
@@ -39,6 +41,7 @@ export default defineConfig({
       name: "chromium",
       testIgnore: [
         "**/production.spec.ts",
+        "**/quotes-mark-sent.spec.ts",
         "**/clients.spec.ts",
         "**/dashboard.spec.ts",
         "**/dashboard-workshop.spec.ts"
@@ -55,6 +58,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] }
     },
     {
+      name: "without-email",
+      testMatch: "**/quotes-mark-sent.spec.ts",
+      // Its quote adds a client.
+      dependencies: ["empty-tables"],
+      use: { ...devices["Desktop Chrome"], baseURL: withoutEmailURL }
+    },
+    {
       name: "production",
       testMatch: "**/production.spec.ts",
       // Its PDF test creates a quote, and so a client.
@@ -68,6 +78,14 @@ export default defineConfig({
       url: baseURL,
       env: testEnv,
       reuseExistingServer: !process.env.CI
+    },
+    {
+      // A second dev server of the same folder: its process lock bypassed.
+      command: "vp dev --port 3001 --strictPort --bypass-lock",
+      url: withoutEmailURL,
+      env: { ...testEnv, SMTP_URL: "" },
+      // Never another server of the port: it would have its email configured.
+      reuseExistingServer: false
     },
     {
       command: "vp build && vp preview --port 4173 --strictPort",
