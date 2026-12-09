@@ -1,11 +1,15 @@
-import { Data, Effect } from "effect"
+import { Data, DateTime, Effect } from "effect"
 
 import {
   addPrinter as insertPrinter,
   addWearPart as insertWearPart,
+  archivePrinter as archivePrinterRow,
   deleteWearPart as removeWearPart,
+  listArchivedPrinters as readArchivedPrinters,
   listPrinters as readPrinters,
   listWearParts as readWearParts,
+  restorePrinter as restorePrinterRow,
+  updatePrinter as writePrinter,
   updateWearPart as writeWearPart,
   type NewPrinter,
   type NewWearPart,
@@ -15,6 +19,18 @@ import {
 } from "@/data/printers.repository"
 
 export type PrinterInput = NewPrinter
+// An existing printer, with its new values.
+export type PrinterUpdate = PrinterInput & { id: number }
+
+export type ArchivedPrinterRow = {
+  id: number
+  model: string
+  // The day it was archived, as "3 sept.".
+  archivedOn: string
+}
+
+// A printer a new quote can be made on.
+export type QuotablePrinter = { id: number; model: string }
 // A new printer with the wear parts kept from the usual ones.
 export type NewPrinterInput = PrinterInput & {
   wearParts: readonly WearPartFields[]
@@ -33,7 +49,8 @@ export type WearPartView = WearPart & {
 
 // A printer ready to show: its values, its hourly depreciation, wear and cost
 // in cents (null without a lifetime to spread a cost over), and its wear parts.
-export type PrinterView = Printer & {
+export type PrinterView = PrinterInput & {
+  id: number
   hourlyDepreciationCents: number | null
   hourlyWearCents: number | null
   hourlyCostCents: number | null
@@ -98,8 +115,10 @@ function toView(
   return Effect.gen(function* () {
     const depreciation = yield* orNull(hourlyDepreciationCents(printer))
     const wear = yield* orNull(hourlyWearCents(parts))
+    // A listed printer is active: its archiving time is not shown.
+    const { archivedAt: _archivedAt, ...values } = printer
     return {
-      ...printer,
+      ...values,
       hourlyDepreciationCents: depreciation,
       hourlyWearCents: wear,
       hourlyCostCents:
@@ -113,7 +132,7 @@ function toView(
   })
 }
 
-// The printers, each with its wear parts in the order they were added.
+// The active printers, each with its wear parts in the order they were added.
 export const listPrinters = Effect.gen(function* () {
   const printers = yield* readPrinters
   const parts = yield* readWearParts
@@ -134,3 +153,40 @@ export const updateWearPart = ({ id, ...fields }: WearPartUpdate) =>
   writeWearPart(id, fields)
 
 export const deleteWearPart = ({ id }: { id: number }) => removeWearPart(id)
+
+export const updatePrinter = ({ id, ...fields }: PrinterUpdate) =>
+  writePrinter(id, fields)
+
+// Archives a printer now (sold): it leaves the list and is no longer proposed
+// for a new quote; its row and its wear parts stay.
+export const archivePrinter = ({ id }: { id: number }) =>
+  Effect.flatMap(DateTime.now, (now) =>
+    archivePrinterRow(id, DateTime.toDateUtc(now))
+  )
+
+export const restorePrinter = ({ id }: { id: number }) => restorePrinterRow(id)
+
+// Dates are shown in the workshop's time zone: Europe/Paris, the default of
+// INTENT.md, until the time zone setting exists.
+const archivingDay = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Europe/Paris"
+})
+
+// The archives, the latest archived printer first.
+export const listArchivedPrinters = Effect.map(readArchivedPrinters, (rows) =>
+  rows.map((printer): ArchivedPrinterRow => ({
+    id: printer.id,
+    model: printer.model,
+    archivedOn: archivingDay.format(printer.archivedAt)
+  }))
+)
+
+// The printers a new quote can use: the active ones, never an archived one.
+export const listQuotablePrinters = Effect.map(readPrinters, (rows) =>
+  rows.map((printer): QuotablePrinter => ({
+    id: printer.id,
+    model: printer.model
+  }))
+)

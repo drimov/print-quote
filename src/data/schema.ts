@@ -71,7 +71,9 @@ export const clients = pgTable("clients", {
 })
 
 // The printers of the workshop. Amounts in cents, durations in minutes, power
-// in watts. The model's 80 characters are checked by the form schema.
+// in watts. The model's 80 characters are checked by the form schema. An
+// archived printer (sold) keeps its row, with the time it was archived; null
+// while it is active.
 export const printers = pgTable("printers", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   model: text().notNull(),
@@ -80,7 +82,8 @@ export const printers = pgTable("printers", {
   resaleValueCents: integer().notNull(),
   lifetimeMinutes: integer().notNull(),
   powerWatts: integer().notNull(),
-  preheatMinutes: integer().notNull()
+  preheatMinutes: integer().notNull(),
+  archivedAt: timestamp({ withTimezone: true })
 })
 
 // The wear parts of a printer (nozzle, bed, belts…), removed with it. Price in

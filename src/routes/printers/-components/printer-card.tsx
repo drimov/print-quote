@@ -40,15 +40,19 @@ function alertOf(part: WearPartView) {
 const headClass =
   "h-auto bg-muted px-2 py-2 text-xs font-semibold text-muted-foreground"
 
-// The saved values, shown read-only until editing comes (story 5); the wear
-// parts with their alerts; the hourly cost, depreciation plus wear.
+// The saved values, shown read-only (edited in the dialog "Modifier"); the
+// wear parts with their alerts; the hourly cost, depreciation plus wear.
 export function PrinterCard({
   printer,
+  onEdit,
+  onArchive,
   onAddPart,
   onEditPart,
   onDeletePart
 }: {
   printer: PrinterView
+  onEdit: () => void
+  onArchive: () => void
   onAddPart: () => void
   onEditPart: (part: WearPartView) => void
   onDeletePart: (part: WearPartView) => void
@@ -79,9 +83,27 @@ export function PrinterCard({
 
   return (
     <article className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-4 corner-cut">
-      <h2 className="min-w-0 font-heading text-lg font-bold break-words">
-        {printer.model}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="min-w-0 font-heading text-lg font-bold break-words">
+          {printer.model}
+        </h2>
+        <span className="flex shrink-0 gap-0.5">
+          <Button
+            variant="ghost"
+            className="h-9 px-3.5 font-semibold"
+            onClick={onEdit}
+          >
+            Modifier
+          </Button>
+          <Button
+            variant="ghost"
+            className="h-9 px-3.5 font-semibold"
+            onClick={onArchive}
+          >
+            Archiver
+          </Button>
+        </span>
+      </div>
       {fields.map((field) => (
         <InlineField key={field.id} field={field} />
       ))}

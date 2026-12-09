@@ -1,0 +1,1 @@
+ALTER TABLE "printers" ADD COLUMN "archivedAt" timestamp with time zone;
