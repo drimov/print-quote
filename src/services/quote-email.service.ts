@@ -10,7 +10,11 @@ import {
   parseQuoteNumber,
   QuoteNotDraft
 } from "@/services/quotes.service"
-import { getCompanyLogo, getQuoteSettings } from "@/services/settings.service"
+import {
+  getCompanyLogoFile,
+  getQuoteSettings,
+  logoDataUrl
+} from "@/services/settings.service"
 
 // The settings have no sender address: the email cannot leave until the
 // printer enters one (INTENT.md, Réglages, En-tête du devis PDF).
@@ -37,10 +41,11 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
     // The header and the legal notices sent are kept on the quote with its
     // status: its PDF no longer changes (INTENT.md, Cycle de vie).
     const sentPdfHeader = pdfHeader(settings)
+    const logo = yield* getCompanyLogoFile
     const pdf = quotePdf(quote, {
       ...sentPdfHeader,
       currency: settings.currencyAndTimeZone.currency,
-      logo: yield* getCompanyLogo
+      logo: logoDataUrl(logo)
     })
     const content = yield* Effect.promise(() => renderQuotePdf(pdf))
     const mailer = yield* Mailer
@@ -55,7 +60,12 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
     })
     const sentAt = DateTime.toDateUtc(yield* DateTime.now)
     // The status is checked again by the update: a quote changed in between is kept.
-    const updated = yield* markQuoteSent(row.id, sentAt, sentPdfHeader)
+    const updated = yield* markQuoteSent(
+      row.id,
+      sentAt,
+      sentPdfHeader,
+      logo ?? null
+    )
     if (!updated) return yield* new QuoteNotDraft()
     return { to: quote.clientEmail }
   })

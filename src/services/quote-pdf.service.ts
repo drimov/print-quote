@@ -2,6 +2,7 @@ import { Effect } from "effect"
 
 import {
   getQuote as readQuote,
+  getSentLogo,
   type SentPdfHeader
 } from "@/data/quotes.repository"
 import {
@@ -20,6 +21,7 @@ import { QUOTE_NUMBER_MAX_LENGTH } from "@/services/quotes.validator"
 import {
   getCompanyLogo,
   getQuoteSettings,
+  logoDataUrl,
   type QuoteSettingsView
 } from "@/services/settings.service"
 
@@ -171,8 +173,8 @@ export function quotePdf(
 
 // The PDF of the quote of this number, in the currency of the settings;
 // undefined when there is no such quote. A quote sent shows the header and the
-// legal notices kept when it was sent; a draft, or a quote sent before they
-// were kept, those of the settings (INTENT.md, Cycle de vie).
+// legal notices and the logo kept when it was sent; a draft, or a quote sent
+// before they were kept, those of the settings (INTENT.md, Cycle de vie).
 export const getQuotePdf = (number: string) =>
   Effect.gen(function* () {
     // A number is 20 characters at most: a longer one is no quote.
@@ -185,7 +187,10 @@ export const getQuotePdf = (number: string) =>
     return quotePdf(quote, {
       ...(row?.sentPdfHeader ?? pdfHeader(settings)),
       currency: settings.currencyAndTimeZone.currency,
-      logo: yield* getCompanyLogo
+      // A quote sent with its header keeps the logo it was sent with, or none.
+      logo: row?.sentPdfHeader
+        ? logoDataUrl(yield* getSentLogo(row.id))
+        : yield* getCompanyLogo
     })
   })
 

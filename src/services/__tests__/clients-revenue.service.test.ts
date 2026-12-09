@@ -62,7 +62,7 @@ async function quoteOf(
   )
   const id = ++lastQuote
   if (decision === "draft") return
-  await run(markQuoteSent(id, decidedAt, noPdfHeader))
+  await run(markQuoteSent(id, decidedAt, noPdfHeader, null))
   if (decision === "sent") return
   await run(markQuoteDecided(id, decision, decidedAt))
 }

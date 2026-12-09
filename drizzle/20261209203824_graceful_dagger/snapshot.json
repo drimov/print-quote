@@ -1,0 +1,82 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7b4558c7-d127-4613-ab58-13754d3ed413",
+  "prevIds": [
+    "ba09bb9c-e555-41e3-9552-31a3f5b81d31",
+    "88613559-9d20-4120-817f-c98e5557dad7"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "quotes",
+        "sentLogo"
+      ],
+      "writes": [
+        "s|col|public.quotes.sentLogo",
+        "n|col|public.quotes.sentLogo",
+        "e|col|public.quotes.sentLogo"
+      ],
+      "reads": [
+        "n|tbl|public.quotes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "quotes",
+        "sentLogoMimeType"
+      ],
+      "writes": [
+        "s|col|public.quotes.sentLogoMimeType",
+        "n|col|public.quotes.sentLogoMimeType",
+        "e|col|public.quotes.sentLogoMimeType"
+      ],
+      "reads": [
+        "n|tbl|public.quotes",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quotes",
+        "name": "sentLogo",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quotes",
+        "name": "sentLogoMimeType",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

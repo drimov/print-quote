@@ -16,6 +16,7 @@ import {
   saveQuoteDefaults as writeQuoteDefaults,
   saveQuoteHeader as writeQuoteHeader,
   saveWearFactors as writeWearFactors,
+  type CompanyLogo,
   type CurrencyAndTimeZone,
   type Electricity,
   type FailureRates,
@@ -276,8 +277,13 @@ export const saveCompanyLogo = (file: File) =>
 
 export const removeCompanyLogo = deleteCompanyLogo
 
-// The logo as a data URL, shown as is by the settings, the PDF preview and
-// the PDF file; null without a logo.
-export const getCompanyLogo = Effect.map(readCompanyLogo, (logo) =>
+// A logo as a data URL, shown as is by the settings, the PDF preview and the
+// PDF file; null without a logo.
+export const logoDataUrl = (logo: CompanyLogo | undefined) =>
   logo ? `data:${logo.mimeType};base64,${logo.bytes.toString("base64")}` : null
-)
+
+// The logo of the settings, as a file: kept on a quote when it is sent.
+export const getCompanyLogoFile = readCompanyLogo
+
+// The logo of the settings, as a data URL; null without one.
+export const getCompanyLogo = Effect.map(readCompanyLogo, logoDataUrl)

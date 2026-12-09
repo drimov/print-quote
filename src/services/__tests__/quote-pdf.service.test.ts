@@ -24,6 +24,8 @@ import {
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
+  jpegLogoBytes,
+  jpegLogoDataUrl,
   logoFile,
   pngLogoBytes,
   pngLogoDataUrl
@@ -69,7 +71,7 @@ import {
   runOnFakes as run,
   runResultOnFakes as runResult
 } from "@/services/__tests__/run-on-fakes"
-import { saveCompanyLogo } from "@/services/settings.service"
+import { removeCompanyLogo, saveCompanyLogo } from "@/services/settings.service"
 
 // Read on 12 December 2026, before the end of validity of the quote: a sent
 // one stays sent (story 28).
@@ -478,7 +480,7 @@ describe("getQuotePdf", () => {
     )
 
   it("keeps on a sent, accepted, declined or cancelled quote the header and the legal notices kept when it was sent", async () => {
-    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept))
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept, null))
     await changeSettings()
 
     for (const status of [
@@ -514,7 +516,7 @@ describe("getQuotePdf", () => {
   })
 
   it("follows the settings on the draft copy of a modified quote", async () => {
-    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept))
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept, null))
     const copy = await run(Effect.orDie(reviseQuote("D-20261209-01")))
     await changeSettings()
 
@@ -533,6 +535,46 @@ describe("getQuotePdf", () => {
 
     expect(pdf?.company.name).toBe("Atelier Martin 3D")
     expect(pdf?.terms).toContain("Nouvelles mentions des réglages.")
+  })
+
+  const pngLogo = { bytes: pngLogoBytes, mimeType: "image/png" }
+  const pdfLogo = async (number: string) =>
+    (await run(getQuotePdf(number)))?.logo
+
+  it("keeps on a sent quote the logo it was sent with, whatever the settings say since", async () => {
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept, pngLogo))
+    await runResult(saveCompanyLogo(logoFile(jpegLogoBytes, "new.jpg")))
+
+    expect(await pdfLogo("D-20261209-01")).toBe(pngLogoDataUrl)
+    const file = await run(getQuotePdfFile("D-20261209-01"))
+    expect(Buffer.from(file!.bytes).toString("latin1")).not.toMatch(
+      /\/Filter \/DCTDecode/
+    )
+
+    await run(removeCompanyLogo)
+    expect(await pdfLogo("D-20261209-01")).toBe(pngLogoDataUrl)
+  })
+
+  it("keeps no logo on a quote sent without one, even once a logo is chosen", async () => {
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept, null))
+    await runResult(saveCompanyLogo(logoFile(pngLogoBytes, "logo.png")))
+
+    expect(await pdfLogo("D-20261209-01")).toBeNull()
+  })
+
+  it("follows the logo of the settings on the draft copy of a modified quote", async () => {
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept, pngLogo))
+    const copy = await run(Effect.orDie(reviseQuote("D-20261209-01")))
+    await runResult(saveCompanyLogo(logoFile(jpegLogoBytes, "new.jpg")))
+
+    expect(await pdfLogo(copy)).toBe(jpegLogoDataUrl)
+  })
+
+  it("follows the logo of the settings on a quote sent before its header was kept", async () => {
+    setFakeQuoteStatus(1, "sent")
+    await runResult(saveCompanyLogo(logoFile(jpegLogoBytes, "new.jpg")))
+
+    expect(await pdfLogo("D-20261209-01")).toBe(jpegLogoDataUrl)
   })
 
   it("finds no PDF for an unknown number", async () => {

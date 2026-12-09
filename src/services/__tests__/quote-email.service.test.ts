@@ -13,6 +13,7 @@ import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
 import {
   fakeQuoteRows,
+  getSentLogo,
   resetQuotesFake,
   setFakeQuoteStatus
 } from "@/data/quotes.repository.fake"
@@ -30,8 +31,10 @@ import {
   resetMailerFake
 } from "@/lib/mailer.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+import { logoFile, pngLogoBytes } from "@/services/__tests__/logo-fixtures"
 import { sendQuote } from "@/services/quote-email.service"
 import { createQuote, getQuote } from "@/services/quotes.service"
+import { saveCompanyLogo } from "@/services/settings.service"
 
 vi.mock(
   "@/data/quotes.repository",
@@ -207,6 +210,28 @@ describe("sendQuote", () => {
       header,
       legalNotice: quoteDefaultsExample.legalNotice
     })
+  })
+
+  it("keeps on the quote the logo of the PDF it sent, and draws it in the PDF", async () => {
+    await runResultOnFakes(saveCompanyLogo(logoFile(pngLogoBytes, "logo.png")))
+
+    await send()
+
+    const id = fakeQuoteRows()[0]?.id ?? 0
+    expect(await run(getSentLogo(id))).toEqual({
+      bytes: pngLogoBytes,
+      mimeType: "image/png"
+    })
+    const content = fakeSentMails()[0]?.attachments[0]?.content
+    expect(Buffer.from(content ?? []).toString("latin1")).toMatch(
+      /\/Subtype \/Image/
+    )
+  })
+
+  it("keeps no logo on a quote sent without one", async () => {
+    await send()
+
+    expect(await run(getSentLogo(fakeQuoteRows()[0]?.id ?? 0))).toBeUndefined()
   })
 
   it("keeps nothing on a quote whose email does not leave", async () => {

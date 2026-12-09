@@ -590,10 +590,15 @@ describe("QuoteDetailScreen", () => {
   it("previews a declined quote with the header and the legal notices kept when it was sent, not the settings changed since", async () => {
     const header = quoteHeaderExample
     await run(
-      markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), {
-        header,
-        legalNotice: quoteDefaultsExample.legalNotice
-      })
+      markQuoteSent(
+        1,
+        new Date("2026-12-10T08:30:00Z"),
+        {
+          header,
+          legalNotice: quoteDefaultsExample.legalNotice
+        },
+        null
+      )
     )
     await run(
       Effect.gen(function* () {

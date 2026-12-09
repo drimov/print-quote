@@ -2,7 +2,7 @@ import { eq, getColumns } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { Database } from "@/data/database"
-import { settings } from "@/data/schema"
+import { settings, type PdfLogo } from "@/data/schema"
 
 type SettingsColumns = Omit<typeof settings.$inferSelect, "id">
 type Column = keyof SettingsColumns
@@ -103,7 +103,7 @@ export type QuoteDefaults = Saved<
 export type CurrencyAndTimeZone = Saved<typeof currencyAndTimeZoneColumns>
 
 // The logo of the PDF header: its bytes and its type (image/png, image/jpeg).
-export type CompanyLogo = { bytes: Buffer; mimeType: string }
+export type CompanyLogo = PdfLogo
 
 // The production cost columns as stored: null while their group is not saved.
 export type ProductionCosts = Pick<

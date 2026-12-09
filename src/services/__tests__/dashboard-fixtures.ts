@@ -139,16 +139,21 @@ export async function sentQuote(
 ) {
   const id = await draftQuote(clientId, issuedOn, options)
   await runOnFakes(
-    markQuoteSent(id, new Date(sentAt), {
-      header: {
-        companyName: null,
-        companyAddress: null,
-        companySiret: null,
-        senderEmail: null,
-        companyPhone: null
+    markQuoteSent(
+      id,
+      new Date(sentAt),
+      {
+        header: {
+          companyName: null,
+          companyAddress: null,
+          companySiret: null,
+          senderEmail: null,
+          companyPhone: null
+        },
+        legalNotice: null
       },
-      legalNotice: null
-    })
+      null
+    )
   )
   return id
 }

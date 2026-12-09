@@ -136,16 +136,21 @@ describe("ClientsScreen", () => {
     const decidedAt = new Date("2026-12-09T10:00:00Z")
     await run(addQuote(clientQuote(id, "2026-12-09"), clientQuoteLine()))
     await run(
-      markQuoteSent(1, decidedAt, {
-        header: {
-          companyName: null,
-          companyAddress: null,
-          companySiret: null,
-          senderEmail: null,
-          companyPhone: null
+      markQuoteSent(
+        1,
+        decidedAt,
+        {
+          header: {
+            companyName: null,
+            companyAddress: null,
+            companySiret: null,
+            senderEmail: null,
+            companyPhone: null
+          },
+          legalNotice: null
         },
-        legalNotice: null
-      })
+        null
+      )
     )
     await run(markQuoteDecided(1, "accepted", decidedAt))
     await renderClients()
