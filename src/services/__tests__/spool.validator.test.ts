@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test"
 import {
   checkSpool,
   checkWeighing,
+  paletteColorName,
   spoolName
 } from "@/services/spool.validator"
 
@@ -142,5 +143,40 @@ describe("checkWeighing", () => {
   it("refuses weights that are not whole grams", () => {
     const result = checkWeighing({ ...weighing, weighedGrams: 620.5 })
     expect(result.ok).toBe(false)
+  })
+})
+
+describe("paletteColorName", () => {
+  it("lowers the label of a palette swatch", () => {
+    expect(paletteColorName("Turquoise")).toBe("turquoise")
+  })
+})
+
+describe("checkSpool, 32-bit limits", () => {
+  it("refuses a purchase price beyond the integer column", () => {
+    expect(checkSpool({ ...valid, purchasePriceCents: 99999999999 })).toEqual({
+      ok: false,
+      errors: { purchasePriceCents: "Le prix d’achat est trop élevé." }
+    })
+  })
+
+  it("refuses a weight beyond the integer column", () => {
+    expect(checkSpool({ ...valid, netWeightGrams: 99999999999 })).toEqual({
+      ok: false,
+      errors: { netWeightGrams: "Le poids de filament est trop élevé." }
+    })
+  })
+
+  it("refuses a threshold beyond the integer column", () => {
+    expect(checkSpool({ ...valid, alertThresholdGrams: 99999999999 })).toEqual({
+      ok: false,
+      errors: { alertThresholdGrams: "Le seuil d’alerte est trop élevé." }
+    })
+  })
+
+  it("accepts the largest integer", () => {
+    expect(checkSpool({ ...valid, purchasePriceCents: 2147483647 }).ok).toBe(
+      true
+    )
   })
 })
