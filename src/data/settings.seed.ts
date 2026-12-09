@@ -6,6 +6,7 @@ import type {
   LaborRates,
   PrintTimeRounding,
   QuoteDefaults,
+  QuoteHeader,
   WearFactors
 } from "./settings.repository"
 
@@ -46,8 +47,19 @@ export const productionCostsSeed: LaborRates &
   roundPrintTimeUp: false
 }
 
+// Development header of the quote PDF: a sender address, so that a quote can
+// be sent in development (caught by Mailpit).
+export const quoteHeaderSeed: QuoteHeader = {
+  companyName: "Atelier Impression 3D",
+  companyAddress: "8 rue de la Charité, 69002 Lyon",
+  companySiret: "000 000 000 00000",
+  senderEmail: "devis@atelier.exemple.fr",
+  companyPhone: "04 00 00 00 00",
+  companyLogo: null
+}
+
 // Development defaults of a new quote, currency and time zone, taken from the
-// prototype. The header stays empty: the prototype only shows placeholders.
+// prototype.
 export const quoteSettingsSeed: QuoteDefaults & CurrencyAndTimeZone = {
   minimumPriceCents: 1500,
   depositPercent: 30,

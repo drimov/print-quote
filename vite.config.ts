@@ -473,6 +473,47 @@ const config = defineConfig({
         }
       },
       {
+        // The development seed goes through the services, as the screens
+        // would, so that its amounts come from the real calculation.
+        files: ["src/data/seed.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              paths: [
+                {
+                  name: "@tanstack/react-start",
+                  importNames: [
+                    "createServerFn",
+                    "createMiddleware",
+                    "createServerOnlyFn"
+                  ],
+                  message:
+                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "effect",
+                  importNames: ["Schema"],
+                  message:
+                    "Schema only in *.validator.ts (.claude/rules/validation.md)."
+                }
+              ],
+              patterns: [
+                {
+                  group: ["**/*.repository.fake"],
+                  message: "Fakes only in tests (.claude/rules/testing.md)."
+                },
+                {
+                  group: ["@/components/**", "@/routes/**"],
+                  message:
+                    "The data layer never imports the UI (.claude/rules/data.md)."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
         // Contract tests open the database.
         files: ["src/data/__tests__/**"],
         rules: { "no-restricted-imports": "off" }
