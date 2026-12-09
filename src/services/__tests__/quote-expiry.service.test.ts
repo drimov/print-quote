@@ -26,7 +26,8 @@ import {
   decideQuote,
   getQuote,
   listClientQuotes,
-  listQuotes
+  listQuotes,
+  reviseQuote
 } from "@/services/quotes.service"
 
 vi.mock(
@@ -196,6 +197,20 @@ describe("a sent quote whose validity has passed", () => {
         decidedAt: null
       })
     }
+  })
+
+  it("can no longer be modified into a new version", async () => {
+    expect(await runResultOnFakes(at(dayAfter, reviseQuote(number)))).toEqual({
+      ok: false,
+      error: "QuoteNotSent"
+    })
+    expect(fakeQuoteRows()).toEqual([
+      expect.objectContaining({
+        status: "cancelled",
+        cancelledAt: new Date(dayAfter),
+        replacedById: null
+      })
+    ])
   })
 
   it("is listed in the cancelled tab, no longer in the sent one", async () => {

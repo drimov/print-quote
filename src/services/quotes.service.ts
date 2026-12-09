@@ -6,13 +6,16 @@ import {
   addQuoteLine as insertQuoteLine,
   cancelExpiredQuotes,
   getQuote as readQuote,
+  getQuoteDay,
   listClientQuotes as readClientQuotes,
   listQuotes as readQuotes,
   markQuoteDecided,
   updateQuoteAdjustments,
   updateQuoteDetails,
   updateQuoteLine,
+  replaceSentQuote,
   type NewQuoteLine,
+  type Quote,
   type QuoteDecision,
   type QuoteAdjustments,
   type QuoteLine,
@@ -163,6 +166,9 @@ export type QuoteView = QuoteFigures & {
   lines: QuoteLineView[]
   // The references whose stock is short for the quote.
   stockShortages: StockShortage[]
+  // A quote modified after it was sent: the day it was cancelled and the
+  // number of the draft that replaces it; null for any other quote.
+  replacement: QuoteReplacement | null
 }
 
 // A filament reference short for a quote: the filament its lines count and the
@@ -796,6 +802,7 @@ export const getQuote = (number: string) =>
       minimumPriceCents: quote.minimumPriceCents,
       lines,
       stockShortages: yield* quoteStockShortages(quote),
+      replacement: yield* quoteReplacement(quote),
       ...quoteFigures(lines, quote)
     }
     return view
@@ -1038,8 +1045,9 @@ export const listClientQuotes = (clientId: number) =>
       }))
   )
 
-// A quote that is not sent has no answer to mark (INTENT.md, Cycle de vie): a
-// page left open after it was accepted, declined or cancelled.
+// A quote that is not sent has no answer to mark and is not modified into a
+// new version (INTENT.md, Cycle de vie): a page left open after it was
+// accepted, declined or cancelled.
 export class QuoteNotSent extends Data.TaggedError("QuoteNotSent")<{}> {}
 
 // What the client answered: accepted or declined.
@@ -1073,15 +1081,69 @@ export const decideQuote = (number: string, decision: QuoteDecision) =>
     return { month: day.slice(0, 7) }
   })
 
+// The day it is now in the time zone of the settings, and that moment.
+const today = Effect.gen(function* () {
+  const { timeZone } = (yield* getQuoteSettings).currencyAndTimeZone
+  const now = yield* DateTime.now
+  return {
+    day: DateTime.formatIsoDate(DateTime.setZoneNamedUnsafe(now, timeZone)),
+    now: DateTime.toDateUtc(now)
+  }
+})
+
+// Modifies a sent quote (INTENT.md, Cycle de vie): it is cancelled, and a
+// draft copy of it is created, its lines as they were calculated (« Recalculer
+// », story 30, takes the new settings), numbered on the day of the settings'
+// time zone; gives back the copy's number, to modify and send again.
+export const reviseQuote = (number: string) =>
+  Effect.gen(function* () {
+    // An expired quote is cancelled first: it is no longer modified.
+    yield* cancelExpired
+    const parsed = parseQuoteNumber(number)
+    const quote = yield* found(
+      parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber)),
+      "quote"
+    )
+    if (quote.status !== "sent") return yield* new QuoteNotSent()
+    const { day, now } = yield* today
+    // The status is checked again by the copy: a quote changed in between is kept.
+    const dayNumber = yield* replaceSentQuote(quote.id, day, now)
+    if (dayNumber === undefined) return yield* new QuoteNotSent()
+    return formatQuoteNumber(day, dayNumber)
+  })
+
+// The day a replaced quote was cancelled, in the time zone of the settings,
+// and the number of the draft that replaces it.
+export type QuoteReplacement = { cancelledOn: string; quoteNumber: string }
+
+function quoteReplacement(quote: Quote) {
+  return Effect.gen(function* () {
+    if (quote.replacedById === null) return null
+    const copy = yield* found(
+      yield* getQuoteDay(quote.replacedById),
+      "replacement"
+    )
+    const cancelledAt = yield* found(quote.cancelledAt, "cancellation")
+    const { timeZone } = (yield* getQuoteSettings).currencyAndTimeZone
+    const replacement: QuoteReplacement = {
+      cancelledOn: DateTime.formatIsoDate(
+        DateTime.setZoneNamedUnsafe(
+          DateTime.fromDateUnsafe(cancelledAt),
+          timeZone
+        )
+      ),
+      quoteNumber: formatQuoteNumber(copy.issuedOn, copy.dayNumber)
+    }
+    return replacement
+  })
+}
+
 // A sent quote whose end of validity has passed without acceptance is
 // cancelled (INTENT.md, Cycle de vie): it expires the day after its end of
 // validity, in the time zone of the settings. Checked before the quotes are
 // read or answered, so that none is ever seen sent once expired: no scheduled
-// task.
+// task. It is cancelled at this moment.
 const cancelExpired = Effect.gen(function* () {
-  const { timeZone } = (yield* getQuoteSettings).currencyAndTimeZone
-  const now = yield* DateTime.now
-  yield* cancelExpiredQuotes(
-    DateTime.formatIsoDate(DateTime.setZoneNamedUnsafe(now, timeZone))
-  )
+  const { day, now } = yield* today
+  yield* cancelExpiredQuotes(day, now)
 })
