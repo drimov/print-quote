@@ -943,6 +943,28 @@ describe("adjustQuote", () => {
     })
   })
 
+  it("refuses a quote sent between the status check and the update, and keeps it as sent", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    const quotesFake = await import("@/data/quotes.repository.fake")
+    const update = quotesFake.updateQuoteAdjustments
+    const spy = vi
+      .spyOn(quotesFake, "updateQuoteAdjustments")
+      .mockImplementationOnce((id, values) => {
+        setFakeQuoteStatus(id, "sent")
+        return update(id, values)
+      })
+
+    expect(await runResult(adjustQuote(number, adjustments))).toEqual({
+      ok: false,
+      error: "QuoteNotDraft"
+    })
+    spy.mockRestore()
+    expect(await run(getQuote(number))).toMatchObject({
+      status: "sent",
+      discountPercent: 0
+    })
+  })
+
   it("dies on a quote number the screen could not have sent", async () => {
     for (const number of ["D-20261209-07", "not-a-number"]) {
       const exit = await run(
