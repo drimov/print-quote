@@ -230,10 +230,11 @@ export const editQuoteValidator = Schema.toStandardSchemaV1(
   Schema.Struct({ number: quoteNumberField, ...quoteDetailsSchema.fields })
 )
 
-// The spool, the printer and the other costs of a line, from its table
-// (INTENT.md, Ligne de devis): other costs of 0 or more, in cents.
-export const quoteLineChangesSchema = Schema.Struct(
-  createInsertSchema(quoteLines, {
+// The spool, the printer, the other costs, the quantity and the real margin of
+// a line, from its table (INTENT.md, Ligne de devis): other costs of 0 or
+// more, in cents; the quantity and the real margin as on a new quote.
+export const quoteLineChangesSchema = Schema.Struct({
+  ...createInsertSchema(quoteLines, {
     spoolId: pickedId("Choisissez la bobine."),
     printerId: pickedId("Choisissez l’imprimante."),
     otherCostsCents: (schema) =>
@@ -242,8 +243,10 @@ export const quoteLineChangesSchema = Schema.Struct(
           message: "Les autres coûts valent 0 ou plus."
         })
       )
-  }).mapFields(Struct.pick(["spoolId", "printerId", "otherCostsCents"])).fields
-)
+  }).mapFields(Struct.pick(["spoolId", "printerId", "otherCostsCents"])).fields,
+  ...newQuoteSchema.mapFields(Struct.pick(["quantity", "realMarginPercent"]))
+    .fields
+})
 
 export type QuoteLineChangesFields = typeof quoteLineChangesSchema.Type
 
