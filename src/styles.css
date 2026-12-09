@@ -52,6 +52,9 @@ body {
   --color-status-accepted: var(--status-accepted);
   --color-status-declined: var(--status-declined);
   --color-status-cancelled: var(--status-cancelled);
+  --color-paper: var(--paper);
+  --color-paper-foreground: var(--paper-foreground);
+  --color-overlay: var(--overlay);
   --color-pei: var(--pei);
   --color-pei-dot: var(--pei-dot);
   --color-pei-foreground: var(--pei-foreground);
@@ -101,6 +104,10 @@ body {
   --status-accepted: #6b47c2;
   --status-declined: #a35c00;
   --status-cancelled: #8b9094;
+  /* A printed document stays white in both themes. */
+  --paper: #ffffff;
+  --paper-foreground: #1c1e20;
+  --overlay: rgb(10 12 14 / 0.55);
   --pei: #c9a44c;
   --pei-dot: #e3c677;
   --pei-foreground: #2a1f05;
@@ -146,6 +153,9 @@ body {
   --status-accepted: #b79cff;
   --status-declined: #ffb35c;
   --status-cancelled: #7d8387;
+  --paper: #ffffff;
+  --paper-foreground: #1c1e20;
+  --overlay: rgb(10 12 14 / 0.65);
   --pei: #c9a44c;
   --pei-dot: #e3c677;
   --pei-foreground: #2a1f05;

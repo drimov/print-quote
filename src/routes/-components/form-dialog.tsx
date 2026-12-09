@@ -1,0 +1,107 @@
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { cn } from "@/lib/utils"
+
+export type FormFieldData = {
+  id: string
+  label: string
+  value?: string
+  placeholder?: string
+}
+
+// Record form in a dialog. Saving changes nothing yet: both buttons close it.
+export function FormDialog({
+  open,
+  onOpenChange,
+  title,
+  children
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[calc(100dvh-2rem)] gap-2.5 overflow-y-auto rounded-lg p-5 sm:max-w-[500px]"
+      >
+        <DialogTitle className="text-xl leading-tight font-bold">
+          {title}
+        </DialogTitle>
+        {children}
+        <div className="flex justify-end gap-2 pt-1.5">
+          <DialogClose
+            render={<Button variant="ghost" className="h-9 font-semibold" />}
+          >
+            Annuler
+          </DialogClose>
+          <DialogClose render={<Button className="h-9 px-3.5 font-semibold" />}>
+            Enregistrer
+          </DialogClose>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// Label on the left, input on the right; stacked on a phone.
+export function FormField({ field }: { field: FormFieldData }) {
+  return (
+    <div className="grid gap-1 text-sm sm:grid-cols-[minmax(0,1fr)_190px] sm:items-center sm:gap-2">
+      <Label
+        htmlFor={field.id}
+        className="leading-snug font-normal text-muted-foreground"
+      >
+        {field.label}
+      </Label>
+      <Input
+        id={field.id}
+        defaultValue={field.value}
+        placeholder={field.placeholder}
+      />
+    </div>
+  )
+}
+
+export function DialogNote({ children }: { children: React.ReactNode }) {
+  return <p className="text-[13px] text-muted-foreground">{children}</p>
+}
+
+// Label on the left, input on the right, inside a card (printers, settings).
+export function InlineField({
+  field,
+  className
+}: {
+  field: FormFieldData
+  className?: string
+}) {
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2 text-sm sm:grid-cols-[minmax(0,1fr)_128px]",
+        className
+      )}
+    >
+      <Label
+        htmlFor={field.id}
+        className="leading-snug font-normal text-muted-foreground"
+      >
+        {field.label}
+      </Label>
+      <Input
+        id={field.id}
+        defaultValue={field.value}
+        className="tabular-nums"
+      />
+    </div>
+  )
+}

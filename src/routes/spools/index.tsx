@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-export const Route = createFileRoute("/spools/")({ component: Spools })
+import { SpoolsScreen } from "@/routes/spools/-components/spools-screen"
+import { spoolsFixture } from "@/routes/spools/-components/spools.fixtures"
+
+export const Route = createFileRoute("/spools/")({
+  loader: () => spoolsFixture,
+  component: Spools
+})
 
 function Spools() {
-  return null
+  const data = Route.useLoaderData()
+  return <SpoolsScreen {...data} />
 }

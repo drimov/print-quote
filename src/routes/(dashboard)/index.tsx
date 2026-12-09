@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-export const Route = createFileRoute("/(dashboard)/")({ component: Home })
+import { DashboardScreen } from "@/routes/(dashboard)/-components/dashboard-screen"
+import { dashboardFixture } from "@/routes/(dashboard)/-components/dashboard.fixtures"
 
-function Home() {
-  return <main className="p-8" />
+export const Route = createFileRoute("/(dashboard)/")({
+  loader: () => dashboardFixture,
+  component: DashboardPage
+})
+
+function DashboardPage() {
+  const data = Route.useLoaderData()
+  return <DashboardScreen {...data} />
 }

@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-export const Route = createFileRoute("/settings/")({ component: Settings })
+import { SettingsScreen } from "@/routes/settings/-components/settings-screen"
+import { settingsFixture } from "@/routes/settings/-components/settings.fixtures"
+
+export const Route = createFileRoute("/settings/")({
+  loader: () => settingsFixture,
+  component: Settings
+})
 
 function Settings() {
-  return null
+  const data = Route.useLoaderData()
+  return <SettingsScreen {...data} />
 }

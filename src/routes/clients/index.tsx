@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-export const Route = createFileRoute("/clients/")({ component: Clients })
+import { ClientsScreen } from "@/routes/clients/-components/clients-screen"
+import { clientsFixture } from "@/routes/clients/-components/clients.fixtures"
+
+export const Route = createFileRoute("/clients/")({
+  loader: () => clientsFixture,
+  component: Clients
+})
 
 function Clients() {
-  return null
+  const data = Route.useLoaderData()
+  return <ClientsScreen {...data} />
 }

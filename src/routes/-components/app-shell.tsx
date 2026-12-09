@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 const nav = [
@@ -105,17 +105,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         ))}
         <span className="min-h-4 flex-1" />
-        <Button
-          render={
-            <Link to="/quotes/new" onClick={() => setDrawerOpen(false)} />
-          }
+        <Link
+          to="/quotes/new"
+          onClick={() => setDrawerOpen(false)}
           aria-label={folded ? "Nouveau devis" : undefined}
           title={folded ? "Nouveau devis" : undefined}
-          className="h-9"
+          className={buttonVariants({ className: "h-9" })}
         >
           <Plus aria-hidden />
           {!folded && "Nouveau devis"}
-        </Button>
+        </Link>
       </nav>
 
       <main className="flex min-w-0 flex-1 flex-col gap-4.5 px-4 py-5 sm:px-7 sm:py-6">

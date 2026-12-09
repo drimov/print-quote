@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-export const Route = createFileRoute("/printers/")({ component: Printers })
+import { PrintersScreen } from "@/routes/printers/-components/printers-screen"
+import { printersFixture } from "@/routes/printers/-components/printers.fixtures"
+
+export const Route = createFileRoute("/printers/")({
+  loader: () => printersFixture,
+  component: Printers
+})
 
 function Printers() {
-  return null
+  const data = Route.useLoaderData()
+  return <PrintersScreen {...data} />
 }

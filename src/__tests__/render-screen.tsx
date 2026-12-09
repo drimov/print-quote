@@ -15,6 +15,6 @@ export async function renderScreen(ui: React.ReactNode) {
   })
   const result = render(<RouterProvider router={router} />)
   await router.load()
-  await screen.findByText(/./)
+  await screen.findAllByText(/./)
   return result
 }

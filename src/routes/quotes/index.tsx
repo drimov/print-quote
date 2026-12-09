@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-export const Route = createFileRoute("/quotes/")({ component: Quotes })
+import { QuotesListScreen } from "@/routes/quotes/-components/quotes-list-screen"
+import { quotesListFixture } from "@/routes/quotes/-components/quotes-list.fixtures"
 
-function Quotes() {
-  return null
+export const Route = createFileRoute("/quotes/")({
+  loader: () => quotesListFixture,
+  component: QuotesPage
+})
+
+function QuotesPage() {
+  const data = Route.useLoaderData()
+  return <QuotesListScreen {...data} />
 }

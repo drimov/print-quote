@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-export const Route = createFileRoute("/products/")({ component: Products })
+import { ProductsScreen } from "@/routes/products/-components/products-screen"
+import { productsFixture } from "@/routes/products/-components/products.fixtures"
+
+export const Route = createFileRoute("/products/")({
+  loader: () => productsFixture,
+  component: Products
+})
 
 function Products() {
-  return null
+  const data = Route.useLoaderData()
+  return <ProductsScreen {...data} />
 }

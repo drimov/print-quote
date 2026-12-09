@@ -1,6 +1,19 @@
 import { expect, test } from "@playwright/test"
 
-const routes = ["/", "/design-system"]
+const routes = [
+  "/",
+  "/quotes",
+  "/quotes/new",
+  "/quotes/D-20261202-01",
+  "/quotes/D-20261126-01",
+  "/products",
+  "/spools",
+  "/clients",
+  "/clients/c1",
+  "/printers",
+  "/settings",
+  "/design-system"
+]
 const widths = [390, 820, 1280]
 
 for (const route of routes) {
