@@ -26,10 +26,23 @@ export type LaborStep = {
 // Steps of one frequency: once per batch, per plate or per piece.
 export type LaborGroup = { title: string; steps: LaborStep[] }
 
+// A labor step whose minutes are typed on the line (one-off piece on a draft).
+export type LaborEditStep = {
+  id: string
+  label: string
+  minutes: string
+  amount: string
+}
+
+export type LaborEditGroup = { title: string; steps: LaborEditStep[] }
+
 export type QuoteLine = {
   name: string
   quantity: string
   origin: string
+  fromCatalog: boolean
+  // Minutes typed per step, on a one-off piece of a draft; null when read only.
+  laborEdit: LaborEditGroup[] | null
   realMargin: string
   spool: string
   grams: string
@@ -100,6 +113,60 @@ export const quoteDetails: Record<string, QuoteDetail> = {
         name: "1-barrel-short",
         quantity: "1",
         origin: "Pièce ponctuelle",
+        fromCatalog: false,
+        laborEdit: [
+          {
+            title: "Une fois par lot",
+            steps: [
+              {
+                id: "q-m0",
+                label: "Design et réparation",
+                minutes: "0 min",
+                amount: "0,00 €"
+              },
+              {
+                id: "q-m1",
+                label: "Préparation dans le slicer",
+                minutes: "10 min",
+                amount: "5,00 €"
+              }
+            ]
+          },
+          {
+            title: "À chaque plateau",
+            steps: [
+              {
+                id: "q-m2",
+                label: "Lancement",
+                minutes: "5 min",
+                amount: "2,50 €"
+              }
+            ]
+          },
+          {
+            title: "À chaque pièce",
+            steps: [
+              {
+                id: "q-m3",
+                label: "Retrait et supports",
+                minutes: "2 min",
+                amount: "1,00 €"
+              },
+              {
+                id: "q-m4",
+                label: "Finition",
+                minutes: "3 min",
+                amount: "1,50 €"
+              },
+              {
+                id: "q-m5",
+                label: "Contrôle qualité",
+                minutes: "1 min",
+                amount: "1,00 €"
+              }
+            ]
+          }
+        ],
         realMargin: "55 %",
         spool: "ABS Artillery turquoise",
         grams: "17 g",
@@ -266,6 +333,8 @@ export const quoteDetails: Record<string, QuoteDetail> = {
         name: "Gearbox MP7",
         quantity: "4",
         origin: "Produit du catalogue",
+        fromCatalog: true,
+        laborEdit: null,
         realMargin: "89 %",
         spool: "ASA Polymaker noir",
         grams: "380 g",
@@ -363,6 +432,8 @@ export const quoteDetails: Record<string, QuoteDetail> = {
         name: "Silencieux",
         quantity: "10",
         origin: "Produit du catalogue",
+        fromCatalog: true,
+        laborEdit: null,
         realMargin: "50 %",
         spool: "PETG Prusament noir galaxie",
         grams: "480 g",
@@ -531,6 +602,8 @@ export const quoteDetails: Record<string, QuoteDetail> = {
         name: "Canon court classique",
         quantity: "40",
         origin: "Produit du catalogue",
+        fromCatalog: true,
+        laborEdit: null,
         realMargin: "33 %",
         spool: "ABS Artillery turquoise",
         grams: "666 g",
@@ -697,6 +770,60 @@ export const quoteDetails: Record<string, QuoteDetail> = {
         name: "Support de lampe tactique",
         quantity: "2",
         origin: "Pièce ponctuelle",
+        fromCatalog: false,
+        laborEdit: [
+          {
+            title: "Une fois par lot",
+            steps: [
+              {
+                id: "q-m0",
+                label: "Design et réparation",
+                minutes: "20 min",
+                amount: "10,00 €"
+              },
+              {
+                id: "q-m1",
+                label: "Préparation dans le slicer",
+                minutes: "10 min",
+                amount: "5,00 €"
+              }
+            ]
+          },
+          {
+            title: "À chaque plateau",
+            steps: [
+              {
+                id: "q-m2",
+                label: "Lancement",
+                minutes: "5 min",
+                amount: "2,50 €"
+              }
+            ]
+          },
+          {
+            title: "À chaque pièce",
+            steps: [
+              {
+                id: "q-m3",
+                label: "Retrait et supports",
+                minutes: "2 min",
+                amount: "2,00 €"
+              },
+              {
+                id: "q-m4",
+                label: "Finition",
+                minutes: "4 min",
+                amount: "4,00 €"
+              },
+              {
+                id: "q-m5",
+                label: "Contrôle qualité",
+                minutes: "1 min",
+                amount: "2,00 €"
+              }
+            ]
+          }
+        ],
         realMargin: "55 %",
         spool: "PETG Prusament noir galaxie",
         grams: "76 g",
@@ -869,6 +996,8 @@ export const quoteDetails: Record<string, QuoteDetail> = {
         name: "Canon court classique",
         quantity: "30",
         origin: "Produit du catalogue",
+        fromCatalog: true,
+        laborEdit: null,
         realMargin: "33 %",
         spool: "ABS Artillery turquoise",
         grams: "499 g",
@@ -1037,6 +1166,8 @@ export const quoteDetails: Record<string, QuoteDetail> = {
         name: "Gearbox Vector",
         quantity: "2",
         origin: "Produit du catalogue",
+        fromCatalog: true,
+        laborEdit: null,
         realMargin: "70 %",
         spool: "PETG Prusament gris",
         grams: "224 g",
@@ -1134,6 +1265,8 @@ export const quoteDetails: Record<string, QuoteDetail> = {
         name: "Boîtier de batterie",
         quantity: "6",
         origin: "Pièce ponctuelle",
+        fromCatalog: false,
+        laborEdit: null,
         realMargin: "45 %",
         spool: "PLA Sunlu blanc",
         grams: "324 g",
@@ -1307,6 +1440,8 @@ export const quoteDetails: Record<string, QuoteDetail> = {
         name: "Silencieux",
         quantity: "25",
         origin: "Produit du catalogue",
+        fromCatalog: true,
+        laborEdit: null,
         realMargin: "50 %",
         spool: "PETG Prusament noir galaxie",
         grams: "1 200 g",
@@ -1473,6 +1608,8 @@ export const quoteDetails: Record<string, QuoteDetail> = {
         name: "Engrenage de mixeur",
         quantity: "1",
         origin: "Pièce ponctuelle",
+        fromCatalog: false,
+        laborEdit: null,
         realMargin: "50 %",
         spool: "PETG Prusament gris",
         grams: "9 g",

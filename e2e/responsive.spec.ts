@@ -6,6 +6,7 @@ const routes = [
   "/quotes/new",
   "/quotes/D-20261202-01",
   "/quotes/D-20261126-01",
+  "/quotes/D-20261128-01",
   "/products",
   "/spools",
   "/clients",
@@ -14,7 +15,7 @@ const routes = [
   "/settings",
   "/design-system"
 ]
-const widths = [390, 820, 1280]
+const widths = [360, 767, 768, 1023, 1024, 1279, 1280, 1920]
 
 for (const route of routes) {
   for (const width of widths) {

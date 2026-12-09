@@ -29,7 +29,10 @@ export function QuoteField({
         className
       )}
     >
-      <Label htmlFor={id} className="font-normal text-muted-foreground">
+      <Label
+        htmlFor={id}
+        className="leading-[1.45] font-normal text-muted-foreground"
+      >
         {label}
       </Label>
       {children}

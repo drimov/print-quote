@@ -1,7 +1,11 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
-import { FormDialog, FormField } from "@/routes/-components/form-dialog"
+import {
+  DialogNote,
+  FormDialog,
+  FormField
+} from "@/routes/-components/form-dialog"
 import {
   EmptyPanel,
   ListPageHeader
@@ -17,6 +21,12 @@ export function ProductsScreen({
   productForm
 }: ProductsData) {
   const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<Product | null>(null)
+
+  function openForm(product: Product | null) {
+    setEditing(product)
+    setFormOpen(true)
+  }
 
   return (
     <>
@@ -24,12 +34,16 @@ export function ProductsScreen({
         title="Produits"
         archived={archived}
         addLabel="Ajouter un produit"
-        onAdd={() => setFormOpen(true)}
+        onAdd={() => openForm(null)}
       />
       {products.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard
+              key={product.id}
+              product={product}
+              onEdit={() => openForm(product)}
+            />
           ))}
         </div>
       ) : (
@@ -41,26 +55,48 @@ export function ProductsScreen({
       <FormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
-        title="Nouveau produit"
+        title={editing ? `Modifier : ${editing.name}` : "Nouveau produit"}
       >
-        {productForm.map((field) => (
-          <FormField key={field.id} field={field} />
+        {(editing?.form ?? productForm).map((field) => (
+          <FormField
+            key={`${editing?.id ?? "new"}-${field.id}`}
+            field={field}
+          />
         ))}
+        <DialogNote>
+          Minutes de main-d’œuvre par étape : reprises par chaque devis de ce
+          produit.
+        </DialogNote>
       </FormDialog>
     </>
   )
 }
 
-function ProductCard({ product }: { product: Product }) {
+function ProductCard({
+  product,
+  onEdit
+}: {
+  product: Product
+  onEdit: () => void
+}) {
   return (
     <article className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-4 corner-cut">
       <div className="flex items-center justify-between gap-2">
         <h2 className="min-w-0 font-heading text-lg font-bold break-words">
           {product.name}
         </h2>
-        <Button variant="ghost" className="h-9 px-3.5 font-semibold">
-          Archiver
-        </Button>
+        <span className="flex gap-0.5">
+          <Button
+            variant="ghost"
+            className="h-9 px-3.5 font-semibold"
+            onClick={onEdit}
+          >
+            Modifier
+          </Button>
+          <Button variant="ghost" className="h-9 px-3.5 font-semibold">
+            Archiver
+          </Button>
+        </span>
       </div>
       <p className="text-[13px] text-muted-foreground tabular-nums">
         {product.filamentReference}, {product.grams} par pièce

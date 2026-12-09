@@ -25,7 +25,7 @@ export function ListPageHeader({
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-heading text-[30px] leading-tight font-bold">
+        <h1 className="font-heading text-[30px] leading-[1.45] font-bold">
           {title}
         </h1>
         <span className="flex flex-wrap gap-2">

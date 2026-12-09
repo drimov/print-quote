@@ -50,40 +50,44 @@ describe("SettingsScreen", () => {
     expect(rounded.getAttribute("aria-pressed")).toBe("true")
     expect(exact.getAttribute("aria-pressed")).toBe("false")
   })
-  it("sets the minutes and the rate of each labor step, grouped by when it occurs", async () => {
+  it("sets the rate of each labor step, grouped by when it occurs", async () => {
     await renderScreen(<SettingsScreen {...settingsFixture} />)
 
     const panel = screen.getByRole("heading", {
-      name: "Main-d’œuvre par étape"
+      name: "Taux de main-d’œuvre par étape"
     }).parentElement
     if (!panel) throw new Error("Missing labor panel")
     const labor = within(panel)
-    expect(labor.getByText("Minutes")).toBeTruthy()
-    expect(labor.getByText("Taux")).toBeTruthy()
+    expect(labor.queryByText("Minutes")).toBeNull()
     expect(
       labor.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)
     ).toEqual(["Une fois par lot", "À chaque plateau", "À chaque pièce"])
-    const steps = [
-      ["Design et réparation", "0 min", "30 €/h"],
-      ["Préparation dans le slicer", "10 min", "30 €/h"],
-      ["Lancement", "5 min", "30 €/h"],
-      ["Retrait et supports", "3 min", "30 €/h"],
-      ["Finition", "5 min", "30 €/h"],
-      ["Contrôle qualité", "2 min", "60 €/h"]
+    const rates = [
+      ["Design et réparation", "30 €/h"],
+      ["Préparation dans le slicer", "30 €/h"],
+      ["Lancement", "30 €/h"],
+      ["Retrait et supports", "30 €/h"],
+      ["Finition", "30 €/h"],
+      ["Contrôle qualité", "60 €/h"]
     ]
-    for (const [label, minutes, rate] of steps) {
-      expect((labor.getByLabelText(label) as HTMLInputElement).value).toBe(
-        minutes
-      )
-      expect(
-        (labor.getByLabelText(`Taux, ${label}`) as HTMLInputElement).value
-      ).toBe(rate)
+    for (const [label, rate] of rates) {
+      expect((labor.getByLabelText(label) as HTMLInputElement).value).toBe(rate)
     }
+    expect(labor.getAllByRole("textbox")).toHaveLength(6)
     expect(
       labor.getByText(
-        "Les minutes servent pour une pièce ponctuelle ; un produit du catalogue a les siennes."
+        "Taux horaire de chaque étape. Les minutes se règlent sur chaque produit, ou sur la pièce ponctuelle d’un devis."
       )
     ).toBeTruthy()
-    expect(labor.queryByText(/\(par /)).toBeNull()
+  })
+
+  it("picks the currency and the time zone in lists", async () => {
+    await renderScreen(<SettingsScreen {...settingsFixture} />)
+
+    expect(screen.getByLabelText("Devise").textContent).toContain("Euro (€)")
+    expect(screen.getByLabelText("Fuseau horaire").textContent).toContain(
+      "Europe/Paris"
+    )
+    expect(screen.getByLabelText("Devise").tagName).not.toBe("INPUT")
   })
 })

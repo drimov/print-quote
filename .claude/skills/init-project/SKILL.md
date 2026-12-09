@@ -38,7 +38,7 @@ Every tool command is checked against its docs or its `--help` before it runs, n
 ## 5. End-to-end tests
 
 - Playwright, Chromium installed through `vp exec playwright`; specs in `e2e/`, results in `e2e/.results`.
-- `e2e/responsive.spec.ts`: every route without a parameter, at 390, 820 and 1280 px wide; the page never scrolls horizontally (`scrollWidth <= clientWidth`).
+- `e2e/responsive.spec.ts`: every route without a parameter, at every "overflow at" width of the `ui` rule; the page never scrolls horizontally (`scrollWidth <= clientWidth`).
 
 ## 6. Lint
 

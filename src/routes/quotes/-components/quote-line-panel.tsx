@@ -1,3 +1,7 @@
+import { Fragment } from "react"
+
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
   Table,
   TableBody,
@@ -8,6 +12,7 @@ import {
 } from "@/components/ui/table"
 import type {
   ChartColor,
+  LaborEditGroup,
   QuoteLine
 } from "@/routes/quotes/-components/quote-detail.fixtures"
 import {
@@ -25,7 +30,7 @@ const swatch: Record<ChartColor, string> = {
 }
 
 const wideField =
-  "grid-cols-1 gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] sm:gap-2"
+  "grid-cols-1 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] md:gap-2"
 
 // Middle column: the picked piece, its cost breakdown and its labor steps.
 export function QuoteLinePanel({ line }: { line: QuoteLine }) {
@@ -74,7 +79,7 @@ export function QuoteLinePanel({ line }: { line: QuoteLine }) {
             />
           </QuoteField>
         </div>
-        <dl className="flex flex-col text-sm">
+        <dl className="my-3.75 flex flex-col text-sm">
           <div className="flex justify-between gap-2 border-t border-border py-1.25">
             <dt className="text-muted-foreground">Prix de vente HT</dt>
             <dd className="font-semibold whitespace-nowrap tabular-nums">
@@ -133,31 +138,42 @@ export function QuoteLinePanel({ line }: { line: QuoteLine }) {
       >
         <h3
           id="labor-title"
-          className="bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground"
+          className="bg-muted px-3 py-2 text-xs leading-[normal] font-semibold text-muted-foreground"
         >
           Main-d’œuvre, par étape
         </h3>
-        {line.laborGroups.map((group) => (
-          <div key={group.title}>
-            <h4 className="mt-1.5 px-3 py-1.5 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase">
-              {group.title}
-            </h4>
-            {group.steps.map((step) => (
-              <div
-                key={step.label}
-                className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-t border-border px-3 py-2 text-sm"
-              >
-                <span className="min-w-0">{step.label}</span>
-                <span className="text-right font-semibold whitespace-nowrap tabular-nums">
-                  {step.amount}
-                </span>
-                <span className="col-span-full text-[13px] text-muted-foreground tabular-nums">
-                  {step.minutes} à {step.rate}
-                </span>
+        {line.laborEdit ? (
+          <LaborMinutesFields groups={line.laborEdit} />
+        ) : (
+          <>
+            {line.laborGroups.map((group) => (
+              <div key={group.title}>
+                <h4 className="px-3 py-1.5 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase">
+                  {group.title}
+                </h4>
+                {group.steps.map((step) => (
+                  <div
+                    key={step.label}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-t border-border px-3 py-2 text-sm"
+                  >
+                    <span className="min-w-0">{step.label}</span>
+                    <span className="text-right font-semibold whitespace-nowrap tabular-nums">
+                      {step.amount}
+                    </span>
+                    <span className="col-span-full text-[13px] text-muted-foreground tabular-nums">
+                      {step.minutes} à {step.rate}
+                    </span>
+                  </div>
+                ))}
               </div>
             ))}
-          </div>
-        ))}
+            {line.fromCatalog && (
+              <p className="px-3 pt-2 pb-3 text-[13px] text-muted-foreground">
+                Minutes du produit, à modifier dans Produits.
+              </p>
+            )}
+          </>
+        )}
       </section>
 
       <p className="text-[13px] text-muted-foreground">
@@ -165,5 +181,41 @@ export function QuoteLinePanel({ line }: { line: QuoteLine }) {
         chaque pièce : rien n’est oublié dans le prix.
       </p>
     </div>
+  )
+}
+
+// Minutes of a one-off piece on a draft: one field per step, its amount beside.
+function LaborMinutesFields({ groups }: { groups: LaborEditGroup[] }) {
+  return (
+    <>
+      <div className="grid grid-cols-[minmax(0,1fr)_84px_72px] items-center gap-x-2.5 gap-y-1.5 px-3 pb-2">
+        {groups.map((group) => (
+          <Fragment key={group.title}>
+            <h4 className="col-span-full pt-1.5 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase">
+              {group.title}
+            </h4>
+            {group.steps.map((step) => (
+              <Fragment key={step.id}>
+                <Label htmlFor={step.id} className="leading-[1.45] font-normal">
+                  {step.label}
+                </Label>
+                <Input
+                  id={step.id}
+                  defaultValue={step.minutes}
+                  className="bg-card tabular-nums"
+                />
+                <span className="text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
+                  {step.amount}
+                </span>
+              </Fragment>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+      <p className="px-3 pb-3 text-[13px] text-muted-foreground">
+        Minutes de cette pièce ponctuelle, par lot, par plateau ou par pièce ;
+        le taux vient des Réglages.
+      </p>
+    </>
   )
 }

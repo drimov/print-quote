@@ -37,14 +37,14 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 - **En-tête du devis PDF** : nom, adresse, SIRET, email d'envoi, téléphone, logo.
 - **Frais fixes de l'atelier, par mois** : loyer ou part du logement, taxe foncière, charges, assurances, logiciels, internet et téléphone, équipement amorti (chacun 0 ou plus) ; heures d'impression par mois (au moins 1). L'outil affiche le coût par heure d'impression qui en découle.
-- **Main-d'œuvre** : pour chaque étape, un taux horaire et des minutes par défaut, utilisées pour une pièce ponctuelle (un produit du catalogue a les siennes). Les étapes sont regroupées par unité de comptage : une fois par lot, à chaque plateau, à chaque pièce.
+- **Main-d'œuvre** : pour chaque étape, un taux horaire. Les minutes se règlent sur chaque produit, ou sur la pièce ponctuelle d'un devis. Les étapes sont regroupées par unité de comptage : une fois par lot, à chaque plateau, à chaque pièce.
 - **Électricité et consommables** : prix du kWh (4 décimales) ; consommables par heure d'impression (colle ou laque, alcool, papier abrasif, déshydratant, électricité du séchoir).
 - **Impressions ratées** : un taux d'échec par matériau, de 0 à 99 % (à 100 %, aucune pièce ne sortirait bonne).
 - **Usure de la buse** : un coefficient par matériau, 1 par défaut, plus élevé pour un filament abrasif.
 - **Par défaut sur un nouveau devis** : prix minimum, acompte (%), validité (30 jours), délai de réalisation (en jours ouvrés), mentions légales du PDF (2 000 caractères au plus).
 - Prix du kWh, taux horaires, consommables et prix minimum : 0 ou plus. Validité : de 1 à 365 jours. Délai de réalisation : de 0 à 365 jours ouvrés.
 - **Temps d'impression** : exact, ou arrondi à l'heure supérieure par plateau.
-- **Devise** des montants (euro par défaut) et **fuseau horaire** (Europe/Paris par défaut).
+- **Devise** des montants, choisie dans une liste (euro par défaut), et **fuseau horaire**, choisi dans la liste des fuseaux (Europe/Paris par défaut).
 
 ### Imprimante
 
@@ -59,10 +59,10 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 ### Bobine
 
-- Matériau (ex. PETG), marque (le fabricant, ex. Prusament) et nom de la couleur : obligatoires, 80 caractères au plus en tout ; le nom affiché de la bobine les réunit (« PETG Prusament orange ») ; prix d'achat (obligatoire, supérieur à 0) ; poids net de filament (1 000 g par défaut) ; seuil d'alerte en grammes (obligatoire, supérieur à 0) ; poids de la bobine vide, emplacement (80 caractères au plus), diamètre (1,75 mm par défaut), fournisseur (le magasin où elle est achetée, distinct de la marque), dates d'achat et d'ouverture (facultatifs) ; teinte, choisie dans une palette ou librement, affichée sur sa carte.
+- Matériau (ex. PETG) et marque (le fabricant, ex. Prusament) : obligatoires ; couleur, choisie dans une palette (son nom sert de nom de couleur) ou librement (un nom de couleur est alors saisi) ; matériau, marque et nom de la couleur font 80 caractères au plus en tout, et le nom affiché de la bobine les réunit (« PETG Prusament orange ») ; poids de filament (1 000 g par défaut) ; prix d'achat (obligatoire, supérieur à 0) ; seuil d'alerte en grammes (150 g par défaut, supérieur à 0). Rien d'autre n'est saisi. La teinte s'affiche sur sa carte.
 - **Prix au kg** = prix d'achat / poids net.
 - **Référence** = matériau + marque + couleur. Une ligne de devis choisit une référence ; son prix au kg est celui de la dernière bobine achetée de cette référence.
-- **Pesée** : restant = poids pesé − poids de la bobine vide. Si la bobine n'a pas de poids à vide, la pesée le demande et le garde.
+- **Pesée** : restant = poids pesé − poids de la bobine vide. La pesée demande aussi le poids de la bobine vide, prérempli avec la dernière valeur gardée et modifiable.
 - Sous le seuil d'alerte, la bobine est signalée à racheter. Si le stock d'une référence ne suffit pas pour un devis, l'outil le signale sans bloquer.
 - Une bobine vide reste dans le stock. L'imprimeur l'archive à la main ; une bobine archivée peut revenir.
 - À vérifier à l'implémentation : la teinte libre passe par le sélecteur de couleur du navigateur ; le tester sur téléphone et ordinateur, et proposer une autre solution s'il ne convient pas.
@@ -76,7 +76,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 ### Produit du catalogue
 
-- Un produit revendu régulièrement : nom (obligatoire, 80 caractères au plus), G-code du plateau (avec ses valeurs lues), minutes de main-d'œuvre par étape, marge réelle.
+- Un produit revendu régulièrement : nom (obligatoire, 80 caractères au plus), G-code du plateau (avec ses valeurs lues), minutes de main-d'œuvre par étape (préremplies, à la création, avec 0, 10, 5, 3, 5 et 2 minutes ; modifiables ensuite sur le produit), marge réelle.
 - Retirer un produit du catalogue l'archive ; il peut être restauré. Les devis qui l'utilisent déjà ne changent pas.
 
 ### Ligne de devis
@@ -85,7 +85,7 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
 
 - Quantité : de 1 à 999. Marge réelle : de 0 à 95 %, reprise du produit ou saisie pour la pièce ponctuelle.
 - Bobine (référence de filament) et imprimante : préremplies depuis le G-code, modifiables.
-- Minutes de main-d'œuvre par étape : reprises du produit, ou des minutes par défaut des réglages pour une pièce ponctuelle ; la ligne les affiche sans les saisir, regroupées par lot, plateau et pièce. Une durée de 60 minutes ou plus s'affiche en heures et minutes.
+- Minutes de main-d'œuvre par étape : pour un produit, reprises du produit et affichées sans se saisir (elles se modifient sur le produit) ; pour une pièce ponctuelle, saisies sur la ligne tant que le devis est un brouillon, préremplies comme pour un nouveau produit. Regroupées par lot, plateau et pièce. Une durée de 60 minutes ou plus s'affiche en heures et minutes.
 - Autres coûts : un montant (0 ou plus), facultatif.
 - Plateaux = quantité / copies par plateau, arrondi au supérieur. Temps d'impression = plateaux × temps d'un plateau.
 - **Coût de revient de la ligne** = somme de :
@@ -145,7 +145,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - Un graphique mois par mois du chiffre d'affaires et du bénéfice net ; au survol ou au toucher d'un mois, ses deux montants.
 - Les produits et les clients qui rapportent le plus.
 - Les devis à suivre : brouillons à envoyer, envoyés sans réponse ou proches de l'expiration, stock insuffisant.
-- L'atelier : heures d'impression, filament consommé, impressions ratées et leur coût, bobines sous le seuil, pièces d'usure à changer.
+- L'atelier, en lignes : heures d'impression, filament consommé, nombre d'impressions ratées, nombre de bobines à racheter ; puis les pièces d'usure à changer.
 
 ## Vocabulaire
 
@@ -201,14 +201,12 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 | Temps d'impression    | printTime           |
 | Copies par plateau    | copiesPerPlate      |
 | Teinte                | color               |
-| Emplacement           | location            |
 | Chiffre d'affaires    | revenue             |
 | Consommables          | consumables         |
 | Électricité           | electricity         |
 | Solde                 | balance             |
 | Objet                 | subject             |
 | Marque                | brand               |
-| Fournisseur           | supplier            |
 | Réglages d'impression | printSettings       |
 | Minutes par défaut    | defaultMinutes      |
 
@@ -293,7 +291,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 
 - Un produit sans nom est refusé.
 - Une ligne créée depuis un produit reprend son G-code, ses minutes de main-d'œuvre et sa marge réelle.
-- Une pièce ponctuelle prend les minutes par défaut des réglages.
+- Un nouveau produit, comme une pièce ponctuelle, part des minutes préremplies, modifiables.
 - Retirer un produit du catalogue l'archive ; il peut être restauré, et les devis qui l'utilisent ne changent pas.
 
 ### Ligne et devis
@@ -302,12 +300,12 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - 10 pièces à 4 copies par plateau font 3 plateaux.
 - Avec 10 € de filament, électricité et usure, et 10 % d'échec, les échecs ajoutent 1,11 €.
 - Un total HT de 1 000 € avec 30 % d'acompte donne un acompte de 300 € et un solde de 700 €.
-- La bobine, l'imprimante et les autres coûts d'une ligne se modifient sur un brouillon ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre s'affichent sans se saisir sur le devis.
+- La bobine, l'imprimante et les autres coûts d'une ligne se modifient sur un brouillon ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre d'une pièce ponctuelle se saisissent sur un brouillon ; celles d'un produit s'affichent sans se saisir.
 - Sur tablette et téléphone, le total HT, le bénéfice net, les avertissements et l'action principale restent visibles pendant le défilement du devis.
 - Avec un poids de 20 g par pièce et 10 pièces, le filament compté est 200 g.
 - Une marge réelle au-dessus de 95 %, ou une quantité hors de 1 à 999, est refusée.
 - Une urgence, une remise ou un acompte hors de 0 à 100 % est refusé ; un nombre de minutes négatif ou non entier aussi.
-- Un objet, un nom de produit, un modèle d'imprimante, un nom de pièce d'usure ou un emplacement de plus de 80 caractères est refusé.
+- Un objet, un nom de produit, un modèle d'imprimante, ou un nom de pièce d'usure de plus de 80 caractères est refusé.
 - Le coût de revient d'une ligne détaille filament, électricité, usure machine, échecs, consommables, frais fixes, main-d'œuvre par étape et autres coûts, selon les formules du domaine.
 - L'urgence majore et la remise réduit le total ; sous le prix minimum, le total vaut le prix minimum.
 - Le bénéfice net, la marge réelle, le temps passé et le gain horaire s'affichent pour chaque devis.

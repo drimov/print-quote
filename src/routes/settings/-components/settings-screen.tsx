@@ -3,11 +3,19 @@ import { Fragment, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { InlineField } from "@/routes/-components/form-dialog"
 import type {
   LaborStepGroup,
   SettingGroup,
+  SettingSelect,
   SettingsData
 } from "@/routes/settings/-components/settings.fixtures"
 
@@ -20,12 +28,12 @@ export function SettingsScreen({ intro, groups, printTimeNote }: SettingsData) {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-[30px] leading-tight font-bold">
+        <h1 className="font-heading text-[30px] leading-[1.45] font-bold">
           Réglages
         </h1>
         <p className="text-sm text-muted-foreground">{intro}</p>
       </div>
-      <div className="gap-x-4 lg:columns-[3_300px]">
+      <div className="columns-[3_300px] gap-x-4">
         {groups.map((group) => (
           <SettingGroupPanel key={group.title} group={group} />
         ))}
@@ -67,7 +75,7 @@ function SettingGroupPanel({ group }: { group: SettingGroup }) {
           <div key={field.id} className="grid gap-1 text-sm">
             <Label
               htmlFor={field.id}
-              className="leading-snug font-normal text-muted-foreground"
+              className="leading-[1.45] font-normal text-muted-foreground"
             >
               {field.label}
             </Label>
@@ -81,7 +89,10 @@ function SettingGroupPanel({ group }: { group: SettingGroup }) {
           <InlineField key={field.id} field={field} />
         )
       )}
-      {group.laborSteps && <LaborStepsGrid groups={group.laborSteps} />}
+      {group.selects.map((select) => (
+        <SelectField key={select.id} select={select} />
+      ))}
+      {group.laborSteps && <LaborRatesGrid groups={group.laborSteps} />}
       {group.legalNotice && (
         <>
           <Label
@@ -111,43 +122,64 @@ function SettingGroupPanel({ group }: { group: SettingGroup }) {
   )
 }
 
-// One row per step: its label, then its minutes and its rate.
-function LaborStepsGrid({ groups }: { groups: LaborStepGroup[] }) {
+// One row per step: its label, then its hourly rate.
+function LaborRatesGrid({ groups }: { groups: LaborStepGroup[] }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_76px_84px] items-center gap-2 text-sm">
-      <span />
-      <span className="text-xs font-semibold text-muted-foreground">
-        Minutes
-      </span>
-      <span className="text-xs font-semibold text-muted-foreground">Taux</span>
+    <div className="grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2">
       {groups.map((labor) => (
         <Fragment key={labor.title}>
           <h3 className="col-span-full pt-1.5 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase">
             {labor.title}
           </h3>
           {labor.steps.map((step) => (
-            <Fragment key={step.minutesId}>
+            <Fragment key={step.id}>
               <Label
-                htmlFor={step.minutesId}
-                className="leading-snug font-normal text-muted-foreground"
+                htmlFor={step.id}
+                className="leading-[1.45] font-normal text-muted-foreground"
               >
                 {step.label}
               </Label>
               <Input
-                id={step.minutesId}
-                defaultValue={step.defaultMinutes}
-                className="tabular-nums"
-              />
-              <Input
-                id={step.rateId}
+                id={step.id}
                 defaultValue={step.rate}
-                aria-label={`Taux, ${step.label}`}
                 className="tabular-nums"
               />
             </Fragment>
           ))}
         </Fragment>
       ))}
+    </div>
+  )
+}
+
+// Label on the left, a list on the right (currency, time zone).
+function SelectField({ select }: { select: SettingSelect }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2 text-sm md:grid-cols-[minmax(0,1fr)_128px]">
+      <Label
+        htmlFor={select.id}
+        className="leading-[1.45] font-normal text-muted-foreground"
+      >
+        {select.label}
+      </Label>
+      <Select
+        items={select.options.map((option) => ({
+          value: option,
+          label: option
+        }))}
+        defaultValue={select.value}
+      >
+        <SelectTrigger id={select.id} className="w-full min-w-0 font-medium">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {select.options.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   )
 }

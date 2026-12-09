@@ -226,8 +226,8 @@ export const dashboardFixture: DashboardData = {
     workshop: {
       printTime: "41 h",
       filament: "1,02 kg",
-      failedPrints: "2, soit 6,40 €",
-      spoolsBelowThreshold: "1 sous le seuil",
+      failedPrints: "2",
+      spoolsBelowThreshold: "1",
       wearPartAlert: "Voron 2.4 350 : buse à changer dans environ 25 h"
     }
   }

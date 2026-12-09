@@ -41,7 +41,7 @@ export function SpoolsScreen({
         onAdd={() => openSpool(null)}
       />
       {spools.length > 0 ? (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           {spools.map((spool) => (
             <SpoolCard
               key={spool.id}
@@ -72,6 +72,7 @@ export function SpoolsScreen({
         swatches={swatches}
         color={color}
         onColorChange={setColor}
+        colorName={editing?.colorName}
       />
       <FormDialog
         open={weighingOpen}
@@ -109,10 +110,9 @@ function SpoolCard({
             className="stroke-foreground/20"
           />
         </svg>
-        <div className="min-w-0">
-          <p className="font-bold break-words">{spool.filamentReference}</p>
-          <p className="text-[13px] text-muted-foreground">{spool.location}</p>
-        </div>
+        <p className="min-w-0 font-bold break-words">
+          {spool.filamentReference}
+        </p>
       </div>
       <div className="flex justify-between gap-2 text-sm">
         <span

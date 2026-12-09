@@ -30,12 +30,12 @@ export function ClientsScreen({ clients, archived, clientForm }: ClientsData) {
               key={client.id}
               to="/clients/$id"
               params={{ id: client.id }}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-t px-3.5 py-2.5 text-[15px] first:border-t-0 hover:bg-muted/50 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_120px]"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-t px-3.5 py-2.5 text-[15px] leading-[normal] first:border-t-0 hover:bg-muted/50 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_120px]"
             >
               <span className="min-w-0 font-semibold break-words">
                 {client.name}
               </span>
-              <span className="hidden min-w-0 break-all text-muted-foreground sm:block">
+              <span className="hidden min-w-0 [overflow-wrap:anywhere] text-muted-foreground md:block">
                 {client.email}
               </span>
               <span className="text-right whitespace-nowrap tabular-nums">
