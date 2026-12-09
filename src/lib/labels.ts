@@ -66,6 +66,10 @@ export const labels = {
       "Aucune adresse d’envoi : renseignez l’email d’envoi dans les réglages (En-tête du devis PDF).",
     QuoteNotAccepted:
       "Ce devis n’est pas accepté : ses impressions ne s’enregistrent pas.",
+    LogoTooLarge:
+      "Ce fichier dépasse 1 Mo : choisissez un logo de 1 Mo au plus.",
+    UnsupportedLogo:
+      "Ce fichier n’est ni un PNG ni un JPEG : choisissez un logo PNG ou JPEG.",
     UnreadableGcode:
       "Ce fichier n’est pas un G-code d’OrcaSlicer lisible : exportez-le à nouveau depuis OrcaSlicer."
   },

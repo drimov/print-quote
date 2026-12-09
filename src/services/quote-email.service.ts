@@ -10,7 +10,7 @@ import {
   parseQuoteNumber,
   QuoteNotDraft
 } from "@/services/quotes.service"
-import { getQuoteSettings } from "@/services/settings.service"
+import { getCompanyLogo, getQuoteSettings } from "@/services/settings.service"
 
 // The settings have no sender address: the email cannot leave until the
 // printer enters one (INTENT.md, Réglages, En-tête du devis PDF).
@@ -37,7 +37,8 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
     const pdf = quotePdf(quote, {
       header: settings.header,
       legalNotice: settings.defaults.legalNotice,
-      currency: settings.currencyAndTimeZone.currency
+      currency: settings.currencyAndTimeZone.currency,
+      logo: yield* getCompanyLogo
     })
     const content = yield* Effect.promise(() => renderQuotePdf(pdf))
     const mailer = yield* Mailer

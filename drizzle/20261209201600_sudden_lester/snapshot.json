@@ -1,0 +1,73 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ba09bb9c-e555-41e3-9552-31a3f5b81d31",
+  "prevIds": [
+    "7c285839-683c-467b-b7da-77f7d038074f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "companyLogoMimeType"
+      ],
+      "writes": [
+        "s|col|public.settings.companyLogoMimeType",
+        "n|col|public.settings.companyLogoMimeType",
+        "e|col|public.settings.companyLogoMimeType"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "companyLogo"
+      ],
+      "writes": [
+        "s|colprop|public.settings.companyLogo.type",
+        "s|colprop|public.settings.companyLogo.default"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public",
+        "n|col|public.settings.companyLogo"
+      ],
+      "sqlHash": "23f3f4e2095fe906"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "companyLogoMimeType",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"settings\",\"companyLogo\"]",
+      "set": {
+        "type": "bytea"
+      }
+    }
+  ]
+}

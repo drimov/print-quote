@@ -177,16 +177,25 @@ export function PdfDialog({
       >
         <article className="flex flex-col gap-3 bg-paper p-6.5 text-[12.5px] leading-[1.45] text-paper-foreground">
           <div className="flex flex-wrap justify-between gap-4">
-            <p className="min-w-0 break-words">
-              {pdf.company.name ? (
-                <b className="text-[15px]">{pdf.company.name}</b>
+            <div className="min-w-0 break-words">
+              {pdf.logo ? (
+                <img
+                  src={pdf.logo}
+                  alt="Logo"
+                  className="mb-1.5 block max-h-14 max-w-40 object-contain"
+                />
               ) : null}
-              {pdf.company.lines.map((line, index) => (
-                <span key={`${index}-${line}`} className="block">
-                  {line}
-                </span>
-              ))}
-            </p>
+              <p>
+                {pdf.company.name ? (
+                  <b className="text-[15px]">{pdf.company.name}</b>
+                ) : null}
+                {pdf.company.lines.map((line, index) => (
+                  <span key={`${index}-${line}`} className="block">
+                    {line}
+                  </span>
+                ))}
+              </p>
+            </div>
             <p className="min-w-0 text-right break-words">
               <b>{pdf.client.name}</b>
               {pdf.client.lines.map((line, index) => (

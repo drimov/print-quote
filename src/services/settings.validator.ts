@@ -35,7 +35,6 @@ const inList =
 const nameMaxLength = 100
 const addressMaxLength = 200
 const phoneMaxLength = 20
-const logoMaxLength = 200
 // A SIRET is 14 digits, typed in one block or grouped as 3 3 3 5.
 const siretPattern = /^(\d{14}|\d{3} \d{3} \d{3} \d{5})$/
 export const legalNoticeMaxLength = 2000
@@ -46,8 +45,35 @@ export const quoteHeaderMaxLengths = {
   companyAddress: addressMaxLength,
   companySiret: "000 000 000 00000".length,
   senderEmail: emailMaxLength,
-  companyPhone: phoneMaxLength,
-  companyLogo: logoMaxLength
+  companyPhone: phoneMaxLength
+}
+
+// Largest logo accepted: 1 Mo, counted as the systems show it, 1 024 × 1 024
+// bytes. Checked by the screen before sending, then by the service.
+export const logoMaxBytes = 1024 * 1024
+
+export function isLogoTooLarge(bytes: number) {
+  return bytes > logoMaxBytes
+}
+
+// The signatures of the formats accepted for the logo. An SVG is refused: it
+// can hold a script.
+const logoSignatures = [
+  {
+    mimeType: "image/png",
+    bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+  },
+  { mimeType: "image/jpeg", bytes: [0xff, 0xd8, 0xff] }
+] as const
+
+export type LogoMimeType = (typeof logoSignatures)[number]["mimeType"]
+
+// The type of a logo read from its first bytes, never from its name or the
+// type the browser sent; undefined when it is neither a PNG nor a JPEG.
+export function logoMimeType(bytes: Uint8Array): LogoMimeType | undefined {
+  return logoSignatures.find((signature) =>
+    signature.bytes.every((byte, index) => bytes[index] === byte)
+  )?.mimeType
 }
 
 // Every group of the settings refined from its table (INTENT.md, Réglages).
@@ -108,10 +134,6 @@ const columns = createUpdateSchema(settings, {
   companyPhone: atMost(
     phoneMaxLength,
     `Le téléphone fait ${phoneMaxLength} caractères au plus.`
-  ),
-  companyLogo: atMost(
-    logoMaxLength,
-    `Le logo fait ${logoMaxLength} caractères au plus.`
   ),
   minimumPriceCents: atLeastZero("Le prix minimum vaut 0 ou plus."),
   depositPercent: between(0, 100, "L’acompte va de 0 à 100 %."),
@@ -205,8 +227,7 @@ export const quoteHeaderSchema = Schema.Struct({
   companyAddress: optional(columns.companyAddress),
   companySiret: optional(columns.companySiret),
   senderEmail: optional(columns.senderEmail),
-  companyPhone: optional(columns.companyPhone),
-  companyLogo: optional(columns.companyLogo)
+  companyPhone: optional(columns.companyPhone)
 })
 
 // Defaults of a new quote: minimum price 0 or more, deposit from 0 to 100 %,

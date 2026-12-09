@@ -1,5 +1,6 @@
 import {
   Document,
+  Image,
   Page,
   StyleSheet,
   Text,
@@ -30,6 +31,13 @@ const styles = StyleSheet.create({
     marginBottom: 20
   },
   party: { maxWidth: "48%" },
+  logo: {
+    maxWidth: 160,
+    maxHeight: 56,
+    objectFit: "contain",
+    objectPosition: "left",
+    marginBottom: 6
+  },
   client: { maxWidth: "48%", textAlign: "right" },
   bold: { fontFamily: "Helvetica-Bold" },
   company: { fontFamily: "Helvetica-Bold", fontSize: 13 },
@@ -112,12 +120,24 @@ export const printablePdf = (pdf: QuotePdf): QuotePdf => ({
   approval: printable(pdf.approval)
 })
 
+// The logo's data URL as the bytes the renderer takes, with their format.
+function logoSource(dataUrl: string) {
+  const [meta = "", base64 = ""] = dataUrl.split(",")
+  return {
+    data: Buffer.from(base64, "base64"),
+    format: meta.includes("image/png") ? ("png" as const) : ("jpg" as const)
+  }
+}
+
 export function QuotePdfDocument({ pdf }: { pdf: QuotePdf }) {
   return (
     <Document title={pdf.title} language="fr">
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
           <View style={styles.party}>
+            {pdf.logo ? (
+              <Image src={logoSource(pdf.logo)} style={styles.logo} />
+            ) : null}
             {pdf.company.name ? (
               <Text style={styles.company}>{pdf.company.name}</Text>
             ) : null}

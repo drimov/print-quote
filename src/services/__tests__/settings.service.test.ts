@@ -10,10 +10,26 @@ import {
   quoteHeaderExample,
   wearFactorsExample
 } from "@/data/__tests__/settings-fixtures"
-import { resetSettingsFake } from "@/data/settings.repository.fake"
+import {
+  fakeSettingsRow,
+  resetSettingsFake
+} from "@/data/settings.repository.fake"
+import {
+  jpegLogoBytes,
+  logoFile,
+  pngLogoBytes,
+  pngLogoDataUrl,
+  pngOfSize,
+  svgLogoBytes
+} from "@/services/__tests__/logo-fixtures"
 import {
   currencyOptions,
   fixedCostPerHourCents,
+  getCompanyLogo,
+  LogoTooLarge,
+  removeCompanyLogo,
+  saveCompanyLogo,
+  UnsupportedLogo,
   getCurrency,
   getFixedCosts,
   getProductionCosts,
@@ -35,7 +51,11 @@ vi.mock(
   () => import("@/data/settings.repository.fake")
 )
 
-import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+import {
+  runOnFakes as run,
+  runResultOnFakes as runResult
+} from "@/services/__tests__/run-on-fakes"
+import { logoMaxBytes } from "@/services/settings.validator"
 
 const example = {
   rentCents: 15000,
@@ -140,8 +160,7 @@ describe("quote settings", () => {
       companyAddress: null,
       companySiret: null,
       senderEmail: null,
-      companyPhone: null,
-      companyLogo: null
+      companyPhone: null
     })
     expect(quoteSettings.defaults).toEqual({
       minimumPriceCents: null,
@@ -201,5 +220,62 @@ describe("currency", () => {
       value: "Europe/Paris",
       label: "Europe/Paris"
     })
+  })
+})
+
+describe("company logo", () => {
+  it("has no logo before the first upload", async () => {
+    expect(await run(getCompanyLogo)).toBeNull()
+  })
+
+  it("saves a PNG, then shows it as a data URL", async () => {
+    const result = await runResult(
+      saveCompanyLogo(logoFile(pngLogoBytes, "logo.png", "image/png"))
+    )
+
+    expect(result).toEqual({ ok: true, value: undefined })
+    expect(await run(getCompanyLogo)).toBe(pngLogoDataUrl)
+  })
+
+  it("takes the type from the bytes, not from the name or the type sent", async () => {
+    await runResult(
+      saveCompanyLogo(logoFile(jpegLogoBytes, "logo.png", "image/png"))
+    )
+
+    expect(fakeSettingsRow()?.companyLogoMimeType).toBe("image/jpeg")
+    expect(await run(getCompanyLogo)).toMatch(/^data:image\/jpeg;base64,/)
+  })
+
+  it("refuses an SVG, even sent as a PNG, without saving it", async () => {
+    const result = await runResult(
+      saveCompanyLogo(logoFile(svgLogoBytes, "logo.png", "image/png"))
+    )
+
+    expect(result).toEqual({ ok: false, error: "UnsupportedLogo" })
+    expect(new UnsupportedLogo()._tag).toBe("UnsupportedLogo")
+    expect(await run(getCompanyLogo)).toBeNull()
+  })
+
+  it("refuses a logo over 1 Mo without saving it, and accepts one of 1 Mo", async () => {
+    const tooLarge = await runResult(
+      saveCompanyLogo(pngOfSize(logoMaxBytes + 1))
+    )
+
+    expect(tooLarge).toEqual({ ok: false, error: "LogoTooLarge" })
+    expect(new LogoTooLarge()._tag).toBe("LogoTooLarge")
+    expect(await run(getCompanyLogo)).toBeNull()
+
+    const largest = await runResult(saveCompanyLogo(pngOfSize(logoMaxBytes)))
+    expect(largest.ok).toBe(true)
+  })
+
+  it("replaces the logo, then removes it", async () => {
+    await runResult(saveCompanyLogo(logoFile(pngLogoBytes, "a.png")))
+    await runResult(saveCompanyLogo(logoFile(jpegLogoBytes, "b.jpg")))
+    expect(fakeSettingsRow()?.companyLogoMimeType).toBe("image/jpeg")
+
+    await run(removeCompanyLogo)
+
+    expect(await run(getCompanyLogo)).toBeNull()
   })
 })

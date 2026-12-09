@@ -48,8 +48,12 @@ const quoteHeaderColumns = [
   "companyAddress",
   "companySiret",
   "senderEmail",
-  "companyPhone",
-  "companyLogo"
+  "companyPhone"
+] as const satisfies Column[]
+// The logo is saved on its own: a file, not a field of the header form.
+const companyLogoColumns = [
+  "companyLogo",
+  "companyLogoMimeType"
 ] as const satisfies Column[]
 const quoteDefaultColumns = [
   "minimumPriceCents",
@@ -97,6 +101,9 @@ export type QuoteDefaults = Saved<
 > &
   Pick<SettingsColumns, "legalNotice">
 export type CurrencyAndTimeZone = Saved<typeof currencyAndTimeZoneColumns>
+
+// The logo of the PDF header: its bytes and its type (image/png, image/jpeg).
+export type CompanyLogo = { bytes: Buffer; mimeType: string }
 
 // The production cost columns as stored: null while their group is not saved.
 export type ProductionCosts = Pick<
@@ -214,3 +221,29 @@ export const saveCurrencyAndTimeZone = (
   currencyAndTimeZone: CurrencyAndTimeZone
 ): Effect.Effect<void, never, Database> =>
   saveGroup(currencyAndTimeZoneColumns, currencyAndTimeZone)
+
+// The logo, undefined while none is saved.
+export const getCompanyLogo: Effect.Effect<
+  CompanyLogo | undefined,
+  never,
+  Database
+> = Effect.map(readColumns(companyLogoColumns), (row) =>
+  row?.companyLogo && row.companyLogoMimeType
+    ? { bytes: row.companyLogo, mimeType: row.companyLogoMimeType }
+    : undefined
+)
+
+// Saves the logo, replacing the one before.
+export const saveCompanyLogo = (
+  logo: CompanyLogo
+): Effect.Effect<void, never, Database> =>
+  saveGroup(companyLogoColumns, {
+    companyLogo: logo.bytes,
+    companyLogoMimeType: logo.mimeType
+  })
+
+export const removeCompanyLogo: Effect.Effect<void, never, Database> =
+  saveGroup(companyLogoColumns, {
+    companyLogo: null,
+    companyLogoMimeType: null
+  })

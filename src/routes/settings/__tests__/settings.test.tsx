@@ -17,12 +17,23 @@ import {
   fakeSettingsRow,
   resetSettingsFake
 } from "@/data/settings.repository.fake"
+import { labels } from "@/lib/labels"
 import { CurrencyProvider } from "@/routes/-components/currency"
 import { SettingsScreen } from "@/routes/settings/-components/settings-screen"
 import {
+  logoFile,
+  pngLogoBytes,
+  pngLogoDataUrl,
+  pngOfSize,
+  svgLogoBytes
+} from "@/services/__tests__/logo-fixtures"
+import {
+  getCompanyLogo,
   getFixedCosts,
   getProductionCosts,
   getQuoteSettings,
+  removeCompanyLogo,
+  saveCompanyLogo,
   saveCurrencyAndTimeZone,
   saveElectricity,
   saveFailureRates,
@@ -40,7 +51,11 @@ vi.mock(
   () => import("@/data/settings.repository.fake")
 )
 
-import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+import {
+  runOnFakes as run,
+  runResultOnFakes as runResult
+} from "@/services/__tests__/run-on-fakes"
+import { decodeFileUpload } from "@/services/upload.validator"
 
 const example: FixedCostsInput = {
   rentCents: 15000,
@@ -91,7 +106,11 @@ const quoteSaves = {
   currencyAndTimeZone: vi.fn(
     (input: Parameters<typeof saveCurrencyAndTimeZone>[0]) =>
       run(saveCurrencyAndTimeZone(input))
-  )
+  ),
+  logo: vi.fn((form: FormData) =>
+    runResult(saveCompanyLogo(decodeFileUpload(form)))
+  ),
+  removeLogo: vi.fn(() => run(removeCompanyLogo))
 }
 
 // The screen as the app shows it, under the currency of the settings.
@@ -99,6 +118,7 @@ async function renderSettings(currency = "EUR") {
   const fixedCosts = await run(getFixedCosts)
   const production = await run(getProductionCosts)
   const quoteSettings = await run(getQuoteSettings)
+  const companyLogo = await run(getCompanyLogo)
   return renderScreen(
     <CurrencyProvider currency={currency}>
       <SettingsScreen
@@ -107,6 +127,7 @@ async function renderSettings(currency = "EUR") {
         productionCosts={production}
         saveProductionCosts={saves}
         quoteSettings={quoteSettings}
+        companyLogo={companyLogo}
         saveQuoteSettings={quoteSaves}
       />
     </CurrencyProvider>
@@ -133,6 +154,7 @@ beforeEach(() => {
   for (const fn of Object.values(saves)) fn.mockClear()
   for (const fn of Object.values(quoteSaves)) fn.mockClear()
   vi.spyOn(toast, "success").mockClear()
+  vi.spyOn(toast, "error").mockClear()
 })
 afterEach(cleanup)
 
@@ -560,7 +582,6 @@ describe("SettingsScreen", () => {
       expect(inputValue(panel().getByLabelText("Email d’envoi"))).toBe(
         "devis@atelier-dupont.fr"
       )
-      expect(inputValue(panel().getByLabelText("Logo"))).toBe("logo.png")
     })
 
     it("leaves the header empty before the first save", async () => {
@@ -605,6 +626,90 @@ describe("SettingsScreen", () => {
         await panel().findByText("Le SIRET compte 14 chiffres.")
       ).toBeTruthy()
       expect(quoteSaves.header).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("PDF header logo", () => {
+    const panel = () => groupPanel("En-tête du devis PDF")
+    const choose = (file: File) =>
+      fireEvent.change(panel().getByLabelText("Logo"), {
+        target: { files: [file] }
+      })
+
+    it("offers to choose a PNG or JPEG logo when there is none", async () => {
+      await renderSettings()
+
+      expect(panel().getByText("Aucun logo.")).toBeTruthy()
+      expect(panel().getByLabelText("Logo").getAttribute("accept")).toBe(
+        "image/png,image/jpeg"
+      )
+      expect(
+        panel().getByRole("button", { name: "Choisir un logo" })
+      ).toBeTruthy()
+      expect(
+        panel().queryByRole("button", { name: "Retirer le logo" })
+      ).toBeNull()
+    })
+
+    it("shows the saved logo, to replace or remove", async () => {
+      await runResult(saveCompanyLogo(logoFile(pngLogoBytes, "logo.png")))
+      await renderSettings()
+
+      expect(
+        panel().getByRole("img", { name: "Logo" }).getAttribute("src")
+      ).toBe(pngLogoDataUrl)
+      expect(
+        panel().getByRole("button", { name: "Remplacer le logo" })
+      ).toBeTruthy()
+      expect(
+        panel().getByRole("button", { name: "Retirer le logo" })
+      ).toBeTruthy()
+    })
+
+    it("uploads the chosen PNG, then confirms", async () => {
+      await renderSettings()
+
+      choose(logoFile(pngLogoBytes, "logo.png", "image/png"))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Logo enregistré.")
+      )
+      expect(quoteSaves.logo).toHaveBeenCalledTimes(1)
+      expect(fakeSettingsRow()?.companyLogoMimeType).toBe("image/png")
+    })
+
+    it("refuses a logo over 1 Mo before sending it", async () => {
+      await renderSettings()
+
+      choose(pngOfSize(1024 * 1024 + 1))
+
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(labels.errors.LogoTooLarge)
+      )
+      expect(quoteSaves.logo).not.toHaveBeenCalled()
+    })
+
+    it("shows the error of a file the server refuses, such as an SVG", async () => {
+      await renderSettings()
+
+      choose(logoFile(svgLogoBytes, "logo.png", "image/png"))
+
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(labels.errors.UnsupportedLogo)
+      )
+      expect(fakeSettingsRow()?.companyLogoMimeType).toBeUndefined()
+    })
+
+    it("removes the logo, then confirms", async () => {
+      await runResult(saveCompanyLogo(logoFile(pngLogoBytes, "logo.png")))
+      await renderSettings()
+
+      fireEvent.click(panel().getByRole("button", { name: "Retirer le logo" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Logo retiré.")
+      )
+      expect(fakeSettingsRow()?.companyLogo).toBeNull()
     })
   })
 
@@ -809,6 +914,7 @@ describe("SettingsScreen", () => {
             productionCosts={production}
             saveProductionCosts={saves}
             quoteSettings={quoteSettings}
+            companyLogo={null}
             saveQuoteSettings={quoteSaves}
           />
         </CurrencyProvider>

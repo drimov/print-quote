@@ -10,6 +10,11 @@ import {
   wearFactorsExample
 } from "@/data/__tests__/settings-fixtures"
 import {
+  jpegLogoBytes,
+  pngLogoBytes,
+  svgLogoBytes
+} from "@/services/__tests__/logo-fixtures"
+import {
   checkCurrencyAndTimeZone,
   checkElectricity,
   checkFailureRates,
@@ -17,7 +22,10 @@ import {
   checkLaborRates,
   checkQuoteDefaults,
   checkQuoteHeader,
-  checkWearFactors
+  checkWearFactors,
+  isLogoTooLarge,
+  logoMaxBytes,
+  logoMimeType
 } from "@/services/settings.validator"
 
 const valid = {
@@ -243,8 +251,7 @@ describe("checkQuoteHeader", () => {
     companyAddress: null,
     companySiret: null,
     senderEmail: null,
-    companyPhone: null,
-    companyLogo: null
+    companyPhone: null
   }
 
   it("accepts a full header, or an empty one", () => {
@@ -303,5 +310,27 @@ describe("checkCurrencyAndTimeZone", () => {
         timeZone: "Choisissez un fuseau horaire de la liste."
       }
     })
+  })
+})
+
+describe("logoMimeType", () => {
+  it("reads a PNG or a JPEG from its first bytes", () => {
+    expect(logoMimeType(pngLogoBytes)).toBe("image/png")
+    expect(logoMimeType(jpegLogoBytes)).toBe("image/jpeg")
+  })
+
+  it("refuses an SVG, an empty file and a file cut inside the signature", () => {
+    expect(logoMimeType(svgLogoBytes)).toBeUndefined()
+    expect(logoMimeType(new Uint8Array())).toBeUndefined()
+    expect(logoMimeType(pngLogoBytes.subarray(0, 7))).toBeUndefined()
+    expect(logoMimeType(jpegLogoBytes.subarray(0, 2))).toBeUndefined()
+  })
+})
+
+describe("isLogoTooLarge", () => {
+  it("accepts a logo of 1 Mo and refuses one byte more", () => {
+    expect(logoMaxBytes).toBe(1024 * 1024)
+    expect(isLogoTooLarge(logoMaxBytes)).toBe(false)
+    expect(isLogoTooLarge(logoMaxBytes + 1)).toBe(true)
   })
 })

@@ -1,6 +1,7 @@
 import {
   type AnyPgColumn,
   boolean,
+  bytea,
   date,
   integer,
   pgTable,
@@ -52,7 +53,10 @@ export const settings = pgTable("settings", {
   companySiret: text(),
   senderEmail: text(),
   companyPhone: text(),
-  companyLogo: text(),
+  // The logo of the header: a PNG or JPEG file of 1 Mo at most, its type read
+  // from its bytes; both null without a logo.
+  companyLogo: bytea(),
+  companyLogoMimeType: text(),
   // Defaults of a new quote: minimum price in cents, deposit in whole percent,
   // validity in days, lead time in business days, legal notices of the PDF.
   minimumPriceCents: integer(),

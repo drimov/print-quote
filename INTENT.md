@@ -38,7 +38,7 @@ Son but est d'aider l'imprimeur à :
 
 Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en quittant un champ. Un réglage enregistré vaut pour les nouveaux devis (voir Cycle de vie).
 
-- **En-tête du devis PDF** : nom, adresse, SIRET, email d'envoi, téléphone, logo.
+- **En-tête du devis PDF** : nom, adresse, SIRET, email d'envoi, téléphone, logo. Le logo est un fichier PNG ou JPEG de 1 Mo au plus (pas de SVG), affiché en haut de l'en-tête de l'aperçu et du fichier PDF.
 - **Frais fixes de l'atelier, par mois** : loyer ou part du logement, taxe foncière, charges, assurances, logiciels, internet et téléphone, équipement amorti (chacun 0 ou plus) ; heures d'impression par mois (au moins 1). L'outil affiche le coût par heure d'impression qui en découle.
 - **Main-d'œuvre** : pour chaque étape, un taux horaire. Les minutes se règlent sur chaque produit, ou sur la pièce ponctuelle d'un devis. Les étapes sont regroupées par unité de comptage : une fois par lot, à chaque plateau, à chaque pièce.
 - **Électricité et consommables** : prix du kWh (4 décimales) ; consommables par heure d'impression (colle ou laque, alcool, papier abrasif, déshydratant, électricité du séchoir).

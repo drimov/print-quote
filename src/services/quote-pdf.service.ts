@@ -9,7 +9,11 @@ import {
 import { renderQuotePdf } from "@/lib/quote-pdf-document"
 import { getQuote, type QuoteView } from "@/services/quotes.service"
 import { QUOTE_NUMBER_MAX_LENGTH } from "@/services/quotes.validator"
-import { getQuoteSettings, type QuoteHeader } from "@/services/settings.service"
+import {
+  getCompanyLogo,
+  getQuoteSettings,
+  type QuoteHeader
+} from "@/services/settings.service"
 
 // A line of the PDF: what the client sees of a piece, its price only.
 export type QuotePdfLine = {
@@ -29,6 +33,9 @@ export type QuotePdfTotal = { label: string; value: string }
 export type QuotePdf = {
   fileName: string
   title: string
+  // The workshop's logo, a PNG or JPEG data URL, at the top of the header;
+  // null without one.
+  logo: string | null
   // The workshop's name, then each line of its header that was entered.
   company: { name: string | null; lines: string[] }
   client: { name: string; lines: string[] }
@@ -46,6 +53,7 @@ export type QuotePdfSettings = {
   header: QuoteHeader
   legalNotice: string | null
   currency: string
+  logo: string | null
 }
 
 // The values entered, without the empty ones.
@@ -58,7 +66,7 @@ const entered = (values: readonly (string | null)[]) =>
 // total, the total, the deposit and the balance.
 export function quotePdf(
   quote: QuoteView,
-  { header, legalNotice, currency }: QuotePdfSettings
+  { header, legalNotice, currency, logo }: QuotePdfSettings
 ): QuotePdf {
   const money = (cents: number) => formatCents(cents, currency)
   const rushed = quote.rushSurchargePercent > 0
@@ -101,6 +109,7 @@ export function quotePdf(
   return {
     fileName: `${quote.quoteNumber}.pdf`,
     title: `Devis ${quote.quoteNumber}`,
+    logo,
     company: {
       name: header.companyName,
       lines: entered([
@@ -144,7 +153,8 @@ export const getQuotePdf = (number: string) =>
     return quotePdf(quote, {
       header: settings.header,
       legalNotice: settings.defaults.legalNotice,
-      currency: settings.currencyAndTimeZone.currency
+      currency: settings.currencyAndTimeZone.currency,
+      logo: yield* getCompanyLogo
     })
   })
 

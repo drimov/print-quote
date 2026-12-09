@@ -1,4 +1,8 @@
 import {
+  CompanyLogoField,
+  type SaveCompanyLogo
+} from "@/routes/settings/-components/company-logo-field"
+import {
   SettingsGroupPanel,
   type GroupSection
 } from "@/routes/settings/-components/settings-group-panel"
@@ -16,7 +20,7 @@ import {
   quoteHeaderMaxLengths
 } from "@/services/settings.validator"
 
-export type SaveQuoteSettings = {
+export type SaveQuoteSettings = SaveCompanyLogo & {
   header: (input: QuoteHeader) => Promise<void>
   defaults: (input: QuoteDefaults) => Promise<void>
   currencyAndTimeZone: (input: CurrencyAndTimeZone) => Promise<void>
@@ -42,8 +46,7 @@ const headerSections: GroupSection<QuoteHeader>[] = [
       headerField("s-addr", "companyAddress", "Adresse"),
       headerField("s-siret", "companySiret", "SIRET"),
       headerField("s-mail", "senderEmail", "Email d’envoi"),
-      headerField("s-tel", "companyPhone", "Téléphone"),
-      headerField("s-logo", "companyLogo", "Logo")
+      headerField("s-tel", "companyPhone", "Téléphone")
     ]
   }
 ]
@@ -82,12 +85,15 @@ const defaultSections: GroupSection<QuoteDefaults>[] = [
   }
 ]
 
-// The PDF header, first on the page as on the prototype.
+// The PDF header, first on the page as on the prototype; its logo is saved on
+// its own, as soon as it is chosen.
 export function QuoteHeaderPanel({
   quoteSettings,
+  companyLogo,
   save
 }: {
   quoteSettings: QuoteSettingsView
+  companyLogo: string | null
   save: SaveQuoteSettings
 }) {
   return (
@@ -100,7 +106,9 @@ export function QuoteHeaderPanel({
       save={save.header}
       savedMessage="En-tête enregistré."
       stacked
-    />
+    >
+      <CompanyLogoField logo={companyLogo} save={save} />
+    </SettingsGroupPanel>
   )
 }
 

@@ -26,6 +26,7 @@ import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { formatCents } from "@/lib/format"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+import { pngLogoDataUrl } from "@/services/__tests__/logo-fixtures"
 import { getQuotePdf, type QuotePdf } from "@/services/quote-pdf.service"
 import {
   addQuoteLine,
@@ -553,6 +554,36 @@ describe("QuoteDetailScreen", () => {
     // No rush surcharge nor discount on this quote: no line for them.
     expect(text).not.toMatch(/Majoration|Remise|Sous-total/)
     expect(text).not.toMatch(/Bénéfice|Marge|Coût|Main-d’œuvre|Filament/)
+  })
+
+  it("shows the logo of the settings at the top of the preview, and no image without one", async () => {
+    const { unmount } = await renderScreen(
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={{ ...pdf, logo: pngLogoDataUrl }}
+        choices={choices}
+        {...saving}
+      />
+    )
+
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const dialog = within(await screen.findByRole("dialog"))
+    expect(dialog.getByRole("img", { name: "Logo" }).getAttribute("src")).toBe(
+      pngLogoDataUrl
+    )
+    unmount()
+
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
+    )
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const withoutLogo = within(await screen.findByRole("dialog"))
+    expect(withoutLogo.queryByRole("img", { name: "Logo" })).toBeNull()
   })
 
   it("downloads the PDF file of the quote from the preview", async () => {

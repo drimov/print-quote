@@ -20,6 +20,11 @@ import {
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
+  logoFile,
+  pngLogoBytes,
+  pngLogoDataUrl
+} from "@/services/__tests__/logo-fixtures"
+import {
   getQuotePdf,
   getQuotePdfFile,
   quotePdf,
@@ -53,7 +58,11 @@ vi.mock(
   () => import("@/data/clients.repository.fake")
 )
 
-import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+import {
+  runOnFakes as run,
+  runResultOnFakes as runResult
+} from "@/services/__tests__/run-on-fakes"
+import { saveCompanyLogo } from "@/services/settings.service"
 
 // 10 phone stands at 17,66 € (176,60 €, cost price 91,23 €, net profit
 // 85,37 €), 30 % deposit, 5 business days, without adjustments.
@@ -127,7 +136,8 @@ const quote: QuoteView = {
 const settings: QuotePdfSettings = {
   header: quoteHeaderExample,
   legalNotice: "Entreprise individuelle, dispensée d’immatriculation au RCS.",
-  currency: "EUR"
+  currency: "EUR",
+  logo: null
 }
 
 describe("quotePdf", () => {
@@ -135,6 +145,7 @@ describe("quotePdf", () => {
     expect(quotePdf(quote, settings)).toEqual({
       fileName: "D-20261209-01.pdf",
       title: "Devis D-20261209-01",
+      logo: null,
       company: {
         name: "Atelier Dupont 3D",
         lines: [
@@ -168,6 +179,12 @@ describe("quotePdf", () => {
       ],
       approval: "Bon pour accord, date et signature :"
     })
+  })
+
+  it("shows the logo of the settings at the top of the header", () => {
+    expect(quotePdf(quote, { ...settings, logo: pngLogoDataUrl }).logo).toBe(
+      pngLogoDataUrl
+    )
   })
 
   it("never holds the cost price, its detail, the margin or the profit", () => {
@@ -263,11 +280,11 @@ describe("quotePdf", () => {
           companyAddress: null,
           companySiret: null,
           senderEmail: null,
-          companyPhone: "04 72 00 00 00",
-          companyLogo: null
+          companyPhone: "04 72 00 00 00"
         },
         legalNotice: null,
-        currency: "EUR"
+        currency: "EUR",
+        logo: null
       }
     )
 
@@ -395,7 +412,8 @@ describe("getQuotePdf", () => {
       quotePdf(quote!, {
         header: quoteHeaderExample,
         legalNotice: quoteDefaultsExample.legalNotice,
-        currency: "EUR"
+        currency: "EUR",
+        logo: null
       })
     )
     expect(pdf?.company.name).toBe("Atelier Dupont 3D")
@@ -405,6 +423,18 @@ describe("getQuotePdf", () => {
     expect(file?.fileName).toBe("D-20261209-01.pdf")
     expect(Buffer.from(file!.bytes.subarray(0, 5)).toString("latin1")).toBe(
       "%PDF-"
+    )
+  })
+
+  it("prepares and renders the PDF with the logo of the settings", async () => {
+    await runResult(
+      saveCompanyLogo(logoFile(pngLogoBytes, "logo.png", "image/png"))
+    )
+
+    expect((await run(getQuotePdf("D-20261209-01")))?.logo).toBe(pngLogoDataUrl)
+    const file = await run(getQuotePdfFile("D-20261209-01"))
+    expect(Buffer.from(file!.bytes).toString("latin1")).toMatch(
+      /\/Subtype \/Image/
     )
   })
 

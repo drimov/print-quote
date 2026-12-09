@@ -1,11 +1,15 @@
 import { createServerFn } from "@tanstack/react-start"
 
+import { toResult } from "@/services/result"
 import { run } from "@/services/runtime"
 import {
+  getCompanyLogo,
   getCurrency,
   getFixedCosts,
   getProductionCosts,
   getQuoteSettings,
+  removeCompanyLogo,
+  saveCompanyLogo,
   saveCurrencyAndTimeZone,
   saveElectricity,
   saveFailureRates,
@@ -27,6 +31,7 @@ import {
   quoteHeaderValidator,
   wearFactorsValidator
 } from "@/services/settings.validator"
+import { fileUploadValidator } from "@/services/upload.validator"
 
 export const getFixedCostsFn = createServerFn({ method: "GET" }).handler(() =>
   run(getFixedCosts)
@@ -80,3 +85,18 @@ export const saveQuoteDefaultsFn = createServerFn({ method: "POST" })
 export const saveCurrencyAndTimeZoneFn = createServerFn({ method: "POST" })
   .validator(currencyAndTimeZoneValidator)
   .handler(({ data }) => run(saveCurrencyAndTimeZone(data)))
+
+// The logo of the PDF header, as a data URL; null without one.
+export const getCompanyLogoFn = createServerFn({ method: "GET" }).handler(() =>
+  run(getCompanyLogo)
+)
+
+// The logo comes as a form (multipart): nothing back, or the tag of the
+// business error (file over 1 Mo, neither a PNG nor a JPEG).
+export const saveCompanyLogoFn = createServerFn({ method: "POST" })
+  .validator(fileUploadValidator)
+  .handler(({ data }) => run(toResult(saveCompanyLogo(data))))
+
+export const removeCompanyLogoFn = createServerFn({ method: "POST" }).handler(
+  () => run(removeCompanyLogo)
+)
