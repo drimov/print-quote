@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5f10693c-e91a-4b9b-87e5-1fe9ad93c71d",
+  "prevIds": [
+    "e65373ea-66cd-4d78-882a-cc8417ea34e7"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "printers",
+        "archivedAt"
+      ],
+      "writes": [
+        "s|col|public.printers.archivedAt",
+        "n|col|public.printers.archivedAt",
+        "e|col|public.printers.archivedAt"
+      ],
+      "reads": [
+        "n|tbl|public.printers",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "printers",
+        "name": "archivedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

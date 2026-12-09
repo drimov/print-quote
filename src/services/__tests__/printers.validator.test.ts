@@ -4,6 +4,8 @@ import {
   checkPrinter,
   checkWearPart,
   newPrinterValidator,
+  printerIdValidator,
+  updatePrinterValidator,
   usualWearParts
 } from "@/services/printers.validator"
 
@@ -143,5 +145,38 @@ describe("newPrinterValidator", () => {
     expect(
       validate({ ...valid, wearParts: [{ ...nozzle, priceCents: -1 }] }).issues
     ).toHaveLength(1)
+  })
+})
+
+type Validated = { value?: unknown; issues?: unknown[] }
+
+describe("updatePrinterValidator", () => {
+  const validate = (input: unknown) =>
+    updatePrinterValidator["~standard"].validate(input) as Validated
+
+  it("accepts an edited printer: its id and the fields of the printer form", () => {
+    const printer = { id: 1, ...valid, purchasePriceCents: 205000 }
+    expect(validate(printer)).toEqual({ value: printer })
+  })
+
+  it("refuses an edited printer with an empty model", () => {
+    expect(validate({ id: 1, ...valid, model: "" }).issues).toHaveLength(1)
+  })
+
+  it("refuses an edited printer without its id", () => {
+    expect(validate(valid).issues).toHaveLength(1)
+  })
+})
+
+describe("printerIdValidator", () => {
+  const validate = (input: unknown) =>
+    printerIdValidator["~standard"].validate(input) as Validated
+
+  it.each([1, 2_147_483_647])("accepts the id %i", (id) => {
+    expect(validate({ id })).toEqual({ value: { id } })
+  })
+
+  it.each([0, 1.5, 2_147_483_648])("refuses the id %d", (id) => {
+    expect(validate({ id }).issues).toHaveLength(1)
   })
 })

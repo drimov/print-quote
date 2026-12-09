@@ -87,8 +87,8 @@ describe.each(implementations)(
 
       const listed = await run(repository.listPrinters)
       expect(listed.map(({ id: _id, ...printer }) => printer)).toEqual([
-        voron,
-        prusa
+        { ...voron, archivedAt: null },
+        { ...prusa, archivedAt: null }
       ])
       expect(new Set(listed.map((printer) => printer.id)).size).toBe(2)
     })
@@ -147,6 +147,75 @@ describe.each(implementations)(
       await run(repository.deleteWearPart(first!.id))
 
       expect(await run(repository.listWearParts)).toEqual([second])
+    })
+
+    it("updates the values of one printer only, active", async () => {
+      await run(repository.addPrinter(voron, []))
+      await run(repository.addPrinter(prusa, []))
+      const [first, second] = await run(repository.listPrinters)
+      const edited = {
+        ...voron,
+        model: "Voron 2.4 R2",
+        purchasePriceCents: 205000
+      }
+
+      await run(repository.updatePrinter(first!.id, edited))
+
+      expect(await run(repository.listPrinters)).toEqual([
+        { ...first, ...edited },
+        second
+      ])
+    })
+
+    it("has no archived printer before the first one is archived", async () => {
+      await run(repository.addPrinter(voron, []))
+
+      expect(await run(repository.listArchivedPrinters)).toEqual([])
+    })
+
+    it("moves an archived printer from the list to the archives, with its wear parts kept", async () => {
+      await run(repository.addPrinter(voron, [nozzle]))
+      await run(repository.addPrinter(prusa, []))
+      const [first, second] = await run(repository.listPrinters)
+      const at = new Date("2026-09-03T08:00:00Z")
+
+      await run(repository.archivePrinter(first!.id, at))
+
+      expect(await run(repository.listPrinters)).toEqual([second])
+      expect(await run(repository.listArchivedPrinters)).toEqual([
+        { ...first, archivedAt: at }
+      ])
+      expect(await run(repository.listWearParts)).toHaveLength(1)
+    })
+
+    it("lists the archived printers, the latest archived first", async () => {
+      await run(repository.addPrinter(voron, []))
+      await run(repository.addPrinter(prusa, []))
+      const [first, second] = await run(repository.listPrinters)
+
+      await run(
+        repository.archivePrinter(second!.id, new Date("2026-09-01T08:00:00Z"))
+      )
+      await run(
+        repository.archivePrinter(first!.id, new Date("2026-09-03T08:00:00Z"))
+      )
+
+      expect(
+        (await run(repository.listArchivedPrinters)).map(({ model }) => model)
+      ).toEqual([voron.model, prusa.model])
+    })
+
+    it("brings a restored printer back to the list", async () => {
+      await run(repository.addPrinter(voron, []))
+      const [printer] = await run(repository.listPrinters)
+      await run(
+        repository.archivePrinter(printer!.id, new Date("2026-09-03T08:00:00Z"))
+      )
+
+      await run(repository.restorePrinter(printer!.id))
+
+      expect(await run(repository.listPrinters)).toEqual([printer])
+      expect(await run(repository.listArchivedPrinters)).toEqual([])
     })
   }
 )

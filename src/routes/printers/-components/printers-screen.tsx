@@ -2,17 +2,19 @@ import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { toast } from "sonner"
 
-import { parseCents, parseMinutes, parseWholeNumber } from "@/lib/format"
-import {
-  FormDialog,
-  FormField,
-  type FormFieldData
-} from "@/routes/-components/form-dialog"
+import { FormDialog } from "@/routes/-components/form-dialog"
 import {
   EmptyPanel,
   ListPageHeader
 } from "@/routes/-components/list-page-header"
 import { PrinterCard } from "@/routes/printers/-components/printer-card"
+import {
+  emptyPrinterTexts,
+  PrinterFormFields,
+  printerTexts,
+  readPrinterForm,
+  type PrinterErrors
+} from "@/routes/printers/-components/printer-form-fields"
 import {
   initialUsualParts,
   readUsualParts,
@@ -20,126 +22,15 @@ import {
 } from "@/routes/printers/-components/usual-wear-parts"
 import { WearPartDialog } from "@/routes/printers/-components/wear-part-dialog"
 import type {
+  ArchivedPrinterRow,
   NewPrinterInput,
-  PrinterInput,
+  PrinterUpdate,
   PrinterView,
   WearPartInput,
   WearPartUpdate,
   WearPartView
 } from "@/services/printers.service"
-import {
-  checkPrinter,
-  type WearPartFields
-} from "@/services/printers.validator"
-
-type Field = keyof PrinterInput
-
-// The four fields of the prototype, then the optional ones (0 when left empty).
-const formFields: (FormFieldData & { name: Field })[] = [
-  {
-    id: "f-prname",
-    name: "model",
-    label: "Modèle",
-    maxLength: 80,
-    placeholder: "Voron Trident 300"
-  },
-  {
-    id: "f-buy",
-    name: "purchasePriceCents",
-    label: "Prix d’achat",
-    placeholder: "1 200 €"
-  },
-  {
-    id: "f-life",
-    name: "lifetimeMinutes",
-    label: "Durée de vie",
-    placeholder: "8 000 h"
-  },
-  {
-    id: "f-watt",
-    name: "powerWatts",
-    label: "Puissance moyenne",
-    placeholder: "150 W"
-  },
-  {
-    id: "f-up",
-    name: "upgradesCents",
-    label: "Améliorations",
-    placeholder: "0 €"
-  },
-  {
-    id: "f-resale",
-    name: "resaleValueCents",
-    label: "Valeur de revente",
-    placeholder: "0 €"
-  },
-  {
-    id: "f-pre",
-    name: "preheatMinutes",
-    label: "Préchauffage",
-    placeholder: "0 min"
-  }
-]
-
-type Texts = Record<Field, string>
-type Errors = Partial<Record<Field, string>>
-
-const emptyTexts = Object.fromEntries(
-  formFields.map((field) => [field.name, ""])
-) as Texts
-
-const optional = (text: string) => (text.trim() === "" ? "0" : text)
-
-// Reads the typed texts: a text that is not an amount, a duration or a number
-// is refused here; the values are then checked against the schema shared with
-// the server.
-function readForm(texts: Texts) {
-  const errors: Errors = {}
-  const read = (
-    name: Field,
-    value: number | undefined,
-    message: string
-  ): number => {
-    if (value === undefined) errors[name] = message
-    return value ?? 0
-  }
-  const amount = "Montant invalide, par exemple 1 200 €."
-  const values = {
-    model: texts.model.trim(),
-    purchasePriceCents: read(
-      "purchasePriceCents",
-      parseCents(texts.purchasePriceCents),
-      amount
-    ),
-    upgradesCents: read(
-      "upgradesCents",
-      parseCents(optional(texts.upgradesCents)),
-      amount
-    ),
-    resaleValueCents: read(
-      "resaleValueCents",
-      parseCents(optional(texts.resaleValueCents)),
-      amount
-    ),
-    lifetimeMinutes: read(
-      "lifetimeMinutes",
-      parseMinutes(texts.lifetimeMinutes),
-      "Durée invalide, par exemple 8 000 h."
-    ),
-    powerWatts: read(
-      "powerWatts",
-      parseWholeNumber(texts.powerWatts, "W"),
-      "Puissance invalide, par exemple 150 W."
-    ),
-    preheatMinutes: read(
-      "preheatMinutes",
-      parseWholeNumber(optional(texts.preheatMinutes), "min"),
-      "Durée invalide, par exemple 10 min."
-    )
-  }
-  if (Object.keys(errors).length > 0) return { ok: false as const, errors }
-  return checkPrinter(values)
-}
+import type { WearPartFields } from "@/services/printers.validator"
 
 // The wear part dialog: a new part for a printer, or the part to edit.
 type PartDialog =
@@ -148,21 +39,31 @@ type PartDialog =
 
 export function PrintersScreen({
   printers,
+  archived,
   addPrinter,
+  updatePrinter,
+  archivePrinter,
+  restorePrinter,
   addWearPart,
   updateWearPart,
   deleteWearPart
 }: {
   printers: PrinterView[]
+  archived: ArchivedPrinterRow[]
   addPrinter: (input: NewPrinterInput) => Promise<void>
+  updatePrinter: (input: PrinterUpdate) => Promise<void>
+  archivePrinter: (input: { id: number }) => Promise<void>
+  restorePrinter: (input: { id: number }) => Promise<void>
   addWearPart: (input: WearPartInput) => Promise<void>
   updateWearPart: (input: WearPartUpdate) => Promise<void>
   deleteWearPart: (input: { id: number }) => Promise<void>
 }) {
   const router = useRouter()
   const [formOpen, setFormOpen] = useState(false)
-  const [texts, setTexts] = useState(emptyTexts)
-  const [errors, setErrors] = useState<Errors>({})
+  // The printer being edited; null for a new printer.
+  const [editing, setEditing] = useState<PrinterView | null>(null)
+  const [texts, setTexts] = useState(emptyPrinterTexts)
+  const [errors, setErrors] = useState<PrinterErrors>({})
   const [usualParts, setUsualParts] = useState(initialUsualParts)
   const [saving, setSaving] = useState(false)
   const [partDialog, setPartDialog] = useState<PartDialog | null>(null)
@@ -183,29 +84,51 @@ export function PrintersScreen({
     }
   }
 
-  function openForm() {
-    setTexts(emptyTexts)
+  function openForm(printer: PrinterView | null) {
+    setEditing(printer)
+    setTexts(printer ? printerTexts(printer) : emptyPrinterTexts)
     setErrors({})
     setUsualParts(initialUsualParts())
     setFormOpen(true)
   }
 
+  // Saves the edited printer, or the new one with its usual wear parts.
   async function save() {
-    const result = readForm(texts)
-    const parts = readUsualParts(usualParts)
+    const result = readPrinterForm(texts)
+    const parts = editing ? null : readUsualParts(usualParts)
     setErrors(result.ok ? {} : result.errors)
-    if (!parts.ok) setUsualParts(parts.rows)
-    if (!result.ok || !parts.ok) return
+    if (parts && !parts.ok) setUsualParts(parts.rows)
+    if (!result.ok || (parts && !parts.ok)) return
     setSaving(true)
     try {
-      const saved = await mutate(
-        () => addPrinter({ ...result.value, wearParts: parts.parts }),
-        "Imprimante ajoutée."
-      )
+      const saved = editing
+        ? await mutate(
+            () => updatePrinter({ id: editing.id, ...result.value }),
+            "Imprimante modifiée."
+          )
+        : await mutate(
+            () =>
+              addPrinter({ ...result.value, wearParts: parts?.parts ?? [] }),
+            "Imprimante ajoutée."
+          )
       if (saved) setFormOpen(false)
     } finally {
       setSaving(false)
     }
+  }
+
+  function archive(printer: PrinterView) {
+    void mutate(
+      () => archivePrinter({ id: printer.id }),
+      `${printer.model} archivée : elle n’est plus proposée pour un nouveau devis.`
+    )
+  }
+
+  function restore(printer: ArchivedPrinterRow) {
+    void mutate(
+      () => restorePrinter({ id: printer.id }),
+      `${printer.model} restaurée.`
+    )
   }
 
   function openPartDialog(dialog: PartDialog) {
@@ -236,12 +159,16 @@ export function PrintersScreen({
 
   return (
     <>
-      {/* Archiving comes with story 5: the archives stay empty until then. */}
       <ListPageHeader
         title="Imprimantes"
-        archived={[]}
+        archived={archived.map((printer) => ({
+          id: printer.id,
+          name: printer.model,
+          note: `archivée le ${printer.archivedOn}`,
+          onRestore: () => restore(printer)
+        }))}
         addLabel="Ajouter une imprimante"
-        onAdd={openForm}
+        onAdd={() => openForm(null)}
       />
       {printers.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
@@ -249,6 +176,8 @@ export function PrintersScreen({
             <PrinterCard
               key={printer.id}
               printer={printer}
+              onEdit={() => openForm(printer)}
+              onArchive={() => archive(printer)}
               onAddPart={() =>
                 openPartDialog({ printerId: printer.id, part: null })
               }
@@ -268,20 +197,15 @@ export function PrintersScreen({
       <FormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
-        title="Nouvelle imprimante"
+        title={editing ? `Modifier : ${editing.model}` : "Nouvelle imprimante"}
         onSave={() => void save()}
         saving={saving}
       >
-        {formFields.map((field) => (
-          <FormField
-            key={field.id}
-            field={field}
-            text={texts[field.name]}
-            onChange={(text) => setTexts({ ...texts, [field.name]: text })}
-            error={errors[field.name]}
-          />
-        ))}
-        <UsualWearParts rows={usualParts} onChange={setUsualParts} />
+        <PrinterFormFields texts={texts} errors={errors} onChange={setTexts} />
+        {/* The wear parts of a saved printer are edited on its card. */}
+        {!editing && (
+          <UsualWearParts rows={usualParts} onChange={setUsualParts} />
+        )}
       </FormDialog>
       <WearPartDialog
         key={partDialogKey}
