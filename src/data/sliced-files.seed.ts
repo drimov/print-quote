@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs"
 
-// The sample OrcaSlicer G-code of the tests: a phone stand in orange PETG
+// The sample OrcaSlicer G-code (its own copy: the seed never reads a test fixture): a phone stand in orange PETG
 // Prusament, two copies on the plate, for the Voron.
 const sampleGcode = readFileSync(
-  new URL("../services/__tests__/fixtures/sample.gcode", import.meta.url),
+  new URL("./fixtures/sample.gcode", import.meta.url),
   "utf8"
 )
 

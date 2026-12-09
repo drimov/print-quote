@@ -44,7 +44,7 @@ Forbidden everywhere (base `rules`), unless an override below lifts it:
 - `drizzle-orm`, `drizzle-orm/*` and the database driver (`patterns`): only in the data layer.
 - `@/data/database`: only in the data layer, `src/services/runtime.ts` and business tests.
 - `*.repository.fake` (`patterns`): only in tests.
-- `*.seed` (`patterns`): only in the data layer (`db:seed`).
+- `*.seed` (`patterns`): only in the data layer (the seed).
 
 Per layer, in this order:
 

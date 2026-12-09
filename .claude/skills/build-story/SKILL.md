@@ -24,7 +24,7 @@ Argument: the story number ($ARGUMENTS).
 
 ## 3. Execute with TDD
 
-- A new entity follows the `data` rule. The first repository of the project also adds the `Database` service, provided in `runtime.ts`. If the new entity needs seed data, its seed (`<x>.seed.ts`) is added to `db:seed`; the mockup fixtures are a starting point.
+- A new entity follows the `data` rule. The first repository of the project also adds the `Database` service, provided in `runtime.ts`. If the new entity needs seed data, its seed (`<x>.seed.ts`) is added to the seed (`vp run db:reset`); the mockup fixtures are a starting point.
 - The screen's `loader` switches from its fixtures to the server function; the fixtures file is deleted.
 - Count the tests before writing any: `vp test` and `vp run test:e2e` on the starting branch give the existing totals.
 - Write the tests first, starting from the mockups' screen tests. Run them: every new test fails, every existing test still passes. Keep this red output.

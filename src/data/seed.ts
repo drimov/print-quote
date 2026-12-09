@@ -39,6 +39,18 @@ import { weighSpool } from "@/services/spool.service"
 
 const { timeZone } = quoteSettingsSeed
 
+// The row a scenario names: a misspelled name fails the seed with that name,
+// not with an obscure foreign key error later.
+export function lookup<T>(
+  rows: Record<string, T>,
+  name: string,
+  kind: string
+): T {
+  const row = rows[name]
+  if (row === undefined) throw new Error(`Seed: no ${kind} "${name}"`)
+  return row
+}
+
 // The ids of the base rows, by the names the scenarios use.
 type BaseRows = {
   clientIds: number[]
@@ -106,16 +118,28 @@ type QuoteScenario = {
   prints?: { at: Date; failed: boolean }[]
 }
 
+// The oldest of the quotes of the seed made "minutes ago".
+const recentMinutes = 90
+
 // The moments of the seed, relative to its day, in the time zone of the
 // settings: the current month is the dashboard's.
 function calendar(now: Date) {
   const zonedNow = DateTime.makeZonedUnsafe(now, { timeZone })
   const monthStart = DateTime.startOf(zonedNow, "month")
+  const sinceMonthStart =
+    (now.getTime() - DateTime.toEpochMillis(monthStart)) / 60_000
   return {
     daysAgo: (days: number, hours = 0) =>
       DateTime.toDateUtc(DateTime.subtract(zonedNow, { days, hours })),
+    // Never before the start of the month: right after midnight on the 1st the
+    // minutes are squeezed, in the same order, so the quotes accepted "this
+    // month" stay in it.
     minutesAgo: (minutes: number) =>
-      DateTime.toDateUtc(DateTime.subtract(zonedNow, { minutes })),
+      DateTime.toDateUtc(
+        DateTime.subtract(zonedNow, {
+          minutes: minutes * Math.min(1, sinceMonthStart / recentMinutes)
+        })
+      ),
     // The 10th of a past month at 10:00, plus some days.
     monthsAgo: (months: number, days = 0) =>
       DateTime.toDateUtc(
@@ -243,7 +267,7 @@ function quoteScenarios(now: Date): QuoteScenario[] {
       decided: { at: minutesAgo(25), decision: "accepted" },
       prints: [{ at: minutesAgo(20), failed: false }]
     },
-    // Expired: sent, never answered, cancelled the day after its validity.
+    // Expired: sent, never answered, cancelled when the list is opened at the end of the seed, long after its validity.
     {
       client: 1,
       subject: "Supports de lunette pour le stand",
@@ -387,8 +411,9 @@ const seed = (base: BaseRows, now: Date) =>
       fileIds[partName] = view.id
     }
     const printerOf = (gcode: string) => {
-      const model = gcode.match(/^; printer_model = (.+)$/m)?.[1] ?? ""
-      return printerIds[model] ?? 0
+      const model = gcode.match(/^; printer_model = (.+)$/m)?.[1]
+      if (!model) throw new Error("Seed: no printer_model in a G-code")
+      return lookup(printerIds, model, "printer")
     }
 
     const productIds: Record<string, number> = {}
@@ -399,7 +424,7 @@ const seed = (base: BaseRows, now: Date) =>
         firstImport,
         addProduct({
           name: product.name,
-          slicedFileId: fileIds[product.gcode] ?? 0,
+          slicedFileId: lookup(fileIds, product.gcode, "sliced file"),
           designMinutes: design ?? 0,
           slicerMinutes: slicer ?? 0,
           launchMinutes: launch ?? 0,
@@ -412,9 +437,12 @@ const seed = (base: BaseRows, now: Date) =>
       productIds[product.name] = id
       if (product.archived) yield* at(firstImport, archiveProduct({ id }))
     }
-    const productGcode = (name: string) =>
-      gcodesSeed[productsSeed.find((each) => each.name === name)?.gcode ?? ""]
-    const spoolId = (colorName: string) => spoolIds[colorName] ?? 0
+    const productGcode = (name: string) => {
+      const product = productsSeed.find((each) => each.name === name)
+      if (!product) throw new Error(`Seed: no product "${name}"`)
+      return lookup(gcodesSeed, product.gcode, "G-code")
+    }
+    const spoolId = (colorName: string) => lookup(spoolIds, colorName, "spool")
 
     // Each step at its moment, in the order of time: a quote read later than
     // its end of validity is cancelled, as in the app.
@@ -429,23 +457,25 @@ const seed = (base: BaseRows, now: Date) =>
     }[] = []
     for (const scenario of quoteScenarios(now)) {
       const { line } = scenario
-      const clientId = clientIds[scenario.client] ?? 0
+      const clientId = clientIds[scenario.client]
+      if (clientId === undefined)
+        throw new Error(`Seed: no client ${scenario.client}`)
       const create =
         "product" in line
           ? createProductQuote({
               clientId,
               subject: scenario.subject,
-              productId: productIds[line.product] ?? 0,
+              productId: lookup(productIds, line.product, "product"),
               spoolId: spoolId(line.spool),
-              printerId: printerOf(productGcode(line.product) ?? ""),
+              printerId: printerOf(productGcode(line.product)),
               quantity: line.quantity
             })
           : createQuote({
               clientId,
               subject: scenario.subject,
-              slicedFileId: fileIds[line.gcode] ?? 0,
+              slicedFileId: lookup(fileIds, line.gcode, "sliced file"),
               spoolId: spoolId(line.spool),
-              printerId: printerOf(gcodesSeed[line.gcode] ?? ""),
+              printerId: printerOf(lookup(gcodesSeed, line.gcode, "G-code")),
               name: line.name,
               quantity: line.quantity,
               realMarginPercent: line.realMarginPercent
@@ -458,9 +488,9 @@ const seed = (base: BaseRows, now: Date) =>
           const { extraProduct, adjustments } = scenario
           if (extraProduct)
             yield* addProductQuoteLine(created, {
-              productId: productIds[extraProduct.product] ?? 0,
+              productId: lookup(productIds, extraProduct.product, "product"),
               spoolId: spoolId(extraProduct.spool),
-              printerId: printerOf(productGcode(extraProduct.product) ?? ""),
+              printerId: printerOf(productGcode(extraProduct.product)),
               quantity: extraProduct.quantity
             })
           if (adjustments)

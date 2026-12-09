@@ -19,16 +19,50 @@ export async function resetDatabase(db: Db) {
   )
 }
 
+// Empties then seeds in one transaction: a seed that fails midway rolls the
+// reset back, the development database is never left empty or half filled.
+export async function resetAndSeed(
+  db: Db,
+  seed: (db: Db) => Promise<void> = seedDatabase
+) {
+  await db.transaction(async (tx) => {
+    // A transaction offers everything the seed uses of the database.
+    const inTransaction = tx as unknown as Db
+    await resetDatabase(inTransaction)
+    await seed(inTransaction)
+  })
+}
+
+const localHosts = new Set(["localhost", "127.0.0.1", "::1", "[::1]"])
+
+// Host (localhost and 127.0.0.1 are the same one), port and database name of
+// a connection string.
+function target(url: string) {
+  const { hostname, port, pathname } = new URL(url)
+  const host = localHosts.has(hostname) ? "localhost" : hostname
+  return { host, port: port || "5432", database: pathname.slice(1) }
+}
+
+// The reset only runs against a local database, never the tests' one: the
+// two URLs are compared by host, port and database, not as strings.
+export function assertResettable(url: string, testUrl?: string) {
+  const { host, port, database } = target(url)
+  if (host !== "localhost")
+    throw new Error(`DATABASE_URL host "${host}" is not local: reset refused`)
+  if (testUrl) {
+    const test = target(testUrl)
+    if (host === test.host && port === test.port && database === test.database)
+      throw new Error("DATABASE_URL is the test database: reset refused")
+  }
+}
+
 if (import.meta.main) {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error("DATABASE_URL is required")
-  // The tests empty their own database: the reset never targets it.
-  if (url === process.env.TEST_DATABASE_URL)
-    throw new Error("DATABASE_URL is the test database: reset refused")
+  assertResettable(url, process.env.TEST_DATABASE_URL)
   const db = openDatabase(url)
   try {
-    await resetDatabase(db)
-    await seedDatabase(db)
+    await resetAndSeed(db)
   } finally {
     await db.$client.end()
   }
