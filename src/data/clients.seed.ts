@@ -37,5 +37,14 @@ export const clientsSeed: NewClient[] = [
     contactFirstName: "Laura",
     email: "laura.petit@exemple.fr",
     address: "27 avenue Jean-Jaurès, 69007 Lyon"
+  },
+  // The prototype's archived client.
+  {
+    company: "Garage Moreau",
+    contactLastName: null,
+    contactFirstName: null,
+    email: "contact@garage-moreau.fr",
+    address: null,
+    archivedAt: new Date("2026-10-15T10:00:00+02:00")
   }
 ]

@@ -2,9 +2,13 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 
+// An archived item; `id` keys it when two share a name, `onRestore` is called
+// by its "Restaurer" button (which does nothing without it).
 export type ArchivedItem = {
+  id?: number
   name: string
   note: string
+  onRestore?: () => void
 }
 
 // Title of a catalog page (products, spools, clients, printers), its archives
@@ -53,7 +57,7 @@ export function ListPageHeader({
           <h2 className="font-heading text-[15px] font-bold">Archives</h2>
           {archived.map((item) => (
             <div
-              key={item.name}
+              key={item.id ?? item.name}
               className="flex flex-wrap items-center justify-between gap-2 border-t pt-2"
             >
               <span className="min-w-0 break-words">
@@ -65,6 +69,7 @@ export function ListPageHeader({
               <Button
                 variant="outline"
                 className="h-9 bg-card px-3.5 font-semibold"
+                onClick={item.onRestore}
               >
                 Restaurer
               </Button>

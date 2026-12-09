@@ -1,13 +1,46 @@
 import { createServerFn } from "@tanstack/react-start"
 
-import { addClient, listClients } from "@/services/clients.service"
-import { newClientValidator } from "@/services/clients.validator"
+import {
+  addClient,
+  archiveClient,
+  getClient,
+  listArchivedClients,
+  listClients,
+  restoreClient,
+  updateClient
+} from "@/services/clients.service"
+import {
+  clientIdValidator,
+  newClientValidator,
+  updateClientValidator
+} from "@/services/clients.validator"
 import { run } from "@/services/runtime"
 
 export const listClientsFn = createServerFn({ method: "GET" }).handler(() =>
   run(listClients)
 )
 
+export const listArchivedClientsFn = createServerFn({ method: "GET" }).handler(
+  () => run(listArchivedClients)
+)
+
+// A client's record; null when there is none with this id.
+export const getClientFn = createServerFn({ method: "GET" })
+  .validator(clientIdValidator)
+  .handler(async ({ data }) => (await run(getClient(data.id))) ?? null)
+
 export const addClientFn = createServerFn({ method: "POST" })
   .validator(newClientValidator)
   .handler(({ data }) => run(addClient(data)))
+
+export const updateClientFn = createServerFn({ method: "POST" })
+  .validator(updateClientValidator)
+  .handler(({ data }) => run(updateClient(data.id, data.client)))
+
+export const archiveClientFn = createServerFn({ method: "POST" })
+  .validator(clientIdValidator)
+  .handler(({ data }) => run(archiveClient(data.id)))
+
+export const restoreClientFn = createServerFn({ method: "POST" })
+  .validator(clientIdValidator)
+  .handler(({ data }) => run(restoreClient(data.id)))
