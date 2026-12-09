@@ -14,6 +14,16 @@ vp run test:e2e
 vp build
 ```
 
+## Lancer en dev
+
+1. Copier `.env.example` en `.env.local` et y mettre les vraies valeurs (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL`).
+2. `vp run db:up` : démarre PostgreSQL et Mailpit (`compose.yml`).
+3. `vp run db:migrate` : applique les migrations.
+4. `vp run db:reset` : vide toutes les tables de la base `DATABASE_URL` (le schéma et les migrations restent), puis la remplit avec les données de dev : réglages, clients, imprimantes, bobines, produits, devis dans chaque statut sur les 12 derniers mois, impressions. Les dates suivent le jour du lancement. Refuse de tourner sur la base de test (`TEST_DATABASE_URL`).
+5. `vp dev` : l'application sur http://localhost:3000.
+
+Les emails envoyés en dev arrivent dans Mailpit : http://localhost:8025.
+
 ## Visuals
 
 | Canvas                                                          | Lien                                                        |

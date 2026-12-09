@@ -1,10 +1,6 @@
 import { Effect } from "effect"
 
-import {
-  getQuote as readQuote,
-  getSentLogo,
-  type SentPdfHeader
-} from "@/data/quotes.repository"
+import { getSentLogo, type SentPdfHeader } from "@/data/quotes.repository"
 import {
   formatBusinessDays,
   formatCents,
@@ -12,11 +8,7 @@ import {
   formatPercent
 } from "@/lib/format"
 import { renderQuotePdf } from "@/lib/quote-pdf-document"
-import {
-  getQuote,
-  parseQuoteNumber,
-  type QuoteView
-} from "@/services/quotes.service"
+import { getQuote, type QuoteView } from "@/services/quotes.service"
 import { QUOTE_NUMBER_MAX_LENGTH } from "@/services/quotes.validator"
 import {
   getCompanyLogo,
@@ -181,15 +173,13 @@ export const getQuotePdf = (number: string) =>
     if (number.length > QUOTE_NUMBER_MAX_LENGTH) return undefined
     const quote = yield* getQuote(number)
     if (!quote) return undefined
-    const parsed = parseQuoteNumber(number)
-    const row = parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber))
     const settings = yield* getQuoteSettings
     return quotePdf(quote, {
-      ...(row?.sentPdfHeader ?? pdfHeader(settings)),
+      ...(quote.sentPdfHeader ?? pdfHeader(settings)),
       currency: settings.currencyAndTimeZone.currency,
       // A quote sent with its header keeps the logo it was sent with, or none.
-      logo: row?.sentPdfHeader
-        ? logoDataUrl(yield* getSentLogo(row.id))
+      logo: quote.sentPdfHeader
+        ? logoDataUrl(yield* getSentLogo(quote.quoteId))
         : yield* getCompanyLogo
     })
   })

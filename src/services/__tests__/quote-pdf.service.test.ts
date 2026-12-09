@@ -80,6 +80,7 @@ freezeFakesClock("2026-12-12T15:00:00Z")
 // 10 phone stands at 17,66 € (176,60 €, cost price 91,23 €, net profit
 // 85,37 €), 30 % deposit, 5 business days, without adjustments.
 const quote: QuoteView = {
+  quoteId: 1,
   quoteNumber: "D-20261209-01",
   status: "draft",
   clientId: 1,
@@ -132,6 +133,7 @@ const quote: QuoteView = {
   stockShortages: [],
   replacement: null,
   settingsChanged: false,
+  sentPdfHeader: null,
   subtotalCents: 17660,
   rushSurchargeCents: 0,
   discountCents: 0,

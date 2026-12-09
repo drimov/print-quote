@@ -2029,6 +2029,8 @@ describe("reviseQuote", () => {
     } = before
     expect(copy).toEqual({
       ...copied,
+      // A quote of its own.
+      quoteId: expect.any(Number),
       quoteNumber: "D-20261210-02",
       status: "draft",
       issuedOn: "2026-12-10",
@@ -2036,6 +2038,7 @@ describe("reviseQuote", () => {
       lines: lines.map((line) => ({ ...line, id: expect.any(Number) })),
       replacement: null
     })
+    expect(copy?.quoteId).not.toBe(before?.quoteId)
     expect(copy?.lines.map((line) => line.id)).not.toContain(lines[0]?.id)
     expect(await run(getQuote(number))).toMatchObject({
       status: "cancelled",

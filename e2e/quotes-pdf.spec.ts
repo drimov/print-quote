@@ -82,7 +82,10 @@ test("the PDF route is not found for an unknown or too long number", async ({
   )
 })
 
-// Saves this address in the header of the settings. No other spec changes it.
+// Saves this address in the header of the settings. No other spec sets the
+// address; saveE2eSender saves the whole header form too, but only while the
+// sender email is not yet the e2e one, so it is a no-op once the first run has
+// set it.
 async function saveHeaderAddress(page: Page, address: string) {
   await openPage(page, "/settings")
   await headerGroup(page).getByLabel("Adresse").fill(address)

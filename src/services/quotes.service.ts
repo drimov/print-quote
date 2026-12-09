@@ -21,7 +21,8 @@ import {
   type QuoteDecision,
   type QuoteAdjustments,
   type QuoteLine,
-  type QuoteWithLines
+  type QuoteWithLines,
+  type SentPdfHeader
 } from "@/data/quotes.repository"
 import type { QuoteStatus } from "@/data/schema"
 import { getSlicedFile, type SlicedFile } from "@/data/sliced-file.repository"
@@ -151,6 +152,8 @@ export type QuoteFigures = {
 
 // A quote ready to show. Dates are calendar days ("2026-12-09").
 export type QuoteView = QuoteFigures & {
+  // The id of the quote, for the server only (its sent logo).
+  quoteId: number
   quoteNumber: string
   status: QuoteStatus
   clientId: number
@@ -176,6 +179,9 @@ export type QuoteView = QuoteFigures & {
   // A draft whose lines, priced again now, would change (« Réglages modifiés
   // », story 30); never for a quote that is no longer a draft.
   settingsChanged: boolean
+  // The header and legal notices kept when the quote was sent; null for a
+  // draft, or a quote sent before they were kept.
+  sentPdfHeader: SentPdfHeader | null
 }
 
 // A filament reference short for a quote: the filament its lines count and the
@@ -808,6 +814,8 @@ export const getQuote = (number: string) =>
       stockShortages: yield* quoteStockShortages(quote),
       replacement: yield* quoteReplacement(quote),
       settingsChanged: yield* settingsChanged(quote),
+      sentPdfHeader: quote.sentPdfHeader ?? null,
+      quoteId: quote.id,
       ...quoteFigures(lines, quote)
     }
     return view
