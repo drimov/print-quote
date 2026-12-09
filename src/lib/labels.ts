@@ -49,6 +49,8 @@ export const labels = {
       "Une pièce d'usure n'a pas de durée de vie : renseignez-la pour calculer l'usure horaire.",
     GcodeTooLarge:
       "Ce fichier dépasse 50 Mo : importez un G-code de 50 Mo au plus.",
+    QuoteNotDraft:
+      "Ce devis n’est plus un brouillon : ses ajustements ne changent plus.",
     UnreadableGcode:
       "Ce fichier n’est pas un G-code d’OrcaSlicer lisible : exportez-le à nouveau depuis OrcaSlicer."
   },

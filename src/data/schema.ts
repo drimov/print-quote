@@ -220,8 +220,10 @@ export type QuoteStatus =
 
 // The quotes. Its number is D-AAAAMMJJ-NN: the day it was issued, in the time
 // zone of the settings, and its rank that day (INTENT.md, Devis). Validity,
-// deposit and lead time are taken from the settings when it is created. The
-// subject's 80 characters are checked by the form schema.
+// deposit, lead time and minimum price are taken from the settings when it is
+// created; rush surcharge and discount start at 0. Percentages are whole, the
+// minimum price in cents. The subject's 80 characters and the ranges of the
+// adjustments are checked by the form schemas.
 export const quotes = pgTable(
   "quotes",
   {
@@ -235,7 +237,10 @@ export const quotes = pgTable(
     status: text().$type<QuoteStatus>().notNull().default("draft"),
     validityDays: integer().notNull(),
     depositPercent: integer().notNull(),
-    leadTimeBusinessDays: integer().notNull()
+    leadTimeBusinessDays: integer().notNull(),
+    rushSurchargePercent: integer().notNull().default(0),
+    discountPercent: integer().notNull().default(0),
+    minimumPriceCents: integer().notNull().default(0)
   },
   (table) => [unique().on(table.issuedOn, table.dayNumber)]
 )
