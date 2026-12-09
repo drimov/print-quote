@@ -23,3 +23,16 @@ export const clients = pgTable("clients", {
   email: text().notNull(),
   address: text()
 })
+
+// The printers of the workshop. Amounts in cents, durations in minutes, power
+// in watts. The model's 80 characters are checked by the form schema.
+export const printers = pgTable("printers", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  model: text().notNull(),
+  purchasePriceCents: integer().notNull(),
+  upgradesCents: integer().notNull(),
+  resaleValueCents: integer().notNull(),
+  lifetimeMinutes: integer().notNull(),
+  powerWatts: integer().notNull(),
+  preheatMinutes: integer().notNull()
+})

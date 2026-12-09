@@ -16,6 +16,8 @@ export type FormFieldData = {
   placeholder?: string
   // Longest accepted text, from INTENT.md.
   maxLength?: number
+  // Shown, not edited (a value whose editing comes in a later story).
+  readOnly?: boolean
 }
 
 // Record form in a dialog. With `onSave`, "Enregistrer" calls it and the
@@ -80,15 +82,17 @@ export function FormDialog({
 }
 
 // Label on the left, input on the right; stacked on a phone. With `onChange`,
-// the input is controlled by `field.value`; `error` shows under it.
+// the input is controlled by `text` (or `field.value`); `error` shows under it.
 export function FormField({
   field,
   type,
+  text,
   onChange,
   error
 }: {
   field: FormFieldData
   type?: React.HTMLInputTypeAttribute
+  text?: string
   onChange?: (value: string) => void
   error?: string
 }) {
@@ -108,7 +112,7 @@ export function FormField({
         maxLength={field.maxLength}
         {...(onChange
           ? {
-              value: field.value ?? "",
+              value: text ?? field.value ?? "",
               onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
                 onChange(event.target.value)
             }
@@ -154,6 +158,7 @@ export function InlineField({
         id={field.id}
         defaultValue={field.value}
         maxLength={field.maxLength}
+        readOnly={field.readOnly}
         className="tabular-nums"
       />
     </div>
