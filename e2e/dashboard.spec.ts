@@ -1,7 +1,12 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
-import { centsOf, createDraftQuote, saveSender, sendDraftQuote } from "./quotes"
+import {
+  centsOf,
+  createDraftQuote,
+  saveE2eSender,
+  sendDraftQuote
+} from "./quotes"
 
 // Other specs create and accept quotes in parallel: only the change brought
 // by the quote of this run is compared, never an absolute value.
@@ -35,7 +40,7 @@ const quoteTotal = async (page: Page, quoteNumber: string) => {
 test("a quote accepted this month adds its total HT to the revenue of the month, shown in the chart", async ({
   page
 }) => {
-  await saveSender(page, `devis-${tag}@atelier.test`)
+  await saveE2eSender(page)
   const quoteNumber = await createDraftQuote(page, tag)
   await sendDraftQuote(page, quoteNumber)
   const total = await quoteTotal(page, quoteNumber)
