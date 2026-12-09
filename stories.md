@@ -29,7 +29,7 @@ En tant qu'imprimeur, je veux saisir les frais fixes de mon atelier, pour que ch
 
 ## Story 2 · Régler les coûts de production
 
-Depends on: 1
+Depends on: —
 
 En tant qu'imprimeur, je veux régler mes taux de main-d'œuvre, l'électricité, les consommables, les échecs et l'usure de la buse, pour que mes devis comptent mes vrais coûts.
 
@@ -44,7 +44,7 @@ En tant qu'imprimeur, je veux régler mes taux de main-d'œuvre, l'électricité
 
 ## Story 3 · Régler l'entreprise et les valeurs par défaut d'un devis
 
-Depends on: 1
+Depends on: —
 
 En tant qu'imprimeur, je veux saisir mon en-tête, mes valeurs par défaut, ma devise et mon fuseau horaire, pour ne pas les ressaisir à chaque devis.
 
@@ -61,7 +61,7 @@ En tant qu'imprimeur, je veux saisir mon en-tête, mes valeurs par défaut, ma d
 
 ## Story 4 · Ajouter une imprimante
 
-Depends on: 1
+Depends on: —
 
 En tant qu'imprimeur, je veux ajouter une imprimante, pour que son amortissement entre dans mes devis.
 
@@ -120,7 +120,7 @@ En tant qu'imprimeur, je veux noter chaque remplacement, pour que la durée de v
 
 ## Story 8 · Ajouter une bobine
 
-Depends on: 1
+Depends on: —
 
 En tant qu'imprimeur, je veux ajouter une bobine à mon stock, pour que mes devis prennent son prix et suivent son stock.
 
@@ -189,14 +189,14 @@ En tant qu'imprimeur, je veux consulter et corriger la fiche d'un client, ou l'a
 
 - [ ] Given un client, when j'ouvre sa fiche, then son contact, son email et son adresse s'affichent.
 - [ ] Given un client, when je modifie son email et j'enregistre, then la fiche affiche le nouvel email.
-- [ ] Given un client, when je l'archive, then il disparaît des listes et apparaît dans Archives.
+- [ ] Given un client, when je l'archive, then il disparaît des listes et apparaît dans Archives, et ses devis restent.
 - [ ] Given un client archivé, when je le restaure, then il revient dans la liste.
 
 ## Devis
 
 ## Story 13 · Importer un G-code
 
-Depends on: 4, 8
+Depends on: 4
 
 En tant qu'imprimeur, je veux importer le G-code de ma pièce, pour ne rien ressaisir de ce que le slicer sait déjà.
 
@@ -206,12 +206,11 @@ En tant qu'imprimeur, je veux importer le G-code de ma pièce, pour ne rien ress
 - [ ] Given un G-code d'OrcaSlicer, when je l'importe, then le filament (g), le temps d'impression, le matériau, l'imprimante, le nombre de copies et la miniature s'affichent.
 - [ ] Given un fichier de plus de 50 Mo, when je l'importe, then il est refusé avec un message.
 - [ ] Given un modèle d'imprimante connu, when j'importe, then l'imprimante est reconnue ; sinon je la choisis.
-- [ ] Given un G-code, when je l'importe, then la désignation et l'objet sont préremplis avec le nom de la pièce.
 - [ ] Given un G-code, when je l'importe, then les supports et les réglages d'impression (« 0,20 mm · 25 % · 4 parois ») s'affichent.
 
 ## Story 14 · Reconnaître ou créer la bobine du G-code
 
-Depends on: 13
+Depends on: 8, 13
 
 En tant qu'imprimeur, je veux que la bobine du G-code soit retrouvée dans mon stock, ou créée en un clic, pour chiffrer avec le bon filament.
 
@@ -233,10 +232,11 @@ En tant qu'imprimeur, je veux créer un devis depuis le G-code d'une pièce ponc
 - Entités : `quote`, `quoteLine`.
 
 - [ ] Given aucun devis le 9 décembre 2026, when je crée deux devis ce jour-là, then ils portent les numéros D-20261209-01 et D-20261209-02.
+- [ ] Given un G-code, when je l'importe dans un nouveau devis, then la désignation et l'objet sont préremplis avec le nom de la pièce.
 - [ ] Given un nouveau devis, when je crée un client depuis le formulaire, then il est choisi et apparaît dans la liste des clients.
 - [ ] Given un coût de revient de 60 € et une marge réelle de 75 %, when je calcule le devis, then le prix de vente HT est 240 €.
 - [ ] Given 10 pièces de 20 g à 4 copies par plateau, when je calcule, then le filament compté est 200 g sur 3 plateaux.
-- [ ] Given un devis calculé, when il s'ouvre, then il est en brouillon (badge) et affiche le coût de revient détaillé (filament, électricité, usure de l'imprimante, consommables, frais fixes, main-d'œuvre et autres coûts ; les échecs s'ajoutent à la story 16), le bénéfice net, la marge réelle, le temps passé et le gain horaire ; les minutes de main-d'œuvre sont préremplies.
+- [ ] Given un devis calculé, when il s'ouvre, then il est en brouillon (badge) et affiche le coût de revient détaillé (filament, électricité, usure de l'imprimante, consommables, frais fixes, main-d'œuvre par étape et autres coûts), le bénéfice net, la marge réelle, le temps passé et le gain horaire ; les minutes de main-d'œuvre sont préremplies.
 - [ ] Given une imprimante archivée, when je crée un devis, then elle n'est pas proposée.
 - [ ] Given deux bobines achetées de la même référence à des prix au kg différents, when je choisis cette référence, then la ligne prend le prix au kg de la dernière bobine achetée.
 - [ ] Given une bobine dont le stock ne suffit pas pour la quantité, when elle s'affiche, then une icône d'avertissement l'indique, avec le détail au survol ou au toucher, et le devis reste utilisable.
@@ -274,7 +274,7 @@ En tant qu'imprimeur, je veux changer la bobine, l'imprimante, les autres coûts
 
 Depends on: 15
 
-En tant qu'imprimeur, je veux appliquer une urgence, une remise et un acompte et un délai de réalisation, pour adapter le devis au client.
+En tant qu'imprimeur, je veux appliquer une urgence, une remise, un acompte et un délai de réalisation, pour adapter le devis au client.
 
 - Écrans : `/quotes/$number` (« Ajustements du devis », récapitulatif).
 - Entités : —
@@ -284,7 +284,7 @@ En tant qu'imprimeur, je veux appliquer une urgence, une remise et un acompte et
 - [ ] Given un total HT de 1 000 € et 30 % d'acompte, when j'enregistre, then l'acompte est 300 € et le solde 700 €.
 - [ ] Given une urgence, une remise ou un acompte hors de 0 à 100 %, when j'enregistre, then c'est refusé.
 - [ ] Given un délai de réalisation hors de 0 à 365 jours ouvrés, when j'enregistre, then il est refusé.
-- [ ] Given un devis, when il défile sur tablette ou téléphone, then le total HT, le bénéfice net, les avertissements et l'action principale restent visibles.
+- [ ] Given un devis, when il défile sur tablette ou téléphone, then le total HT, le bénéfice net, la marge réelle et les avertissements de stock restent visibles.
 
 ## Story 19 · Ajouter une pièce à un devis
 
@@ -308,7 +308,7 @@ En tant qu'imprimeur, je veux retrouver mes devis par statut et par client, pour
 - Écrans : `/quotes` (onglets), `/clients/$id` (devis du client).
 - Entités : —
 
-- [ ] Given des brouillons, when j'ouvre l'onglet des brouillons, then seuls les brouillons s'affichent, avec leur statut en badge.
+- [ ] Given des brouillons, when j'ouvre l'onglet des brouillons, then seuls les brouillons s'affichent.
 - [ ] Given un client, when j'ouvre sa fiche, then ses devis s'affichent.
 - [ ] Given un client qui a des devis, when je veux le supprimer, then seul l'archivage est possible, et ses devis restent.
 - [ ] Given aucun devis, when j'ouvre la liste, then l'état vide invite à en créer un.
@@ -339,6 +339,7 @@ En tant qu'imprimeur, je veux corriger un produit ou le retirer du catalogue, po
 - Écrans : `/products` (« Modifier », Archives).
 - Entités : —
 
+- [ ] Given un produit, when je modifie son nom, ses minutes ou sa marge et j'enregistre, then le catalogue affiche les nouvelles valeurs.
 - [ ] Given un produit, when je le retire du catalogue, then il est archivé et apparaît dans Archives.
 - [ ] Given un produit archivé, when je le restaure, then il revient dans le catalogue.
 
@@ -384,6 +385,7 @@ En tant qu'imprimeur, je veux envoyer le devis par email, pour que le client le 
 - [ ] Given un brouillon, when j'ouvre l'envoi, then l'objet et le message sont préremplis et modifiables.
 - [ ] Given un envoi, when il part, then l'email vient de l'adresse d'envoi des réglages avec le PDF joint, et le devis passe en envoyé.
 - [ ] Given un envoi qui échoue, when l'erreur survient, then le devis reste en brouillon et une erreur s'affiche ; je peux réessayer.
+- [ ] Given un brouillon qui défile sur tablette ou téléphone, when je le consulte, then l'action principale (« Envoyer au client ») reste visible.
 
 ## Story 26 · Marquer un devis accepté ou refusé
 
@@ -395,7 +397,6 @@ En tant qu'imprimeur, je veux marquer un devis accepté à la signature, ou refu
 - Entités : —
 
 - [ ] Given un devis envoyé, when je le marque accepté ou refusé, then son badge change.
-- [ ] Given un devis accepté ou refusé, when je l'ouvre, then ses prix ne changent plus.
 
 ## Story 27 · Modifier un devis envoyé
 
@@ -407,7 +408,7 @@ En tant qu'imprimeur, je veux modifier un devis déjà envoyé, pour en envoyer 
 - Entités : —
 
 - [ ] Given un devis envoyé, when je le modifie, then il passe en annulé et un brouillon copié est créé avec un nouveau numéro.
-- [ ] Given le devis annulé, when je l'ouvre, then il indique la version qui le remplace et ses prix ne changent plus.
+- [ ] Given le devis annulé, when je l'ouvre, then il indique la version qui le remplace.
 
 ## Story 28 · Annuler les devis expirés
 
@@ -420,7 +421,7 @@ En tant qu'imprimeur, je veux qu'un devis envoyé expiré passe en annulé, pour
 
 - [ ] Given un devis envoyé dont la date de validité est passée sans acceptation, when je l'ouvre, then il est annulé.
 - [ ] Given un devis expiré, when je veux le marquer accepté, then c'est impossible.
-- [ ] Given des devis de plusieurs statuts, when je choisis un onglet de `/quotes`, then seuls les devis de ce statut s'affichent, avec leur statut en badge.
+- [ ] Given des devis de plusieurs statuts, when je choisis un onglet de `/quotes`, then seuls les devis de ce statut s'affichent.
 
 ## Story 29 · Supprimer un brouillon
 
@@ -436,7 +437,7 @@ En tant qu'imprimeur, je veux supprimer un brouillon, pour ne pas garder un devi
 
 ## Story 30 · Recalculer un brouillon après un changement de réglages
 
-Depends on: 2, 15
+Depends on: 2, 15, 18, 26, 27
 
 En tant qu'imprimeur, je veux choisir quand un brouillon reprend mes nouveaux réglages, pour que rien ne change sans moi.
 
@@ -445,6 +446,8 @@ En tant qu'imprimeur, je veux choisir quand un brouillon reprend mes nouveaux r�
 
 - [ ] Given un réglage modifié après le calcul d'un brouillon, when j'ouvre le brouillon, then il le signale et propose « Recalculer ».
 - [ ] Given cet avertissement, when je ne clique pas, then ses prix ne changent pas ; when je clique sur « Recalculer », then ils reprennent les réglages actuels.
+- [ ] Given un devis accepté, refusé ou annulé, when les réglages changent, then ses prix ne changent plus.
+- [ ] Given un brouillon qui défile sur tablette ou téléphone, when les réglages ont changé depuis le calcul, then l'avertissement « Réglages modifiés » reste visible.
 
 ## Impressions
 
@@ -457,6 +460,7 @@ En tant qu'imprimeur, je veux enregistrer chaque impression d'un devis accepté,
 - Écrans : `/quotes/$number` (dialogue « Enregistrer une impression »).
 - Entités : `print`.
 
+- [ ] Given un devis accepté, when j'enregistre une impression avec sa date, sa ligne, sa bobine, son poids réel et son résultat, then elle apparaît avec ces valeurs.
 - [ ] Given un devis accepté, when j'enregistre une impression réussie ou ratée, then son poids est déduit de la bobine.
 - [ ] Given une impression ratée, when je l'enregistre, then elle s'ajoute au coût des impressions ratées du mois.
 - [ ] Given une impression, when je l'enregistre, then ses heures s'ajoutent à l'usage des pièces d'usure de l'imprimante.
@@ -478,7 +482,7 @@ En tant qu'imprimeur, je veux supprimer une impression enregistrée par erreur, 
 
 ## Story 33 · Suivre son activité
 
-Depends on: 8, 23, 26, 31
+Depends on: 6, 8, 23, 26, 28, 31
 
 En tant qu'imprimeur, je veux voir mon activité du mois comparée au précédent, pour savoir ce que je gagne et ce qui m'attend.
 
