@@ -22,6 +22,16 @@ describe("labels", () => {
     )
   })
 
+  it("has a label for each error of sending a quote", () => {
+    const errors: Record<string, string> = labels.errors
+    expect(errors["MailNotSent"]).toBe(
+      "L’email n’est pas parti : le devis reste en brouillon. Vérifiez la connexion au serveur d’envoi, puis réessayez."
+    )
+    expect(errors["MissingSenderEmail"]).toBe(
+      "Aucune adresse d’envoi : renseignez l’email d’envoi dans les réglages (En-tête du devis PDF)."
+    )
+  })
+
   it("has a label for each support type of OrcaSlicer", () => {
     const supportTypes: Record<string, string> = labels.supportType
     expect(supportTypes).toEqual({

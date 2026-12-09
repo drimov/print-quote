@@ -188,6 +188,7 @@ describe.each(implementations)(
         ...quote("2026-12-09"),
         dayNumber: 1,
         status: "draft",
+        sentAt: null,
         lines: [
           { id: expect.any(Number), quoteId: expect.any(Number), ...line() }
         ]
@@ -389,6 +390,29 @@ describe.each(implementations)(
       expect(
         await run(repository.updateQuoteLine(9999, { otherCostsCents: 0 }))
       ).toBe(false)
+    })
+
+    it("marks a draft sent at its moment, a draft only, and says whether it did", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const draft = await run(repository.getQuote("2026-12-09", 1))
+      if (!draft) throw new Error("The quote was not added")
+      expect(draft).toMatchObject({ status: "draft", sentAt: null })
+      const sentAt = new Date("2026-12-10T08:30:00Z")
+
+      expect(await run(repository.markQuoteSent(draft.id, sentAt))).toBe(true)
+      expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
+        status: "sent",
+        sentAt
+      })
+
+      expect(
+        await run(
+          repository.markQuoteSent(draft.id, new Date("2026-12-11T08:30:00Z"))
+        )
+      ).toBe(false)
+      expect((await run(repository.getQuote("2026-12-09", 1)))?.sentAt).toEqual(
+        sentAt
+      )
     })
 
     it("adds a line to a draft, after its lines, and gives back its id", async () => {

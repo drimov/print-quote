@@ -1,4 +1,4 @@
-# Local PostgreSQL for development and tests: `vp run db:up`.
+# Local PostgreSQL and Mailpit for development and tests: `vp run db:up`.
 # Credentials come from .env.local (see .env.example).
 services:
   postgres:
@@ -17,6 +17,14 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
       interval: 2s
       retries: 15
+
+  # Catches every email the app sends (SMTP_URL=smtp://localhost:1025): read
+  # them at http://localhost:8025, or through its API in the e2e tests.
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
 volumes:
   postgres-data:

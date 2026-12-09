@@ -1,6 +1,8 @@
 import { createFileRoute, notFound } from "@tanstack/react-router"
 
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
+import { sendQuoteFn } from "@/services/quote-email.functions"
+import type { QuoteEmailFields } from "@/services/quote-email.validator"
 import { getQuotePdfFn } from "@/services/quote-pdf.functions"
 import {
   adjustQuoteFn,
@@ -50,6 +52,7 @@ function QuoteDetail() {
       editQuote={editQuote}
       editQuoteLine={editQuoteLine}
       setLineMinutes={setLineMinutes}
+      sendQuote={sendQuote}
     />
   )
 }
@@ -71,3 +74,6 @@ const setLineMinutes = (
   lineId: number,
   minutes: LaborMinutesFields
 ) => setLineMinutesFn({ data: { number, lineId, ...minutes } })
+
+const sendQuote = (number: string, email: QuoteEmailFields) =>
+  sendQuoteFn({ data: { number, ...email } })

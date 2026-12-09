@@ -164,6 +164,7 @@ const renderQuote = async (quote: QuoteView) =>
       editQuote={vi.fn()}
       editQuoteLine={vi.fn()}
       setLineMinutes={vi.fn()}
+      sendQuote={vi.fn()}
     />
   )
 
