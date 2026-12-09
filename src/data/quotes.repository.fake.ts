@@ -39,3 +39,26 @@ export const getQuote: typeof Real.getQuote = (issuedOn, dayNumber) =>
       .map((line) => ({ ...line }))
     return { ...quote, lines }
   })
+
+// The quotes kept by this test, with their lines, the latest first.
+function latestFirst(keep: (quote: Real.Quote) => boolean) {
+  return quoteRows
+    .filter(keep)
+    .sort(
+      (a, b) =>
+        b.issuedOn.localeCompare(a.issuedOn) || b.dayNumber - a.dayNumber
+    )
+    .map((quote) => ({
+      ...quote,
+      lines: lineRows
+        .filter((line) => line.quoteId === quote.id)
+        .map((line) => ({ ...line }))
+    }))
+}
+
+export const listQuotes: typeof Real.listQuotes = Effect.sync(() =>
+  latestFirst(() => true)
+)
+
+export const listClientQuotes: typeof Real.listClientQuotes = (clientId) =>
+  Effect.sync(() => latestFirst((quote) => quote.clientId === clientId))

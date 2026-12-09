@@ -3,11 +3,18 @@ import { DateTime, Effect, Option } from "effect"
 import {
   addQuote,
   getQuote as readQuote,
-  type QuoteLine
+  listClientQuotes as readClientQuotes,
+  listQuotes as readQuotes,
+  type QuoteLine,
+  type QuoteWithLines
 } from "@/data/quotes.repository"
 import type { QuoteStatus } from "@/data/schema"
 import { getSlicedFile, type SlicedFile } from "@/data/sliced-file.repository"
-import { getClient } from "@/services/clients.service"
+import {
+  getClient,
+  listArchivedClients,
+  listClients
+} from "@/services/clients.service"
 import { listPrinters } from "@/services/printers.service"
 import { defaultMinutes } from "@/services/products.validator"
 import type { NewQuoteFields } from "@/services/quotes.validator"
@@ -446,3 +453,100 @@ export const getQuote = (number: string) =>
     }
     return view
   })
+
+// A quote of the list, ready to show; amounts in cents.
+export type QuoteRow = {
+  quoteNumber: string
+  issuedOn: string
+  clientName: string
+  subject: string
+  totalCents: number
+  netProfitCents: number
+  status: QuoteStatus
+}
+
+// A tab of the list: every quote, or the quotes of one status.
+export type QuoteTab = "all" | QuoteStatus
+
+export type QuotesList = { quotesByTab: Record<QuoteTab, QuoteRow[]> }
+
+// A quote on its client's record; total in cents.
+export type ClientQuoteRow = {
+  quoteNumber: string
+  subject: string
+  totalCents: number
+  status: QuoteStatus
+}
+
+const statuses: readonly QuoteStatus[] = [
+  "draft",
+  "sent",
+  "accepted",
+  "declined",
+  "cancelled"
+]
+
+// The quotes of each tab: every quote in "all", each in the tab of its status,
+// in the order given.
+export function quotesByTab(
+  rows: readonly QuoteRow[]
+): Record<QuoteTab, QuoteRow[]> {
+  const tabs: Record<QuoteTab, QuoteRow[]> = {
+    all: [...rows],
+    draft: [],
+    sent: [],
+    accepted: [],
+    declined: [],
+    cancelled: []
+  }
+  for (const status of statuses)
+    tabs[status] = rows.filter((row) => row.status === status)
+  return tabs
+}
+
+// The total and net profit of a quote, as it shows when opened.
+const totals = (quote: QuoteWithLines) =>
+  quoteFigures(
+    quote.lines.map((line) => lineView(line, quote.status)),
+    quote.depositPercent
+  )
+
+// Every quote, the latest first, in the tab of its status. The client's name
+// comes from the active and the archived clients: an archived client keeps
+// its quotes.
+export const listQuotes = Effect.gen(function* () {
+  const [quotes, active, archived] = yield* Effect.all([
+    readQuotes,
+    listClients,
+    listArchivedClients
+  ])
+  const names = new Map(
+    [...active, ...archived].map((client) => [client.id, client.name])
+  )
+  const rows: QuoteRow[] = []
+  for (const quote of quotes) {
+    const figures = totals(quote)
+    rows.push({
+      quoteNumber: formatQuoteNumber(quote.issuedOn, quote.dayNumber),
+      issuedOn: quote.issuedOn,
+      clientName: yield* found(names.get(quote.clientId), "client"),
+      subject: quote.subject,
+      totalCents: figures.totalCents,
+      netProfitCents: figures.netProfitCents,
+      status: quote.status
+    })
+  }
+  const list: QuotesList = { quotesByTab: quotesByTab(rows) }
+  return list
+})
+
+// A client's quotes, the latest first.
+export const listClientQuotes = (clientId: number) =>
+  Effect.map(readClientQuotes(clientId), (quotes) =>
+    quotes.map((quote): ClientQuoteRow => ({
+      quoteNumber: formatQuoteNumber(quote.issuedOn, quote.dayNumber),
+      subject: quote.subject,
+      totalCents: totals(quote).totalCents,
+      status: quote.status
+    }))
+  )
