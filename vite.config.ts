@@ -602,7 +602,8 @@ const config = defineConfig({
         test: {
           name: "node",
           environment: "node",
-          include: ["src/**/*.test.ts"]
+          include: ["src/**/*.test.ts"],
+          globalSetup: ["src/data/__tests__/global-setup.ts"]
         }
       },
       {
