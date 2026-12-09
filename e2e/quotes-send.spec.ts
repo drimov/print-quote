@@ -2,21 +2,20 @@ import { expect, test } from "@playwright/test"
 
 import { openPage } from "./helpers"
 import { attachmentOf, findMail } from "./mailpit"
-import { createDraftQuote, saveSender } from "./quotes"
+import { createDraftQuote, e2eSender, saveE2eSender } from "./quotes"
 
 // The tests run one after the other. Only the email of this run's subject is
 // read from Mailpit.
 test.describe.configure({ mode: "serial" })
 
 const run = Date.now()
-const sender = `devis-${run}@atelier.test`
 const client = "contact@garage-moreau.fr"
 
 test("a draft's email, prefilled then edited, leaves from the sender address with its PDF, and the quote is sent", async ({
   page,
   request
 }) => {
-  await saveSender(page, sender)
+  await saveE2eSender(page)
   const quoteNumber = await createDraftQuote(page, run)
   await openPage(page, `/quotes/${quoteNumber}`)
   await page
@@ -45,7 +44,7 @@ test("a draft's email, prefilled then edited, leaves from the sender address wit
   await expect(header.getByText("Envoyé", { exact: true })).toBeVisible()
 
   const mail = await findMail(request, subject)
-  expect(mail.From.Address).toBe(sender)
+  expect(mail.From.Address).toBe(e2eSender)
   expect(mail.To.map((to) => to.Address)).toEqual([client])
   const [attachment, ...others] = mail.Attachments
   expect(others).toEqual([])

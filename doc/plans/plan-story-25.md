@@ -1,5 +1,7 @@
 # Plan · Story 25 · Envoyer un devis par email
 
+> **Historique** : ce plan décrit l’état de la story à son écriture (envoi SMTP seul, `saveSender`, `ensureSender`). L’envoi passe depuis par Resend quand `RESEND_API_KEY` est défini, sinon par SMTP (`src/lib/mailer.ts`) ; voir le code pour l’état actuel.
+
 Issue #88. Branche `story-25`, depuis `dev`.
 
 ## Périmètre

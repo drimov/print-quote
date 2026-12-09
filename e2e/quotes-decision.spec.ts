@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
-import { createDraftQuote, ensureSender, sendDraftQuote } from "./quotes"
+import { createDraftQuote, saveE2eSender, sendDraftQuote } from "./quotes"
 
 // The tests run one after the other, each on a quote of its own. Their tags
 // add a digit to the time of the run: another spec started a millisecond
@@ -21,7 +21,7 @@ const badge = (page: Page, quoteNumber: string, label: string) =>
 
 // A quote of this run, created then sent from its screen.
 async function sentQuote(page: Page, tag: number) {
-  await ensureSender(page, `devis-${tag}@atelier.test`)
+  await saveE2eSender(page)
   const quoteNumber = await createDraftQuote(page, tag)
   await sendDraftQuote(page, quoteNumber)
   return quoteNumber

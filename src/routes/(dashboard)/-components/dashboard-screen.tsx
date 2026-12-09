@@ -1,33 +1,50 @@
 import { Link } from "@tanstack/react-router"
 
-import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
-import { labels } from "@/lib/labels"
+import {
+  formatCents,
+  formatMonth,
+  formatMonthInitial,
+  formatMonthSpan,
+  formatMonthYear,
+  formatPercent,
+  formatRate,
+  formatShortMonth
+} from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { useCurrency } from "@/routes/-components/currency"
 import type {
   Dashboard,
-  DashboardData,
   DashboardMonth,
-  Indicator,
-  QuoteToFollow,
+  DashboardView,
   RankedItem
-} from "@/routes/(dashboard)/-components/dashboard.fixtures"
+} from "@/services/dashboard.service"
 
 const panel = "rounded-lg border border-border bg-card"
 
-export function DashboardScreen({ period, dashboard }: DashboardData) {
+export function DashboardScreen({
+  month,
+  previousMonth,
+  dashboard
+}: DashboardView) {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-muted-foreground">{period}</p>
+          <p className="text-sm text-muted-foreground">
+            {formatMonthYear(month)}, comparé à {formatMonth(previousMonth)}
+          </p>
           <h1 className="text-[30px] leading-[1.45] font-bold">
             Tableau de bord
           </h1>
         </div>
         <NewQuoteButton />
       </div>
-      {dashboard ? <Overview dashboard={dashboard} /> : <EmptyDashboard />}
+      {dashboard ? (
+        <Overview dashboard={dashboard} previousMonth={previousMonth} />
+      ) : (
+        <EmptyDashboard />
+      )}
     </>
   )
 }
@@ -43,46 +60,73 @@ function NewQuoteButton() {
   )
 }
 
-function Overview({ dashboard }: { dashboard: Dashboard }) {
+const noValue = "—"
+
+function Overview({
+  dashboard,
+  previousMonth
+}: {
+  dashboard: Dashboard
+  previousMonth: string
+}) {
+  const currency = useCurrency()
+  const money = (cents: number) => formatCents(cents, currency)
+  const rate = (cents: number | null) =>
+    cents === null ? noValue : formatRate(cents, currency)
+  const percent = (value: number | null) =>
+    value === null ? noValue : formatPercent(value)
+  const inPrevious = (value: string) =>
+    `${value} en ${formatMonth(previousMonth)}`
+  const { revenue, netProfit, realMargin, hourlyEarnings } = dashboard
+  const { change } = revenue
   return (
     <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         <IndicatorTile
           label="Chiffre d’affaires accepté"
-          indicator={dashboard.revenue}
-          previousClassName="text-success"
+          value={money(revenue.cents)}
+          previous={
+            change === null
+              ? inPrevious(money(revenue.previousCents))
+              : `${change.sign} ${formatPercent(change.percent)} (${inPrevious(money(revenue.previousCents))})`
+          }
+          previousClassName={change?.rising ? "text-success" : undefined}
         />
         <div className="min-w-0 p-3.5 pei-plate corner-cut">
           <p className="text-[13px] font-semibold">Bénéfice net</p>
-          <IndicatorValue value={dashboard.netProfit.value} />
-          <p className="text-[13px]">{dashboard.netProfit.previous}</p>
+          <IndicatorValue value={money(netProfit.cents)} />
+          <p className="text-[13px]">
+            {inPrevious(money(netProfit.previousCents))}
+          </p>
         </div>
-        <IndicatorTile label="Marge réelle" indicator={dashboard.realMargin} />
+        <IndicatorTile
+          label="Marge réelle"
+          value={percent(realMargin.percent)}
+          previous={inPrevious(percent(realMargin.previousPercent))}
+        />
         <IndicatorTile
           label="Gain horaire réel"
-          indicator={dashboard.hourlyEarnings}
+          value={rate(hourlyEarnings.cents)}
+          previous={inPrevious(rate(hourlyEarnings.previousCents))}
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <MonthsChart months={dashboard.months} />
+        <MonthsChart months={dashboard.months} money={money} />
         <div className="flex min-w-0 flex-col gap-4">
           <Ranking
             title="Produits qui rapportent le plus"
             items={dashboard.topProducts}
-            barClassName="bg-primary"
+            barClassName="fill-chart-1"
+            money={money}
           />
           <Ranking
             title="Meilleurs clients"
             items={dashboard.topClients}
-            barClassName="bg-chart-2"
+            barClassName="fill-chart-2"
+            money={money}
           />
         </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <QuotesToFollow quotes={dashboard.quotesToFollow} />
-        <WorkshopPanel workshop={dashboard.workshop} />
       </div>
     </>
   )
@@ -90,20 +134,20 @@ function Overview({ dashboard }: { dashboard: Dashboard }) {
 
 function IndicatorTile({
   label,
-  indicator,
+  value,
+  previous,
   previousClassName = "text-muted-foreground"
 }: {
   label: string
-  indicator: Indicator
+  value: string
+  previous: string
   previousClassName?: string
 }) {
   return (
     <div className={cn(panel, "min-w-0 p-3.5")}>
       <p className="text-[13px] text-muted-foreground">{label}</p>
-      <IndicatorValue value={indicator.value} />
-      <p className={cn("text-[13px]", previousClassName)}>
-        {indicator.previous}
-      </p>
+      <IndicatorValue value={value} />
+      <p className={cn("text-[13px]", previousClassName)}>{previous}</p>
     </div>
   )
 }
@@ -116,13 +160,24 @@ function IndicatorValue({ value }: { value: string }) {
   )
 }
 
-const tooltipAlign = {
-  start: "left-0",
-  center: "left-1/2 -translate-x-1/2",
-  end: "right-0"
-} as const
+// The tooltip of the first months opens to the right, of the last ones to the
+// left, so that it stays inside the chart.
+const tooltipAlign = (index: number, count: number) =>
+  index < 2
+    ? "left-0"
+    : index >= count - 2
+      ? "right-0"
+      : "left-1/2 -translate-x-1/2"
 
-function MonthsChart({ months }: { months: DashboardMonth[] }) {
+function MonthsChart({
+  months,
+  money
+}: {
+  months: DashboardMonth[]
+  money: (cents: number) => string
+}) {
+  const first = months[0]?.month ?? ""
+  const last = months.at(-1)?.month ?? ""
   return (
     <div
       className={cn(panel, "flex min-w-0 flex-col gap-2.5 p-4.5 corner-cut")}
@@ -135,56 +190,79 @@ function MonthsChart({ months }: { months: DashboardMonth[] }) {
             Chiffre d’affaires
           </span>
           <span>
-            <span className="mr-1.5 inline-block size-2.5 bg-primary" />
+            <span className="mr-1.5 inline-block size-2.5 bg-chart-1" />
             Bénéfice net
           </span>
         </span>
       </div>
       <figure
-        aria-label="Chiffre d’affaires et bénéfice net par mois, de janvier à décembre 2026"
+        aria-label={`Chiffre d’affaires et bénéfice net par mois, de ${formatMonthSpan(first, last)}`}
         className="group/bars flex min-h-[190px] flex-1 items-end gap-1.5 border-b border-border"
       >
-        {months.map((month) => (
-          <div
-            key={month.full}
-            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focus shows the month's tooltip, as hover does
-            tabIndex={0}
-            aria-label={`${month.full} : chiffre d’affaires ${month.revenue}, bénéfice net ${month.netProfit}`}
-            className="group/month relative flex h-full flex-1 items-end gap-0.5 outline-none group-focus-within/bars:opacity-45 group-hover/bars:opacity-45 hover:opacity-100! focus:opacity-100!"
-          >
-            <span className={cn("flex-1 bg-chart-5", month.revenueBar)} />
-            <span className={cn("flex-1 bg-primary", month.netProfitBar)} />
-            <span
-              aria-hidden
-              className={cn(
-                "absolute top-0 z-10 hidden min-w-[190px] flex-col gap-1 rounded-lg border border-border bg-popover px-2.5 py-2 text-[13px] whitespace-nowrap text-popover-foreground shadow-lg group-hover/month:flex group-focus/month:flex",
-                tooltipAlign[month.tooltipAlign]
-              )}
+        {months.map((month, index) => {
+          const name = formatMonthYear(month.month)
+          const revenue = money(month.revenueCents)
+          const netProfit = money(month.netProfitCents)
+          return (
+            <div
+              key={month.month}
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focus shows the month's tooltip, as hover does
+              tabIndex={0}
+              aria-label={`${name} : chiffre d’affaires ${revenue}, bénéfice net ${netProfit}`}
+              className="group/month relative flex h-full flex-1 items-end gap-0.5 outline-none group-focus-within/bars:opacity-45 group-hover/bars:opacity-45 hover:opacity-100! focus:opacity-100!"
             >
-              <b>{month.full}</b>
-              <TooltipRow
-                label="Chiffre d’affaires"
-                value={month.revenue}
-                swatch="bg-chart-5"
-              />
-              <TooltipRow
-                label="Bénéfice net"
-                value={month.netProfit}
-                swatch="bg-primary"
-              />
-            </span>
-          </div>
-        ))}
+              <Bar share={month.revenueShare} className="fill-chart-5" />
+              <Bar share={month.netProfitShare} className="fill-chart-1" />
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute top-0 z-10 hidden min-w-[190px] flex-col gap-1 rounded-lg border border-border bg-popover px-2.5 py-2 text-[13px] whitespace-nowrap text-popover-foreground shadow-lg group-hover/month:flex group-focus/month:flex",
+                  tooltipAlign(index, months.length)
+                )}
+              >
+                <b>{name}</b>
+                <TooltipRow
+                  label="Chiffre d’affaires"
+                  value={revenue}
+                  swatch="bg-chart-5"
+                />
+                <TooltipRow
+                  label="Bénéfice net"
+                  value={netProfit}
+                  swatch="bg-chart-1"
+                />
+              </span>
+            </div>
+          )
+        })}
       </figure>
       <div className="flex gap-1.5 text-xs text-muted-foreground">
         {months.map((month) => (
-          <span key={month.full} className="flex-1 text-center">
-            <span className="hidden md:inline">{month.label}</span>
-            <span className="md:hidden">{month.short}</span>
+          <span key={month.month} className="flex-1 text-center">
+            <span className="hidden md:inline">
+              {formatShortMonth(month.month)}
+            </span>
+            <span className="md:hidden">{formatMonthInitial(month.month)}</span>
           </span>
         ))}
       </div>
     </div>
+  )
+}
+
+// A bar of the chart, as high as its share of the best month. Drawn in SVG:
+// its height is an attribute, where a computed class would not be generated
+// and inline styles are forbidden.
+function Bar({ share, className }: { share: number; className: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 1 100"
+      preserveAspectRatio="none"
+      className="h-full flex-1"
+    >
+      <rect y={100 - share} width="1" height={share} className={className} />
+    </svg>
   )
 }
 
@@ -209,11 +287,13 @@ function TooltipRow({
 function Ranking({
   title,
   items,
-  barClassName
+  barClassName,
+  money
 }: {
   title: string
   items: RankedItem[]
   barClassName: string
+  money: (cents: number) => string
 }) {
   return (
     <div className={cn(panel, "flex flex-col gap-2 p-3.5")}>
@@ -225,91 +305,18 @@ function Ranking({
         >
           <span className="break-words">{item.name}</span>
           <span className="font-semibold whitespace-nowrap tabular-nums">
-            {item.amount}
+            {money(item.amountCents)}
           </span>
-          <span
-            className={cn("col-span-full h-[5px]", barClassName, item.bar)}
-          />
+          <svg
+            aria-hidden
+            viewBox="0 0 100 1"
+            preserveAspectRatio="none"
+            className="col-span-full h-[5px] w-full"
+          >
+            <rect width={item.share} height="1" className={barClassName} />
+          </svg>
         </div>
       ))}
-    </div>
-  )
-}
-
-function QuotesToFollow({ quotes }: { quotes: QuoteToFollow[] }) {
-  return (
-    <div className={cn(panel, "flex min-w-0 flex-col")}>
-      <h2 className="p-3.5 text-base font-bold">Devis à suivre</h2>
-      {quotes.map((quote) => {
-        const status = labels.status[quote.status]
-        return (
-          <Link
-            key={quote.quoteNumber}
-            to="/quotes/$number"
-            params={{ number: quote.quoteNumber }}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-border p-3.5 leading-[normal] [grid-template-areas:'ref_status'_'note_note'_'total_total'] hover:bg-muted/50 lg:grid-cols-[100px_minmax(0,1fr)_auto_auto] lg:gap-y-0 lg:px-3.5 lg:py-2.5 lg:[grid-template-areas:'ref_note_total_status']"
-          >
-            <span className="font-semibold whitespace-nowrap tabular-nums [grid-area:ref]">
-              {quote.quoteNumber}
-            </span>
-            <span className="min-w-0 text-muted-foreground [grid-area:note]">
-              {quote.note}
-            </span>
-            <span className="whitespace-nowrap tabular-nums [grid-area:total]">
-              {quote.total}
-            </span>
-            <Badge
-              variant={status.variant}
-              className="justify-self-end [grid-area:status]"
-            >
-              {status.label}
-            </Badge>
-          </Link>
-        )
-      })}
-    </div>
-  )
-}
-
-// Rows of label and figure; side by side on a tablet (prototype .ws-rows).
-const workshopRow =
-  "flex items-baseline justify-between gap-3 border-t border-border py-1.75 text-sm first:border-t-0 first:pt-0 md:max-lg:flex-col md:max-lg:justify-start md:max-lg:gap-0.5 md:max-lg:border-t-0 md:max-lg:p-0"
-const workshopLabel = "text-muted-foreground md:max-lg:text-[13px]"
-const workshopValue =
-  "text-[15px] font-bold whitespace-nowrap tabular-nums md:max-lg:font-heading md:max-lg:text-xl"
-
-function WorkshopPanel({ workshop }: { workshop: Dashboard["workshop"] }) {
-  return (
-    <div className={cn(panel, "flex min-w-0 flex-col gap-3 p-3.5")}>
-      <h2 className="text-base font-bold">Atelier ce mois-ci</h2>
-      <div className="flex flex-col md:max-lg:grid md:max-lg:grid-cols-4 md:max-lg:gap-3">
-        <div className={workshopRow}>
-          <span className={workshopLabel}>Heures d’impression</span>
-          <span className={workshopValue}>{workshop.printTime}</span>
-        </div>
-        <div className={workshopRow}>
-          <span className={workshopLabel}>Filament consommé</span>
-          <span className={workshopValue}>{workshop.filament}</span>
-        </div>
-        <div className={workshopRow}>
-          <span className={workshopLabel}>Impressions ratées</span>
-          <span className={workshopValue}>{workshop.failedPrints}</span>
-        </div>
-        <Link to="/spools" className={workshopRow}>
-          <span className={workshopLabel}>Bobines à racheter</span>
-          <span className={cn(workshopValue, "text-status-declined")}>
-            {workshop.spoolsBelowThreshold}
-          </span>
-        </Link>
-      </div>
-      {workshop.wearPartAlert && (
-        <Link
-          to="/printers"
-          className="rounded-lg border border-status-declined px-2.5 py-2 text-sm font-semibold text-status-declined hover:bg-status-declined/10"
-        >
-          {workshop.wearPartAlert}
-        </Link>
-      )}
     </div>
   )
 }

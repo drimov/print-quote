@@ -317,3 +317,26 @@ export const quoteLines = pgTable("quote_lines", {
   laborRateFinishingCents: integer().notNull(),
   laborRateQualityCents: integer().notNull()
 })
+
+// The prints of an accepted quote (INTENT.md, Impression): one plate run of a
+// line, on a spool, on a day of the calendar, its real weight in whole grams,
+// and whether it failed. It keeps the minutes added to the wear parts of the
+// line's printer (the plate's time read in the G-code) and its cost in cents
+// (filament weighed × price per kg, electricity and machine wear of one
+// plate), and the moment it was recorded, which orders it against the
+// weighings of its spool.
+export const prints = pgTable("prints", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  quoteLineId: integer()
+    .notNull()
+    .references(() => quoteLines.id, { onDelete: "cascade" }),
+  spoolId: integer()
+    .notNull()
+    .references(() => spools.id),
+  printedOn: date({ mode: "string" }).notNull(),
+  grams: integer().notNull(),
+  failed: boolean().notNull(),
+  minutes: integer().notNull(),
+  costCents: integer().notNull(),
+  recordedAt: timestamp({ withTimezone: true }).notNull()
+})
