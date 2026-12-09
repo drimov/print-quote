@@ -1,4 +1,4 @@
-import { Pencil, Trash2 } from "lucide-react"
+import { Pencil, RefreshCw, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -29,7 +29,7 @@ const perHour = (cents: number | null, currency: string) =>
 
 // Alert of a wear part close to its end of life or to change, null otherwise.
 function alertOf(part: WearPartView) {
-  const usage = `${formatMinutes(part.usedMinutes)} sur ${formatMinutes(part.lifetimeMinutes)}`
+  const usage = `${formatMinutes(part.usedMinutes)} sur ${formatMinutes(part.shownLifetimeMinutes)}`
   if (part.status === "endOfLife")
     return `${part.name} à changer dans environ ${formatMinutes(part.remainingMinutes)} (${usage}).`
   if (part.status === "toChange")
@@ -48,6 +48,7 @@ export function PrinterCard({
   onArchive,
   onAddPart,
   onEditPart,
+  onReplacePart,
   onDeletePart
 }: {
   printer: PrinterView
@@ -55,6 +56,7 @@ export function PrinterCard({
   onArchive: () => void
   onAddPart: () => void
   onEditPart: (part: WearPartView) => void
+  onReplacePart: (part: WearPartView) => void
   onDeletePart: (part: WearPartView) => void
 }) {
   const currency = useCurrency()
@@ -153,7 +155,7 @@ export function PrinterCard({
                         "font-semibold text-status-declined"
                     )}
                   >
-                    {formatUsage(part.usedMinutes, part.lifetimeMinutes)}
+                    {formatUsage(part.usedMinutes, part.shownLifetimeMinutes)}
                   </TableCell>
                   <TableCell className="px-2 py-2 text-right whitespace-nowrap">
                     <Button
@@ -164,6 +166,15 @@ export function PrinterCard({
                       onClick={() => onEditPart(part)}
                     >
                       <Pencil className="size-3.75" aria-hidden />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="h-6.5 w-7 p-0"
+                      aria-label={`Noter le remplacement de ${part.name}`}
+                      title="Noter un remplacement"
+                      onClick={() => onReplacePart(part)}
+                    >
+                      <RefreshCw className="size-3.75" aria-hidden />
                     </Button>
                     <Button
                       variant="ghost"

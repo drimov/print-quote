@@ -149,6 +149,87 @@ describe.each(implementations)(
       expect(await run(repository.listWearParts)).toEqual([second])
     })
 
+    it("notes a replacement with the part's hours done, and restarts its counter from 0 h", async () => {
+      await run(repository.addPrinter(voron, [nozzle, bed]))
+      const [first, second] = await run(repository.listWearParts)
+
+      await run(
+        repository.replaceWearPart(first!.id, {
+          replacedOn: "2026-12-09",
+          priceCents: 1200
+        })
+      )
+
+      const replacements = await run(repository.listWearPartReplacements)
+      expect(
+        replacements.map(({ id: _id, ...replacement }) => replacement)
+      ).toEqual([
+        {
+          wearPartId: first!.id,
+          replacedOn: "2026-12-09",
+          priceCents: 1200,
+          usedMinutes: nozzle.usedMinutes
+        }
+      ])
+      expect(await run(repository.listWearParts)).toEqual([
+        { ...first, usedMinutes: 0 },
+        second
+      ])
+    })
+
+    it("lists the replacements in the order they were noted, each with the counter of its time", async () => {
+      await run(repository.addPrinter(voron, [nozzle]))
+      const [part] = await run(repository.listWearParts)
+      await run(
+        repository.replaceWearPart(part!.id, {
+          replacedOn: "2026-12-09",
+          priceCents: 1200
+        })
+      )
+      await run(
+        repository.updateWearPart(part!.id, {
+          ...nozzle,
+          usedMinutes: 300 * 60
+        })
+      )
+
+      await run(
+        repository.replaceWearPart(part!.id, {
+          replacedOn: "2026-12-01",
+          priceCents: 1400
+        })
+      )
+
+      const replacements = await run(repository.listWearPartReplacements)
+      expect(
+        replacements.map(({ replacedOn, priceCents, usedMinutes }) => [
+          replacedOn,
+          priceCents,
+          usedMinutes
+        ])
+      ).toEqual([
+        ["2026-12-09", 1200, nozzle.usedMinutes],
+        ["2026-12-01", 1400, 300 * 60]
+      ])
+      expect(new Set(replacements.map(({ id }) => id)).size).toBe(2)
+    })
+
+    it("removes the replacements of a deleted part only", async () => {
+      await run(repository.addPrinter(voron, [nozzle, bed]))
+      const [first, second] = await run(repository.listWearParts)
+      const fields = { replacedOn: "2026-12-09", priceCents: 1200 }
+      await run(repository.replaceWearPart(first!.id, fields))
+      await run(repository.replaceWearPart(second!.id, fields))
+
+      await run(repository.deleteWearPart(first!.id))
+
+      expect(
+        (await run(repository.listWearPartReplacements)).map(
+          ({ wearPartId }) => wearPartId
+        )
+      ).toEqual([second!.id])
+    })
+
     it("updates the values of one printer only, active", async () => {
       await run(repository.addPrinter(voron, []))
       await run(repository.addPrinter(prusa, []))

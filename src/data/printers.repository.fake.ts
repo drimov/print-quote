@@ -7,10 +7,13 @@ import type * as Real from "@/data/printers.repository"
 let rows: Real.Printer[] = []
 let partRows: Real.WearPart[] = []
 let nextPartId = 1
+let replacementRows: Real.WearPartReplacement[] = []
+let nextReplacementId = 1
 
 export function resetPrintersFake(
   initial: Real.NewPrinter[] = [],
-  initialParts: Real.NewWearPart[] = []
+  initialParts: Real.NewWearPart[] = [],
+  initialReplacements: Real.NewWearPartReplacement[] = []
 ) {
   rows = initial.map((printer, index) => ({
     id: index + 1,
@@ -19,6 +22,11 @@ export function resetPrintersFake(
   }))
   partRows = initialParts.map((part, index) => ({ id: index + 1, ...part }))
   nextPartId = partRows.length + 1
+  replacementRows = initialReplacements.map((replacement, index) => ({
+    id: index + 1,
+    ...replacement
+  }))
+  nextReplacementId = replacementRows.length + 1
 }
 
 export function fakePrinterRows() {
@@ -82,7 +90,35 @@ export const updateWearPart: typeof Real.updateWearPart = (id, fields) =>
     )
   })
 
+// A deleted part takes its replacements with it, as the database cascade.
 export const deleteWearPart: typeof Real.deleteWearPart = (id) =>
   Effect.sync(() => {
     partRows = partRows.filter((row) => row.id !== id)
+    replacementRows = replacementRows.filter((row) => row.wearPartId !== id)
   })
+
+export function fakeReplacementRows() {
+  return replacementRows.map((row) => ({ ...row }))
+}
+
+export const replaceWearPart: typeof Real.replaceWearPart = (
+  wearPartId,
+  fields
+) =>
+  Effect.sync(() => {
+    const part = partRows.find((row) => row.id === wearPartId)
+    if (!part) return
+    replacementRows.push({
+      id: nextReplacementId++,
+      wearPartId,
+      replacedOn: fields.replacedOn,
+      priceCents: fields.priceCents,
+      usedMinutes: part.usedMinutes
+    })
+    partRows = partRows.map((row) =>
+      row.id === wearPartId ? { ...row, usedMinutes: 0 } : row
+    )
+  })
+
+export const listWearPartReplacements: typeof Real.listWearPartReplacements =
+  Effect.sync(() => fakeReplacementRows())

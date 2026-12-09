@@ -1,4 +1,11 @@
-import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core"
+import {
+  boolean,
+  date,
+  integer,
+  pgTable,
+  text,
+  timestamp
+} from "drizzle-orm/pg-core"
 
 // The workshop settings: a single row (id 1). Amounts in cents, durations in
 // minutes. Each group is saved on its own, so its columns stay null until then.
@@ -97,6 +104,20 @@ export const wearParts = pgTable("wear_parts", {
   name: text().notNull(),
   priceCents: integer().notNull(),
   lifetimeMinutes: integer().notNull(),
+  usedMinutes: integer().notNull()
+})
+
+// Each replacement of a wear part: the day and the price paid, in cents, and
+// the part's counter (minutes) when it was replaced, before it restarts from 0.
+// From the second replacement on, that counter is the time printed between two
+// replacements: the part's real lifetime (INTENT.md, Imprimante).
+export const wearPartReplacements = pgTable("wear_part_replacements", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  wearPartId: integer()
+    .notNull()
+    .references(() => wearParts.id, { onDelete: "cascade" }),
+  replacedOn: date({ mode: "string" }).notNull(),
+  priceCents: integer().notNull(),
   usedMinutes: integer().notNull()
 })
 
