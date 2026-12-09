@@ -313,7 +313,9 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     expect(editQuoteLineFn).toHaveBeenCalledWith(number, 1, {
       spoolId: 2,
       printerId: 2,
-      otherCostsCents: 1250
+      otherCostsCents: 1250,
+      quantity: 10,
+      realMarginPercent: 50
     })
     const after = await readQuote()
     expect(after.lines[0]).toMatchObject({
@@ -332,7 +334,9 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
       editQuoteLine(number, 1, {
         spoolId: 2,
         printerId: 1,
-        otherCostsCents: 1250
+        otherCostsCents: 1250,
+        quantity: 10,
+        realMarginPercent: 50
       })
     )
     const quote = await readQuote()
@@ -479,14 +483,107 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     )
   })
 
-  it("shows the quantity and the real margin without saving them", async () => {
+  it("saves another quantity and another real margin, and the line is recalculated", async () => {
+    const before = await readQuote()
+    await renderQuote(before)
+
+    typeIn(piece(), "Quantité", "20")
+    typeIn(piece(), "Marge réelle", "60 %")
+    save(piece())
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Pièce enregistrée.")
+    )
+    expect(editQuoteLineFn).toHaveBeenCalledWith(number, 1, {
+      spoolId: 1,
+      printerId: 1,
+      otherCostsCents: 0,
+      quantity: 20,
+      realMarginPercent: 60
+    })
+    const after = await readQuote()
+    expect(after.lines[0]).toMatchObject({
+      quantity: 20,
+      plates: 5,
+      realMarginPercent: 60
+    })
+    expect(after.lines[0]?.costPriceCents).toBeGreaterThan(
+      before.lines[0]?.costPriceCents ?? 0
+    )
+    expect(after.totalCents).toBeGreaterThan(before.totalCents)
+  })
+
+  it("refuses a quantity outside 1 to 999 or a real margin above 95 %, and sends nothing", async () => {
     await renderQuote()
 
+    typeIn(piece(), "Quantité", "1000")
+    typeIn(piece(), "Marge réelle", "96 %")
+    save(piece())
+    expect(
+      await piece().findByText("La quantité va de 1 à 999, en nombre entier.")
+    ).toBeTruthy()
+    expect(piece().getByText("La marge réelle va de 0 à 95 %.")).toBeTruthy()
+
+    typeIn(piece(), "Quantité", "2,5")
+    typeIn(piece(), "Marge réelle", "beaucoup")
+    save(piece())
+    expect(
+      await piece().findByText("La quantité va de 1 à 999, en nombre entier.")
+    ).toBeTruthy()
+    expect(piece().getByText("La marge réelle va de 0 à 95 %.")).toBeTruthy()
     for (const label of ["Quantité", "Marge réelle"])
       expect(
-        (piece().getByLabelText(label) as HTMLInputElement).readOnly,
+        piece().getByLabelText(label).getAttribute("aria-invalid"),
         label
-      ).toBe(true)
+      ).toBe("true")
+    expect(editQuoteLineFn).not.toHaveBeenCalled()
+  })
+
+  it("saves the quantity of a product's line, its real margin the product's, without a field", async () => {
+    const quote = await readQuote()
+    const line = quote.lines[0]
+    if (!line) throw new Error("No line")
+    await renderQuote({
+      ...quote,
+      lines: [{ ...line, fromProduct: true, laborEditable: false }]
+    })
+
+    expect(
+      (piece().getByLabelText("Marge réelle") as HTMLInputElement).readOnly
+    ).toBe(true)
+    typeIn(piece(), "Quantité", "20")
+    save(piece())
+
+    await waitFor(() =>
+      expect(editQuoteLineFn).toHaveBeenCalledWith(number, 1, {
+        spoolId: 1,
+        printerId: 1,
+        otherCostsCents: 0,
+        quantity: 20,
+        realMarginPercent: 50
+      })
+    )
+  })
+
+  it("shows the error of a quantity changed once the settings changed", async () => {
+    await renderQuote()
+    resetSettingsFake({
+      ...laborRatesExample,
+      laborRateSlicerCents: 9000,
+      ...quoteDefaultsExample,
+      currency: "EUR",
+      timeZone: "Europe/Paris"
+    })
+
+    typeIn(piece(), "Quantité", "20")
+    save(piece())
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        labels.errors.LineSettingsChanged
+      )
+    )
+    expect((await readQuote()).lines[0]?.quantity).toBe(10)
   })
 
   it("saves the labor minutes of a one-off part, and the labor is recalculated", async () => {
@@ -631,9 +728,11 @@ describe("QuoteDetailScreen, editing the client, the subject and the validity of
     expect(
       (details().getByLabelText("Objet") as HTMLInputElement).disabled
     ).toBe(true)
-    expect(
-      (piece().getByLabelText("Autres coûts") as HTMLInputElement).disabled
-    ).toBe(true)
+    for (const label of ["Quantité", "Marge réelle", "Autres coûts"])
+      expect(
+        (piece().getByLabelText(label) as HTMLInputElement).disabled,
+        label
+      ).toBe(true)
     expect(
       (adjustments().getByLabelText("Validité") as HTMLInputElement).disabled
     ).toBe(true)

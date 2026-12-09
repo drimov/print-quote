@@ -18,6 +18,7 @@ import {
   formatWholeNumber,
   formatMinutes,
   parseCents,
+  parsePercent,
   parseWholeNumber
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
@@ -42,7 +43,8 @@ import {
   type QuoteLineChangesFields
 } from "@/services/quotes.validator"
 
-// Saves the spool, the printer and the other costs of a line (editQuoteLineFn).
+// Saves the spool, the printer, the other costs, the quantity and the real
+// margin of a line (editQuoteLineFn).
 export type EditQuoteLine = (
   number: string,
   lineId: number,
@@ -72,12 +74,16 @@ const swatch: Record<CostItem, string> = {
 const minutesText = (minutes: number) =>
   minutes < 60 ? formatWholeNumber(minutes, "min") : formatMinutes(minutes)
 
+const quantityMessage = "La quantité va de 1 à 999, en nombre entier."
+const marginMessage = "La marge réelle va de 0 à 95 %."
+
 const wideField =
   "grid-cols-1 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] md:gap-2"
 
 // Middle column: the picked piece, its cost breakdown and its labor steps. On
-// a draft, its spool, printer and other costs are saved with their button,
-// its minutes with theirs.
+// a draft, its quantity, real margin (a product's stays the product's), spool,
+// printer and other costs are saved with their button, its minutes with
+// theirs.
 export function QuoteLinePanel({
   quoteNumber,
   line,
@@ -98,6 +104,8 @@ export function QuoteLinePanel({
   const [spoolId, setSpoolId] = useState(line.spoolId)
   const [printerId, setPrinterId] = useState(line.printerId)
   const [otherCosts, setOtherCosts] = useState(money(line.otherCostsCents))
+  const [quantity, setQuantity] = useState(String(line.quantity))
+  const [margin, setMargin] = useState(formatPercent(line.realMarginPercent))
   const [errors, setErrors] = useState<
     Partial<Record<keyof QuoteLineChangesFields, string>>
   >({})
@@ -106,16 +114,26 @@ export function QuoteLinePanel({
 
   async function onSave() {
     const otherCostsCents = parseCents(otherCosts, currency)
-    if (otherCostsCents === undefined) {
-      setErrors({
-        otherCostsCents: `Montant invalide, par exemple ${money(1250)}.`
-      })
+    const typedQuantity = parseWholeNumber(quantity, "pièces")
+    const realMarginPercent = line.fromProduct
+      ? line.realMarginPercent
+      : parsePercent(margin)
+    const unreadable: Partial<Record<keyof QuoteLineChangesFields, string>> = {}
+    if (otherCostsCents === undefined)
+      unreadable.otherCostsCents = `Montant invalide, par exemple ${money(1250)}.`
+    if (typedQuantity === undefined) unreadable.quantity = quantityMessage
+    if (realMarginPercent === undefined)
+      unreadable.realMarginPercent = marginMessage
+    if (Object.keys(unreadable).length > 0) {
+      setErrors(unreadable)
       return
     }
     const result = checkQuoteLineChanges({
       spoolId,
       printerId,
-      otherCostsCents
+      otherCostsCents,
+      quantity: typedQuantity,
+      realMarginPercent
     })
     if (!result.ok) {
       setErrors(result.errors)
@@ -149,24 +167,47 @@ export function QuoteLinePanel({
           {line.quantity} × {line.name}
         </h2>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">
-          <QuoteField
-            id="l-qty"
-            label="Quantité"
-            className="grid-cols-[minmax(0,1fr)_80px]"
-          >
-            <FieldInput id="l-qty" value={String(line.quantity)} readOnly />
-          </QuoteField>
-          <QuoteField
-            id="l-margin"
-            label="Marge réelle"
-            className="grid-cols-[minmax(0,1fr)_80px]"
-          >
-            <FieldInput
+          <div className="grid content-start gap-1">
+            <QuoteField
+              id="l-qty"
+              label="Quantité"
+              className="grid-cols-[minmax(0,1fr)_80px]"
+            >
+              <FieldInput
+                id="l-qty"
+                value={quantity}
+                maxLength={20}
+                inputMode="numeric"
+                disabled={!editable}
+                onChange={(event) => setQuantity(event.target.value)}
+                aria-invalid={errors.quantity ? true : undefined}
+                aria-describedby={errors.quantity ? "l-qty-error" : undefined}
+              />
+            </QuoteField>
+            <FieldError id="l-qty" error={errors.quantity} />
+          </div>
+          <div className="grid content-start gap-1">
+            <QuoteField
               id="l-margin"
-              value={formatPercent(line.realMarginPercent)}
-              readOnly
-            />
-          </QuoteField>
+              label="Marge réelle"
+              className="grid-cols-[minmax(0,1fr)_80px]"
+            >
+              {/* A product's real margin is the product's: shown, not typed. */}
+              <FieldInput
+                id="l-margin"
+                value={margin}
+                maxLength={20}
+                readOnly={line.fromProduct}
+                disabled={!editable}
+                onChange={(event) => setMargin(event.target.value)}
+                aria-invalid={errors.realMarginPercent ? true : undefined}
+                aria-describedby={
+                  errors.realMarginPercent ? "l-margin-error" : undefined
+                }
+              />
+            </QuoteField>
+            <FieldError id="l-margin" error={errors.realMarginPercent} />
+          </div>
         </div>
         <div className="flex flex-col gap-2">
           <div className="grid gap-1">

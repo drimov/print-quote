@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
-import { centsOf, createDraftQuote } from "./quotes"
+import { costOf, costRow, createDraftQuote, salePriceOf } from "./quotes"
 
 // The quote is created by the first test and edited by the next ones: they
 // run one after the other. Its amounts depend on the settings other specs
@@ -21,19 +21,8 @@ const details = (page: Page) =>
   page.getByRole("region", { name: "Client et objet du devis" })
 const adjustments = (page: Page) =>
   page.getByRole("region", { name: "Ajustements du devis" })
-// The sale price of the piece, under its label.
-const salePrice = async (page: Page) =>
-  centsOf(
-    (await piece(page)
-      .locator("dl > div")
-      .filter({ has: page.getByText("Prix de vente HT", { exact: true }) })
-      .locator("dd")
-      .textContent()) ?? ""
-  )
-const costRow = (page: Page, label: string) =>
-  page.getByRole("row").filter({ has: page.getByText(label, { exact: true }) })
-const cost = async (page: Page, label: string) =>
-  centsOf((await costRow(page, label).locator("td").last().textContent()) ?? "")
+const salePrice = (page: Page) => salePriceOf(piece(page))
+const cost = costOf
 
 // The time spent on the quote, in minutes: print time + labor, whatever the
 // labor rates of the settings ("8 h 05" → 485).

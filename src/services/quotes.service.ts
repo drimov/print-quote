@@ -861,10 +861,20 @@ const draftLine = (number: string, lineId: number) =>
     )
   })
 
-// Changes the spool, the printer and the other costs of a line of a draft.
-// Another spool or printer prices the whole line again, with the settings of
-// the moment, as when it was created; otherwise the line keeps what it was
-// calculated with (nothing changes without « Recalculer », story 30).
+// The settings changed since the line was calculated (INTENT.md, Cycle de
+// vie): its quantity is changed once the draft is recalculated.
+export class LineSettingsChanged extends Data.TaggedError(
+  "LineSettingsChanged"
+)<{}> {}
+
+// Changes the spool, the printer, the other costs, the quantity and the real
+// margin of a line of a draft. Another spool or printer prices the whole line
+// again, with the settings of the moment, as when it was created. Otherwise
+// the line keeps what it was calculated with (nothing changes without «
+// Recalculer », story 30): another quantity prices it again only while the
+// settings of the moment still give what it kept, else it fails with
+// LineSettingsChanged; the real margin and the other costs are saved alone. A
+// product's line keeps the product's real margin: the screen does not offer it.
 export const editQuoteLine = (
   number: string,
   lineId: number,
@@ -872,10 +882,21 @@ export const editQuoteLine = (
 ) =>
   Effect.gen(function* () {
     const line = yield* draftLine(number, lineId)
-    const repriced =
+    yield* found(
+      line.productId === null ||
+        changes.realMarginPercent === line.realMarginPercent
+        ? line
+        : null,
+      "one-off part"
+    )
+    const sameSetup =
       changes.spoolId === line.spoolId && changes.printerId === line.printerId
-        ? {}
-        : yield* priceLine({ ...line, ...changes })
+    let repriced = {}
+    if (!sameSetup) repriced = yield* priceLine({ ...line, ...changes })
+    else if (changes.quantity !== line.quantity) {
+      if (yield* lineChanged(line)) return yield* new LineSettingsChanged()
+      repriced = yield* repricedLine({ ...line, quantity: changes.quantity })
+    }
     // A product's line stays the product's: its id and minutes are kept.
     const updated = yield* updateQuoteLine(line.id, {
       ...changes,
@@ -1211,20 +1232,24 @@ function settingsChanged(quote: QuoteWithLines) {
   return Effect.gen(function* () {
     if (quote.status !== "draft") return false
     for (const line of quote.lines) {
-      const priced = yield* repricedLine(line).pipe(
-        Effect.catch(() => Effect.succeed(null))
+      const changed = yield* lineChanged(line).pipe(
+        Effect.catch(() => Effect.succeed(false))
       )
-      if (
-        priced &&
-        (Object.keys(priced) as (keyof typeof priced)[]).some(
-          (column) => priced[column] !== line[column]
-        )
-      )
-        return true
+      if (changed) return true
     }
     return false
   })
 }
+
+// Whether a line, priced again now, would change: its rates or amounts
+// differ from what it kept. Fails with the typed error of a line that can no
+// longer be priced.
+const lineChanged = (line: QuoteLine) =>
+  Effect.map(repricedLine(line), (priced) =>
+    (Object.keys(priced) as (keyof typeof priced)[]).some(
+      (column) => priced[column] !== line[column]
+    )
+  )
 
 // Recalculates every line of a draft with the settings of the moment
 // (INTENT.md, Cycle de vie, « Recalculer »): each line keeps its quantity,

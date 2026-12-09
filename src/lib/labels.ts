@@ -59,6 +59,8 @@ export const labels = {
     GcodeTooLarge:
       "Ce fichier dépasse 50 Mo : importez un G-code de 50 Mo au plus.",
     QuoteNotDraft: "Ce devis n’est plus un brouillon : il ne se modifie plus.",
+    LineSettingsChanged:
+      "Les réglages ont changé depuis le calcul de cette pièce : recalculez le devis avant de changer sa quantité.",
     QuoteNotSent: "Ce devis n’est plus envoyé : rechargez la page.",
     MailNotSent:
       "L’email n’est pas parti : le devis reste en brouillon. Vérifiez la connexion au serveur d’envoi, puis réessayez.",
