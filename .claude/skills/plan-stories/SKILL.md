@@ -13,7 +13,7 @@ description: Splits INTENT.md into stories, backed by the mockups, writes them i
 
 ## 2. Propose the split
 
-- One story = one thing the user does end to end, small enough for one agent: a single new entity, one or two screens, about 5 criteria. Beyond that, split it into several stories.
+- One story = one user task, from screen to data, useful on its own; small enough for one agent: a single new entity, one or two screens, about 5 criteria. A "manage X" splits by operation; a path starts with its simplest end-to-end version, then one story per variation.
 - Each story:
   - `## Story N · <title starting with a verb>`;
   - `Depends on: <numbers>`, or `Depends on: —`;
