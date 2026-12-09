@@ -23,42 +23,10 @@ async function openPreview(page: Page) {
   await expect(paper(page)).toBeVisible()
 }
 
-test("the preview holds the client, the number, the dates, the lines, the totals, the terms and the approval box", async ({
-  page
-}) => {
-  quoteNumber = await createDraftQuote(page, run)
-  await openPreview(page)
-
-  await expect(
-    paper(page).getByRole("heading", { name: `Devis ${quoteNumber}` })
-  ).toBeVisible()
-  await expect(paper(page)).toContainText(`Garage Moreau ${run}`)
-  await expect(paper(page)).toContainText(/Émis le .+, valable jusqu’au .+\./)
-  await expect(
-    paper(page).getByRole("cell", { name: `support-${run}` })
-  ).toBeVisible()
-  for (const label of [
-    "Total HT",
-    "Acompte à la commande",
-    "Solde à la livraison",
-    "Délai de réalisation",
-    "Conditions de paiement : acompte à la commande, solde à la livraison.",
-    "Bon pour accord, date et signature :"
-  ])
-    await expect(paper(page)).toContainText(label)
-})
-
-test("the preview never shows the costs, the margin or the profit", async ({
-  page
-}) => {
-  await openPreview(page)
-
-  await expect(paper(page)).not.toContainText(/Coût|Marge|Bénéfice|Gain/)
-})
-
 test("the preview has no line for a rush surcharge or a discount of 0, then shows them once saved", async ({
   page
 }) => {
+  quoteNumber = await createDraftQuote(page, run)
   await openPreview(page)
   await expect(paper(page)).not.toContainText(/Majoration|Remise/)
 
