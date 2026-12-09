@@ -28,8 +28,20 @@ const required = (message: string) => (schema: Schema.String) =>
       message: `${spoolNameMaxLength} caractères au plus.`
     })
   )
-const aboveZero = (message: string) => (schema: Schema.Number) =>
-  schema.check(Schema.isGreaterThan(0, { message }))
+// Largest value of a 32-bit `integer` column.
+const maxInteger = 2147483647
+
+// The color name of a palette swatch: its label, in lower case.
+export function paletteColorName(label: string) {
+  return label.toLocaleLowerCase("fr-FR")
+}
+
+// Replaces the column's own schema, whose bounds carry an English message.
+const aboveZero = (message: string, tooHigh: string) => () =>
+  Schema.Int.check(
+    Schema.isGreaterThan(0, { message }),
+    Schema.isLessThanOrEqualTo(maxInteger, { message: tooHigh })
+  )
 
 // A new spool, from its table (INTENT.md, Bobine): material, brand and color
 // name required, 80 characters at most together; weight and threshold above 0,
@@ -42,14 +54,23 @@ export const spoolSchema = createInsertSchema(spools, {
     schema.check(
       Schema.isPattern(/^#[0-9a-f]{6}$/i, { message: "Couleur invalide." })
     ),
-  netWeightGrams: (schema) =>
+  netWeightGrams: () =>
     Schema.optional(
-      aboveZero("Le poids de filament doit être supérieur à 0.")(schema)
+      aboveZero(
+        "Le poids de filament doit être supérieur à 0.",
+        "Le poids de filament est trop élevé."
+      )()
     ),
-  purchasePriceCents: aboveZero("Le prix d’achat doit être supérieur à 0."),
-  alertThresholdGrams: (schema) =>
+  purchasePriceCents: aboveZero(
+    "Le prix d’achat doit être supérieur à 0.",
+    "Le prix d’achat est trop élevé."
+  ),
+  alertThresholdGrams: () =>
     Schema.optional(
-      aboveZero("Le seuil d’alerte doit être supérieur à 0.")(schema)
+      aboveZero(
+        "Le seuil d’alerte doit être supérieur à 0.",
+        "Le seuil d’alerte est trop élevé."
+      )()
     )
 }).check(
   Schema.makeFilter((spool) =>
