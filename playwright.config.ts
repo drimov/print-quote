@@ -2,11 +2,16 @@ import { existsSync } from "node:fs"
 
 import { defineConfig, devices } from "@playwright/test"
 
-// The e2e tests write to the test database (TEST_DATABASE_URL), never to the development one.
+// The e2e tests write to the test database (TEST_DATABASE_URL), never to the
+// development one.
 if (existsSync(".env.local")) process.loadEnvFile(".env.local")
 const testDatabaseUrl = process.env.TEST_DATABASE_URL
 if (!testDatabaseUrl) throw new Error("TEST_DATABASE_URL is required")
-const testDatabase = { DATABASE_URL: testDatabaseUrl }
+// The emails leave through Mailpit (compose.yml), read back by its API.
+const testEnv = {
+  DATABASE_URL: testDatabaseUrl,
+  SMTP_URL: "smtp://localhost:1025"
+}
 
 const baseURL = "http://localhost:3000"
 const prodURL = "http://localhost:4173"
@@ -46,13 +51,13 @@ export default defineConfig({
     {
       command: "vp dev --port 3000",
       url: baseURL,
-      env: testDatabase,
+      env: testEnv,
       reuseExistingServer: !process.env.CI
     },
     {
       command: "vp build && vp preview --port 4173 --strictPort",
       url: prodURL,
-      env: testDatabase,
+      env: testEnv,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000
     }

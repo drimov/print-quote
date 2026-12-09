@@ -5,8 +5,9 @@ import { Database } from "@/data/database"
 import { quoteDayCounters, quoteLines, quotes } from "@/data/schema"
 
 export type Quote = typeof quotes.$inferSelect
-// A new quote: its rank of the day is given when it is added, its status is a draft.
-export type NewQuote = Omit<Quote, "id" | "dayNumber" | "status">
+// A new quote: its rank of the day is given when it is added, its status is a
+// draft, never sent.
+export type NewQuote = Omit<Quote, "id" | "dayNumber" | "status" | "sentAt">
 export type QuoteLine = typeof quoteLines.$inferSelect
 // A new line, without the quote it is added to.
 export type NewQuoteLine = Omit<QuoteLine, "id" | "quoteId">
@@ -196,3 +197,21 @@ export const listQuotes: Effect.Effect<QuoteWithLines[], never, Database> =
 export const listClientQuotes = (
   clientId: number
 ): Effect.Effect<QuoteWithLines[], never, Database> => latestFirst(clientId)
+
+// Marks a draft sent at this time, in one statement; says whether a quote was
+// updated: a quote that is no longer a draft is kept.
+export const markQuoteSent = (
+  id: number,
+  sentAt: Date
+): Effect.Effect<boolean, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const updated = yield* Effect.promise(() =>
+      db
+        .update(quotes)
+        .set({ status: "sent", sentAt })
+        .where(and(eq(quotes.id, id), eq(quotes.status, "draft")))
+        .returning({ id: quotes.id })
+    )
+    return updated.length > 0
+  })

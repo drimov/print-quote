@@ -16,13 +16,17 @@ import {
   laborRatesExample,
   quoteDefaultsExample
 } from "@/data/__tests__/settings-fixtures"
+import { quoteHeaderExample } from "@/data/__tests__/settings-fixtures"
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
 import {
   resetQuotesFake,
   setFakeQuoteStatus
 } from "@/data/quotes.repository.fake"
-import { resetSettingsFake } from "@/data/settings.repository.fake"
+import {
+  resetSettingsFake,
+  saveQuoteHeader
+} from "@/data/settings.repository.fake"
 import {
   addSlicedFile,
   resetSlicedFilesFake
@@ -30,8 +34,16 @@ import {
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { formatCents } from "@/lib/format"
 import { labels } from "@/lib/labels"
+import {
+  failFakeMails,
+  fakeMailerLayer,
+  fakeSentMails,
+  resetMailerFake
+} from "@/lib/mailer.fake"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+import { sendQuote } from "@/services/quote-email.service"
+import type { QuoteEmailFields } from "@/services/quote-email.validator"
 import { getQuotePdf } from "@/services/quote-pdf.service"
 import {
   adjustQuote,
@@ -199,6 +211,12 @@ const setLineMinutesFn = vi.fn(
     runResultOnFakes(setLineMinutes(quoteNumber, lineId, minutes))
 )
 
+const sendQuoteFn = vi.fn((quoteNumber: string, email: QuoteEmailFields) =>
+  runResultOnFakes(
+    sendQuote(quoteNumber, email).pipe(Effect.provide(fakeMailerLayer))
+  )
+)
+
 const money = (cents: number) => formatCents(cents, "EUR")
 
 async function renderQuote(quote?: QuoteView) {
@@ -212,6 +230,7 @@ async function renderQuote(quote?: QuoteView) {
       editQuote={editQuoteFn}
       editQuoteLine={editQuoteLineFn}
       setLineMinutes={setLineMinutesFn}
+      sendQuote={sendQuoteFn}
     />
   )
 }
@@ -253,7 +272,8 @@ beforeEach(async () => {
     adjustQuoteFn,
     editQuoteFn,
     editQuoteLineFn,
-    setLineMinutesFn
+    setLineMinutesFn,
+    sendQuoteFn
   ])
     fn.mockClear()
   vi.spyOn(toast, "success").mockClear()
@@ -355,6 +375,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
         editQuote={editQuoteFn}
         editQuoteLine={editQuoteLineFn}
         setLineMinutes={setLineMinutesFn}
+        sendQuote={sendQuoteFn}
       />
     )
 
@@ -378,6 +399,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
         editQuote={editQuoteFn}
         editQuoteLine={editQuoteLineFn}
         setLineMinutes={setLineMinutesFn}
+        sendQuote={sendQuoteFn}
       />
     )
 
@@ -407,6 +429,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
             return result
           }}
           setLineMinutes={setLineMinutesFn}
+          sendQuote={sendQuoteFn}
         />
       )
     }
@@ -590,5 +613,123 @@ describe("QuoteDetailScreen, editing the client, the subject and the validity of
     for (const panel of [details(), piece(), labor(), adjustments()])
       expect(panel.queryByRole("button", { name: "Enregistrer" })).toBeNull()
     expect(labor().queryByRole("textbox")).toBeNull()
+  })
+})
+
+describe("QuoteDetailScreen, sending a draft to the client", () => {
+  beforeEach(async () => {
+    resetMailerFake()
+    await run(saveQuoteHeader(quoteHeaderExample))
+  })
+
+  const emailDialog = () => within(screen.getByRole("dialog"))
+
+  async function openEmail() {
+    await renderQuote()
+    fireEvent.click(
+      within(screen.getByRole("complementary")).getByRole("button", {
+        name: "Envoyer au client"
+      })
+    )
+    await screen.findByRole("dialog")
+  }
+
+  const sendButton = () =>
+    emailDialog().getByRole("button", { name: "Envoyer" })
+
+  it("sends the prefilled subject and message, as edited, to the client of the quote", async () => {
+    await openEmail()
+    const to = emailDialog().getByLabelText("À") as HTMLInputElement
+    expect(to.value).toBe("contact@garage-moreau.fr")
+    expect(to.readOnly).toBe(true)
+    expect(
+      (emailDialog().getByLabelText("Objet") as HTMLInputElement).value
+    ).toBe("Devis D-20261209-01 : Supports de téléphone")
+    const message = (
+      emailDialog().getByLabelText("Message") as HTMLTextAreaElement
+    ).value
+    expect(message).toContain(
+      "Vous trouverez ci-joint notre devis pour Supports de téléphone."
+    )
+
+    typeIn(emailDialog(), "Objet", "Votre devis D-20261209-01")
+    typeIn(emailDialog(), "Message", `${message}\nÀ bientôt.`)
+    fireEvent.click(sendButton())
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Devis envoyé à contact@garage-moreau.fr."
+      )
+    )
+    expect(sendQuoteFn).toHaveBeenCalledWith(number, {
+      subject: "Votre devis D-20261209-01",
+      message: `${message}\nÀ bientôt.`
+    })
+    expect(fakeSentMails()).toMatchObject([
+      {
+        from: { address: quoteHeaderExample.senderEmail },
+        to: "contact@garage-moreau.fr",
+        subject: "Votre devis D-20261209-01",
+        attachments: [{ filename: "D-20261209-01.pdf" }]
+      }
+    ])
+    expect((await readQuote()).status).toBe("sent")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+
+  it("keeps the draft and shows the error when the email does not leave, then sends it on a new try", async () => {
+    failFakeMails(true)
+    await openEmail()
+
+    fireEvent.click(sendButton())
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(labels.errors.MailNotSent)
+    )
+    expect((await readQuote()).status).toBe("draft")
+    expect(screen.getByRole("dialog")).toBeTruthy()
+
+    failFakeMails(false)
+    fireEvent.click(sendButton())
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Devis envoyé à contact@garage-moreau.fr."
+      )
+    )
+    expect((await readQuote()).status).toBe("sent")
+    expect(fakeSentMails()).toHaveLength(1)
+  })
+
+  it("asks for the sender address when the settings have none", async () => {
+    await run(saveQuoteHeader({ ...quoteHeaderExample, senderEmail: null }))
+    await openEmail()
+
+    fireEvent.click(sendButton())
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(labels.errors.MissingSenderEmail)
+    )
+    expect((await readQuote()).status).toBe("draft")
+  })
+
+  it("refuses an empty subject or message before sending", async () => {
+    await openEmail()
+
+    typeIn(emailDialog(), "Objet", " ")
+    typeIn(emailDialog(), "Message", "")
+    fireEvent.click(sendButton())
+
+    expect(
+      await emailDialog().findByText(
+        "L’objet est obligatoire, 200 caractères au plus."
+      )
+    ).toBeTruthy()
+    expect(
+      emailDialog().getByText(
+        "Le message est obligatoire, 2 000 caractères au plus."
+      )
+    ).toBeTruthy()
+    expect(sendQuoteFn).not.toHaveBeenCalled()
   })
 })

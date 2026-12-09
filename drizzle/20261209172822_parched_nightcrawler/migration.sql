@@ -1,0 +1,1 @@
+ALTER TABLE "quotes" ADD COLUMN "sentAt" timestamp with time zone;

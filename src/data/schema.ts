@@ -222,7 +222,7 @@ export type QuoteStatus =
 // zone of the settings, and its rank that day (INTENT.md, Devis). Validity,
 // deposit, lead time and minimum price are taken from the settings when it is
 // created; rush surcharge and discount start at 0. Percentages are whole, the
-// minimum price in cents. The subject's 80 characters and the ranges of the
+// minimum price in cents. A sent quote keeps the moment its email left. The subject's 80 characters and the ranges of the
 // adjustments are checked by the form schemas.
 export const quotes = pgTable(
   "quotes",
@@ -240,7 +240,9 @@ export const quotes = pgTable(
     leadTimeBusinessDays: integer().notNull(),
     rushSurchargePercent: integer().notNull().default(0),
     discountPercent: integer().notNull().default(0),
-    minimumPriceCents: integer().notNull().default(0)
+    minimumPriceCents: integer().notNull().default(0),
+    // When its email left; null while it was never sent.
+    sentAt: timestamp({ withTimezone: true })
   },
   (table) => [unique().on(table.issuedOn, table.dayNumber)]
 )

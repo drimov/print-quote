@@ -59,6 +59,10 @@ export const labels = {
     GcodeTooLarge:
       "Ce fichier dépasse 50 Mo : importez un G-code de 50 Mo au plus.",
     QuoteNotDraft: "Ce devis n’est plus un brouillon : il ne se modifie plus.",
+    MailNotSent:
+      "L’email n’est pas parti : le devis reste en brouillon. Vérifiez la connexion au serveur d’envoi, puis réessayez.",
+    MissingSenderEmail:
+      "Aucune adresse d’envoi : renseignez l’email d’envoi dans les réglages (En-tête du devis PDF).",
     UnreadableGcode:
       "Ce fichier n’est pas un G-code d’OrcaSlicer lisible : exportez-le à nouveau depuis OrcaSlicer."
   },

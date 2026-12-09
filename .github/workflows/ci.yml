@@ -48,6 +48,12 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U ci" --health-interval 2s --health-retries 15
+      # Catches the emails the app sends; the e2e tests read them by its API.
+      mailpit:
+        image: axllent/mailpit
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       DATABASE_URL: postgres://ci:ci@localhost:5432/print_quote_test
       TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/print_quote_test

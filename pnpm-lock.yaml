@@ -242,6 +242,9 @@ importers:
       nitro:
         specifier: 3.0.261103-rc
         version: 3.0.261103-rc
+      nodemailer:
+        specifier: 10.6.4
+        version: 10.6.4
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -2891,6 +2894,10 @@ packages:
               libc: musl
     version: 26.14.0
     hasBin: true
+
+  nodemailer@10.6.4:
+    resolution: {integrity: sha512-uyC6SAynzDI8ANWhtOHb0crABGYgcCGXDLaavYYIH/NqL8upzRfAL/SW8LXPPx93JVFAqKMV6TFTPTc1HfRvxQ==}
+    engines: {node: '>=20.0.0'}
 
   normalize-svg-path@1.1.0:
     resolution: {integrity: sha512-r9KHKG2UUeB5LoTouwDzBy2VxXlHsiM6fyLQvnJa0S5hrhzqElH/CH7TUGhT1fVvIYBIKf3OpY4YJ4CK+iaqHg==}
@@ -5694,6 +5701,8 @@ snapshots:
   node-releases@2.0.67: {}
 
   node@runtime:26.14.0: {}
+
+  nodemailer@10.6.4: {}
 
   normalize-svg-path@1.1.0:
     dependencies:

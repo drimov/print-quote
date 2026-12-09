@@ -28,7 +28,8 @@ import {
 } from "@/routes/quotes/-components/quote-adjustments-panel"
 import {
   EmailDialog,
-  PdfDialog
+  PdfDialog,
+  type SendQuote
 } from "@/routes/quotes/-components/quote-detail-dialogs"
 import {
   QuoteDetailsPanel,
@@ -95,7 +96,8 @@ export function QuoteDetailScreen({
   adjustQuote,
   editQuote,
   editQuoteLine,
-  setLineMinutes
+  setLineMinutes,
+  sendQuote
 }: {
   quote: QuoteView
   // What the PDF shows, prepared by the server without any cost.
@@ -105,6 +107,7 @@ export function QuoteDetailScreen({
   editQuote: EditQuote
   editQuoteLine: EditQuoteLine
   setLineMinutes: SetLineMinutes
+  sendQuote: SendQuote
 }) {
   const currency = useCurrency()
   const money = (cents: number) => formatCents(cents, currency)
@@ -369,7 +372,14 @@ export function QuoteDetailScreen({
         </section>
       )}
 
-      <EmailDialog quote={quote} open={dialog === "email"} onClose={close} />
+      <EmailDialog
+        // Prefilled again once the subject or the validity changed.
+        key={`${quote.subject} ${quote.validUntil}`}
+        quote={quote}
+        open={dialog === "email"}
+        onClose={close}
+        sendQuote={sendQuote}
+      />
       <PdfDialog
         quoteNumber={quote.quoteNumber}
         pdf={pdf}

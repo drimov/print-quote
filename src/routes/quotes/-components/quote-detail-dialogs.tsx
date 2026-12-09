@@ -1,3 +1,7 @@
+import { useRouter } from "@tanstack/react-router"
+import { useState } from "react"
+import { toast } from "sonner"
+
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -17,9 +21,22 @@ import {
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { formatDay } from "@/lib/format"
-import { FieldInput, QuoteField } from "@/routes/quotes/-components/quote-field"
+import { labels } from "@/lib/labels"
+import { unexpectedError } from "@/lib/messages"
+import {
+  FieldError,
+  FieldInput,
+  QuoteField
+} from "@/routes/quotes/-components/quote-field"
+import {
+  checkQuoteEmail,
+  EMAIL_MESSAGE_MAX_LENGTH,
+  EMAIL_SUBJECT_MAX_LENGTH,
+  type QuoteEmailFields
+} from "@/services/quote-email.validator"
 import type { QuotePdf } from "@/services/quote-pdf.service"
 import type { QuoteView } from "@/services/quotes.service"
+import type { Result } from "@/services/result"
 
 type DialogProps = {
   quote: QuoteView
@@ -31,10 +48,57 @@ const dialogPanel =
   "flex flex-col gap-2.5 rounded-lg bg-card p-5 ring-border sm:max-w-[520px]"
 const dialogTitle = "font-heading text-xl font-bold leading-tight"
 
-// The email of the quote, prefilled; sending it comes with story 25.
-export function EmailDialog({ quote, open, onClose }: DialogProps) {
+// Sends the email of a draft (sendQuoteFn): where it went, or the tag of its
+// error.
+export type SendQuote = (
+  number: string,
+  email: QuoteEmailFields
+) => Promise<Result<{ to: string }, keyof typeof labels.errors>>
+
+// The email of the quote to its client, with its subject and message
+// prefilled and editable, and its PDF attached. A failed email keeps the
+// dialog open, to try again.
+export function EmailDialog({
+  quote,
+  open,
+  onClose,
+  sendQuote
+}: DialogProps & { sendQuote: SendQuote }) {
   const stacked = "grid-cols-[60px_minmax(0,1fr)] gap-2"
-  const body = `Bonjour,\n\nVous trouverez ci-joint notre devis pour ${quote.subject}. Il est valable jusqu’au ${formatDay(quote.validUntil)}. Pour l’accepter, renvoyez-le daté et signé.\n\nBien à vous,`
+  const router = useRouter()
+  const [subject, setSubject] = useState(
+    `Devis ${quote.quoteNumber} : ${quote.subject}`
+  )
+  const [message, setMessage] = useState(
+    `Bonjour,\n\nVous trouverez ci-joint notre devis pour ${quote.subject}. Il est valable jusqu’au ${formatDay(quote.validUntil)}. Pour l’accepter, renvoyez-le daté et signé.\n\nBien à vous,`
+  )
+  const [errors, setErrors] = useState<
+    Partial<Record<keyof QuoteEmailFields, string>>
+  >({})
+  const [sending, setSending] = useState(false)
+
+  async function onSend() {
+    const result = checkQuoteEmail({ subject, message })
+    if (!result.ok) {
+      setErrors(result.errors)
+      return
+    }
+    setErrors({})
+    setSending(true)
+    try {
+      const sent = await sendQuote(quote.quoteNumber, result.value)
+      if (sent.ok) {
+        toast.success(`Devis envoyé à ${sent.value.to}.`)
+        onClose()
+      } else toast.error(labels.errors[sent.error])
+      await router.invalidate()
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setSending(false)
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className={dialogPanel}>
@@ -44,25 +108,38 @@ export function EmailDialog({ quote, open, onClose }: DialogProps) {
         <QuoteField id="m-to" label="À" className={stacked}>
           <FieldInput
             id="m-to"
-            defaultValue={quote.clientEmail}
+            value={quote.clientEmail}
+            readOnly
             className="font-normal"
           />
         </QuoteField>
-        <QuoteField id="m-sub" label="Objet" className={stacked}>
-          <FieldInput
-            id="m-sub"
-            defaultValue={`Devis ${quote.quoteNumber} : ${quote.subject}`}
-            className="font-normal"
-          />
-        </QuoteField>
+        <div className="grid gap-1">
+          <QuoteField id="m-sub" label="Objet" className={stacked}>
+            <FieldInput
+              id="m-sub"
+              value={subject}
+              maxLength={EMAIL_SUBJECT_MAX_LENGTH}
+              onChange={(event) => setSubject(event.target.value)}
+              aria-invalid={errors.subject ? true : undefined}
+              aria-describedby={errors.subject ? "m-sub-error" : undefined}
+              className="font-normal"
+            />
+          </QuoteField>
+          <FieldError id="m-sub" error={errors.subject} />
+        </div>
         <Label htmlFor="m-body" className="font-normal text-muted-foreground">
           Message
         </Label>
         <Textarea
           id="m-body"
-          defaultValue={body}
+          value={message}
+          maxLength={EMAIL_MESSAGE_MAX_LENGTH}
+          onChange={(event) => setMessage(event.target.value)}
+          aria-invalid={errors.message ? true : undefined}
+          aria-describedby={errors.message ? "m-body-error" : undefined}
           className="field-sizing-fixed h-29 resize-y bg-card leading-normal"
         />
+        <FieldError id="m-body" error={errors.message} />
         <Badge variant="outline" className="h-6.5 text-muted-foreground">
           {quote.quoteNumber}.pdf joint
         </Badge>
@@ -70,7 +147,7 @@ export function EmailDialog({ quote, open, onClose }: DialogProps) {
           <DialogClose render={<Button variant="ghost" size="lg" />}>
             Annuler
           </DialogClose>
-          <Button size="lg" onClick={onClose}>
+          <Button size="lg" disabled={sending} onClick={() => void onSend()}>
             Envoyer
           </Button>
         </div>
