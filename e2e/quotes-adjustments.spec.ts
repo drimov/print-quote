@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { openPage, summary } from "./helpers"
 import { centsOf, createDraftQuote } from "./quotes"
 
 // The quote is created by the first test and adjusted by the next ones: they
@@ -15,7 +15,6 @@ let adjustedTotal = ""
 
 const panel = (page: Page) =>
   page.getByRole("region", { name: "Ajustements du devis" })
-const summary = (page: Page) => page.getByRole("complementary")
 // The total HT of the summary column, under its label.
 const total = (page: Page) =>
   summary(page)

@@ -23,7 +23,10 @@ import {
 
 vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
 
-import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+import {
+  runOnFakes as run,
+  runResultOnFakes as runResult
+} from "@/services/__tests__/run-on-fakes"
 
 const petg = {
   material: "PETG",
@@ -222,7 +225,9 @@ describe("listSpools after a weighing", () => {
 describe("updateSpool", () => {
   it("recalculates the price per kg from the new price", async () => {
     await run(addSpool(petg))
-    await run(updateSpool(1, { ...petg, purchasePriceCents: 3499 }))
+    expect(
+      await runResult(updateSpool(1, { ...petg, purchasePriceCents: 3499 }))
+    ).toEqual({ ok: true, value: undefined })
     const [spool] = await run(listSpools)
     expect(spool).toMatchObject({
       purchasePriceCents: 3499,
@@ -235,12 +240,27 @@ describe("updateSpool", () => {
       addSpool({ ...petg, netWeightGrams: 750, alertThresholdGrams: 100 })
     )
     const { material, brand, colorName, color, purchasePriceCents } = petg
-    await run(
+    await runResult(
       updateSpool(1, { material, brand, colorName, color, purchasePriceCents })
     )
     expect(fakeSpoolRows()).toEqual([
       { id: 1, ...petg, densityThousandths: null, archivedAt: null }
     ])
+  })
+})
+
+describe("updateSpool of a spool out of the stock", () => {
+  it("refuses an archived spool and leaves it unchanged", async () => {
+    await run(addSpool(petg))
+    await run(archiveSpool(1))
+    expect(
+      await runResult(updateSpool(1, { ...petg, purchasePriceCents: 3499 }))
+    ).toEqual({ ok: false, error: "ArchivedSpool" })
+    expect(fakeSpoolRows()[0]?.purchasePriceCents).toBe(2999)
+  })
+
+  it("dies on an unknown spool: the screen never sends one", async () => {
+    await expect(runResult(updateSpool(9, petg))).rejects.toThrow("No spool 9")
   })
 })
 
@@ -306,6 +326,20 @@ describe("archiveSpool", () => {
     await archiveOnDecember2(1)
     const [archived] = await run(listArchivedSpools)
     expect(archived?.empty).toBe(true)
+  })
+})
+
+describe("archiveSpool of an unknown spool", () => {
+  it("dies: the screen never sends one", async () => {
+    await run(addSpool(petg))
+    await expect(run(archiveSpool(9))).rejects.toThrow("No spool 9")
+    expect(fakeSpoolRows()[0]?.archivedAt).toBeNull()
+  })
+})
+
+describe("restoreSpool of an unknown spool", () => {
+  it("dies: the screen never sends one", async () => {
+    await expect(run(restoreSpool(9))).rejects.toThrow("No spool 9")
   })
 })
 
