@@ -9,6 +9,8 @@ import {
   fakeSlicedFileRows,
   resetSlicedFilesFake
 } from "@/data/sliced-file.repository.fake"
+import type { Spool } from "@/data/spool.repository"
+import { fakeSpoolRows, resetSpoolsFake } from "@/data/spool.repository.fake"
 import {
   fileOfSize,
   gcodeFile,
@@ -16,12 +18,16 @@ import {
   sampleValues
 } from "@/services/__tests__/gcode-fixtures"
 import {
+  addSpoolFromSlicedFile,
+  filamentHundredthsGrams,
   GcodeTooLarge,
   importSlicedFile,
+  matchSpool,
   readGcode,
   UnreadableGcode
 } from "@/services/sliced-file.service"
 import { gcodeMaxBytes } from "@/services/sliced-file.validator"
+import { listSpools } from "@/services/spool.service"
 
 vi.mock(
   "@/data/printers.repository",
@@ -31,6 +37,7 @@ vi.mock(
   "@/data/sliced-file.repository",
   () => import("@/data/sliced-file.repository.fake")
 )
+vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
 
 import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
 
@@ -47,7 +54,40 @@ const printer = (model: string) => ({
 beforeEach(() => {
   resetPrintersFake()
   resetSlicedFilesFake()
+  resetSpoolsFake()
 })
+
+// A spool of the stock: 1 000 g, no density of its own unless given.
+const spoolRow = (
+  id: number,
+  material: string,
+  brand: string,
+  colorName: string,
+  color: string,
+  more: Partial<Spool> = {}
+): Spool => ({
+  id,
+  material,
+  brand,
+  colorName,
+  color,
+  netWeightGrams: 1000,
+  purchasePriceCents: 2999,
+  alertThresholdGrams: 150,
+  densityThousandths: null,
+  archivedAt: null,
+  ...more
+})
+
+// The sample G-code as kept: PETG Prusament #F2701D, 2 copies, 8,93 cm³ at
+// 1,27 g/cm³ = 11,34 g.
+const sliced = { id: 1, ...sampleValues }
+
+// The spools in stock, as the service lists them.
+async function stockOf(rows: Spool[]) {
+  resetSpoolsFake(rows)
+  return run(listSpools)
+}
 
 const read = (text: string, fileName = "phone-stand.gcode") =>
   Effect.runSync(Effect.result(readGcode(fileName, text)))
@@ -339,5 +379,246 @@ describe("importSlicedFile", () => {
 
     expect(error).toBeInstanceOf(UnreadableGcode)
     expect(fakeSlicedFileRows()).toEqual([])
+  })
+})
+
+describe("filamentHundredthsGrams", () => {
+  it("keeps the slicer's weight for a spool without a density or with the profile's", () => {
+    expect(filamentHundredthsGrams(sliced, null)).toBe(1134)
+    expect(filamentHundredthsGrams(sliced, 1270)).toBe(1134)
+  })
+
+  it("recalculates the weight from the volume for a spool of another density", () => {
+    expect(filamentHundredthsGrams(sliced, 1240)).toBe(1107)
+    expect(
+      filamentHundredthsGrams(
+        { ...sliced, filamentHundredthsGrams: 982, densityThousandths: 1100 },
+        1270
+      )
+    ).toBe(1134)
+  })
+})
+
+describe("matchSpool", () => {
+  it("chooses the spool of the same material, brand and color code", async () => {
+    const stock = await stockOf([
+      spoolRow(1, "PETG", "Prusament", "noir", "#2b2b33"),
+      spoolRow(2, " petg ", "PRUSAMENT", "orange", "#f2701d")
+    ])
+
+    expect(matchSpool(sliced, stock, 1)).toEqual({
+      status: "recognized",
+      spool: {
+        id: 2,
+        name: " petg  PRUSAMENT orange",
+        color: "#f2701d",
+        filamentHundredthsGrams: 1134,
+        recalculated: false,
+        shortage: null
+      }
+    })
+  })
+
+  it("chooses the last added of several spools of the same reference", async () => {
+    const stock = await stockOf([
+      spoolRow(1, "PETG", "Prusament", "orange", "#F2701D"),
+      spoolRow(2, "PETG", "Prusament", "orange", "#F2701D")
+    ])
+
+    expect(matchSpool(sliced, stock, 1)).toMatchObject({
+      status: "recognized",
+      spool: { id: 2 }
+    })
+  })
+
+  it("lets the spool be chosen among those of the same material and brand in another color", async () => {
+    const stock = await stockOf([
+      spoolRow(1, "PETG", "Prusament", "noir", "#2b2b33"),
+      spoolRow(2, "PLA", "Prusament", "orange", "#f2701d"),
+      spoolRow(3, "PETG", "Sunlu", "orange", "#f2701d"),
+      spoolRow(4, "PETG", "Prusament", "bleu", "#1e66d0")
+    ])
+
+    const match = matchSpool(sliced, stock, 1)
+
+    expect(match).toEqual({
+      status: "choose",
+      spools: [
+        {
+          id: 4,
+          name: "PETG Prusament bleu",
+          color: "#1e66d0",
+          filamentHundredthsGrams: 1134,
+          recalculated: false,
+          shortage: null
+        },
+        {
+          id: 1,
+          name: "PETG Prusament noir",
+          color: "#2b2b33",
+          filamentHundredthsGrams: 1134,
+          recalculated: false,
+          shortage: null
+        }
+      ]
+    })
+  })
+
+  it("finds no spool without one of the same material and brand", async () => {
+    expect(matchSpool(sliced, await stockOf([]), 1)).toEqual({
+      status: "unknown"
+    })
+    const stock = await stockOf([
+      spoolRow(1, "PLA", "Prusament", "orange", "#f2701d"),
+      spoolRow(2, "PETG", "Sunlu", "orange", "#f2701d")
+    ])
+    expect(matchSpool(sliced, stock, 1)).toEqual({ status: "unknown" })
+  })
+
+  it("flags a spool whose stock is short for the quantity: one part's weight times the quantity", async () => {
+    // One part: 11,34 g / 2 copies = 5,67 g.
+    const short = await stockOf([
+      spoolRow(1, "PETG", "Prusament", "orange", "#f2701d", {
+        netWeightGrams: 5
+      })
+    ])
+    expect(matchSpool(sliced, short, 1)).toMatchObject({
+      spool: { shortage: { neededHundredthsGrams: 567, remainingGrams: 5 } }
+    })
+
+    const enough = await stockOf([
+      spoolRow(1, "PETG", "Prusament", "orange", "#f2701d", {
+        netWeightGrams: 6
+      })
+    ])
+    expect(matchSpool(sliced, enough, 1)).toMatchObject({
+      spool: { shortage: null }
+    })
+    expect(matchSpool(sliced, enough, 4)).toMatchObject({
+      spool: { shortage: { neededHundredthsGrams: 2268, remainingGrams: 6 } }
+    })
+  })
+
+  it("finds the stock enough when it holds exactly what is needed", async () => {
+    const stock = await stockOf([
+      spoolRow(1, "PETG", "Prusament", "orange", "#f2701d", {
+        netWeightGrams: 5
+      })
+    ])
+    const fivegrams = { ...sliced, copies: 1, filamentHundredthsGrams: 500 }
+
+    expect(matchSpool(fivegrams, stock, 1)).toMatchObject({
+      spool: { shortage: null }
+    })
+  })
+
+  it("gives the weight recalculated from the volume for a spool of another density", async () => {
+    const stock = await stockOf([
+      spoolRow(1, "PETG", "Prusament", "orange", "#f2701d", {
+        densityThousandths: 1100,
+        netWeightGrams: 4
+      })
+    ])
+
+    expect(matchSpool(sliced, stock, 1)).toMatchObject({
+      spool: {
+        filamentHundredthsGrams: 982,
+        recalculated: true,
+        shortage: { neededHundredthsGrams: 491, remainingGrams: 4 }
+      }
+    })
+  })
+})
+
+describe("importSlicedFile and the spool", () => {
+  it("recognizes the spool of the G-code's filament profile in the stock", async () => {
+    resetSpoolsFake([spoolRow(1, "PETG", "Prusament", "orange", "#f2701d")])
+
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    expect(view.spool).toMatchObject({
+      status: "recognized",
+      spool: { id: 1, name: "PETG Prusament orange" }
+    })
+  })
+
+  it("never recognizes an archived spool", async () => {
+    resetSpoolsFake([
+      spoolRow(1, "PETG", "Prusament", "orange", "#f2701d", {
+        archivedAt: new Date("2026-12-01T10:00:00Z")
+      })
+    ])
+
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    expect(view.spool).toEqual({ status: "unknown" })
+  })
+})
+
+describe("addSpoolFromSlicedFile", () => {
+  const typed = {
+    material: "PETG",
+    brand: "Prusament",
+    colorName: "orange vif",
+    color: "#f2701d",
+    purchasePriceCents: 2999
+  }
+
+  it("adds the spool with the density of the G-code's profile, then recognizes it", async () => {
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    const match = await run(addSpoolFromSlicedFile(view.id, typed))
+
+    expect(fakeSpoolRows()).toEqual([
+      {
+        id: 1,
+        ...typed,
+        netWeightGrams: 1000,
+        alertThresholdGrams: 150,
+        densityThousandths: 1270,
+        archivedAt: null
+      }
+    ])
+    expect(match).toEqual({
+      status: "recognized",
+      spool: {
+        id: 1,
+        name: "PETG Prusament orange vif",
+        color: "#f2701d",
+        filamentHundredthsGrams: 1134,
+        recalculated: false,
+        shortage: null
+      }
+    })
+  })
+
+  it("lets the next G-code with the same values find the spool created", async () => {
+    const first = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+    await run(addSpoolFromSlicedFile(first.id, typed))
+
+    const next = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    expect(next.spool).toMatchObject({
+      status: "recognized",
+      spool: { id: 1, name: "PETG Prusament orange vif" }
+    })
+  })
+
+  it("leaves a spool created in another color to choose", async () => {
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    const match = await run(
+      addSpoolFromSlicedFile(view.id, { ...typed, color: "#1e66d0" })
+    )
+
+    expect(match).toMatchObject({
+      status: "choose",
+      spools: [{ id: 1, color: "#1e66d0" }]
+    })
+  })
+
+  it("fails, adding nothing, for a sliced file that does not exist", async () => {
+    await expect(run(addSpoolFromSlicedFile(99, typed))).rejects.toThrow()
+    expect(fakeSpoolRows()).toEqual([])
   })
 })
