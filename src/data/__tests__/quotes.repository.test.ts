@@ -22,6 +22,7 @@ import {
   spools
 } from "@/data/schema"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+import { jpegLogoBytes, pngLogoBytes } from "@/services/__tests__/logo-fixtures"
 
 // The test database (TEST_DATABASE_URL), migrated once; the quotes are emptied
 // before each test. A quote needs a client, and its line a sliced file, a
@@ -420,7 +421,7 @@ describe.each(implementations)(
       const sentAt = new Date("2026-12-10T08:30:00Z")
 
       expect(
-        await run(repository.markQuoteSent(draft.id, sentAt, pdfHeader))
+        await run(repository.markQuoteSent(draft.id, sentAt, pdfHeader, null))
       ).toBe(true)
       expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
         status: "sent",
@@ -430,16 +431,90 @@ describe.each(implementations)(
 
       expect(
         await run(
-          repository.markQuoteSent(draft.id, new Date("2026-12-11T08:30:00Z"), {
-            ...pdfHeader,
-            legalNotice: null
-          })
+          repository.markQuoteSent(
+            draft.id,
+            new Date("2026-12-11T08:30:00Z"),
+            { ...pdfHeader, legalNotice: null },
+            null
+          )
         )
       ).toBe(false)
       expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
         sentAt,
         sentPdfHeader: pdfHeader
       })
+    })
+
+    it("keeps the logo of the PDF sent with the quote, apart from the quote it reads", async () => {
+      const png = { bytes: pngLogoBytes, mimeType: "image/png" }
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const draft = await run(repository.getQuote("2026-12-09", 1))
+      const other = await run(repository.getQuote("2026-12-09", 2))
+      if (!draft || !other) throw new Error("The quotes were not added")
+      expect(await run(repository.getSentLogo(draft.id))).toBeUndefined()
+
+      await run(
+        repository.markQuoteSent(
+          draft.id,
+          new Date("2026-12-10T08:30:00Z"),
+          pdfHeader,
+          png
+        )
+      )
+      // A quote no longer a draft keeps the logo it was sent with.
+      await run(
+        repository.markQuoteSent(
+          draft.id,
+          new Date("2026-12-11T08:30:00Z"),
+          pdfHeader,
+          { bytes: jpegLogoBytes, mimeType: "image/jpeg" }
+        )
+      )
+      await run(
+        repository.markQuoteSent(
+          other.id,
+          new Date("2026-12-10T08:30:00Z"),
+          pdfHeader,
+          null
+        )
+      )
+
+      expect(await run(repository.getSentLogo(draft.id))).toEqual(png)
+      expect(await run(repository.getSentLogo(other.id))).toBeUndefined()
+      // The quote read for the screens never carries the logo's bytes.
+      const sent = await run(repository.getQuote("2026-12-09", 1))
+      expect(sent).not.toHaveProperty("sentLogo")
+      expect((await run(repository.listQuotes))[0]).not.toHaveProperty(
+        "sentLogo"
+      )
+    })
+
+    it("keeps no sent logo on the draft copy of a modified quote", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const sent = await run(repository.getQuote("2026-12-09", 1))
+      if (!sent) throw new Error("The quote was not added")
+      await run(
+        repository.markQuoteSent(
+          sent.id,
+          new Date("2026-12-09T10:00:00Z"),
+          pdfHeader,
+          { bytes: pngLogoBytes, mimeType: "image/png" }
+        )
+      )
+
+      await run(
+        repository.replaceSentQuote(
+          sent.id,
+          "2026-12-10",
+          new Date("2026-12-10T08:30:00Z")
+        )
+      )
+
+      const copy = await run(repository.getQuote("2026-12-10", 1))
+      if (!copy) throw new Error("The quote was not copied")
+      expect(await run(repository.getSentLogo(copy.id))).toBeUndefined()
+      expect(await run(repository.getSentLogo(sent.id))).toBeDefined()
     })
 
     it("marks a sent quote accepted or declined at its moment, a sent one only, and says whether it did", async () => {
@@ -658,7 +733,7 @@ describe.each(implementations)(
         })
       )
       const sentAt = new Date("2026-12-09T10:00:00Z")
-      await run(repository.markQuoteSent(sent.id, sentAt, pdfHeader))
+      await run(repository.markQuoteSent(sent.id, sentAt, pdfHeader, null))
       const before = await run(repository.getQuote("2026-12-09", 1))
       if (!before) throw new Error("The quote was not sent")
       await run(repository.addQuote(quote("2026-12-10"), line()))

@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -117,7 +117,8 @@ export function SettingsGroupPanel<V extends Record<string, unknown>>({
   save,
   savedMessage,
   note,
-  stacked = false
+  stacked = false,
+  children
 }: {
   title: string
   sections: GroupSection<V>[]
@@ -130,6 +131,8 @@ export function SettingsGroupPanel<V extends Record<string, unknown>>({
   note?: string
   // Labels above the fields (the PDF header) instead of on their left.
   stacked?: boolean
+  // Shown after the fields, saved on its own (the logo of the PDF header).
+  children?: ReactNode
 }) {
   const currency = useCurrency()
   const fields = sections.flatMap((section) => section.fields)
@@ -274,6 +277,7 @@ export function SettingsGroupPanel<V extends Record<string, unknown>>({
           })}
         </Fragment>
       ))}
+      {children}
       {note && <p className="border-t pt-1.5 text-[13px]">{note}</p>}
       <Button
         variant="outline"

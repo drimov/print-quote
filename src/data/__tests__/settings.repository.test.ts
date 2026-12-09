@@ -12,6 +12,7 @@ import {
 import { Database, openDatabase, type Db } from "@/data/database"
 import * as Real from "@/data/settings.repository"
 import * as Fake from "@/data/settings.repository.fake"
+import { jpegLogoBytes, pngLogoBytes } from "@/services/__tests__/logo-fixtures"
 
 import {
   currencyAndTimeZoneExample,
@@ -216,7 +217,7 @@ describe.each(implementations)(
       await run(
         repository.saveQuoteHeader({
           ...quoteHeaderExample,
-          companyLogo: null
+          companyPhone: null
         })
       )
       await run(
@@ -226,7 +227,7 @@ describe.each(implementations)(
         })
       )
       const saved = await run(repository.getQuoteSettings)
-      expect(saved?.companyLogo).toBeNull()
+      expect(saved?.companyPhone).toBeNull()
       expect(saved?.legalNotice).toBeNull()
     })
 
@@ -290,6 +291,39 @@ describe.each(implementations)(
         })
       )
       expect(await run(repository.getQuoteSettings)).toEqual(expected)
+    })
+
+    it("has no logo before the first save", async () => {
+      expect(await run(repository.getCompanyLogo)).toBeUndefined()
+      await run(repository.saveQuoteHeader(quoteHeaderExample))
+      expect(await run(repository.getCompanyLogo)).toBeUndefined()
+    })
+
+    it("saves the logo with its type, replaces it, then removes it", async () => {
+      const png = { bytes: pngLogoBytes, mimeType: "image/png" }
+      const jpeg = { bytes: jpegLogoBytes, mimeType: "image/jpeg" }
+
+      await run(repository.saveCompanyLogo(png))
+      expect(await run(repository.getCompanyLogo)).toEqual(png)
+
+      await run(repository.saveCompanyLogo(jpeg))
+      expect(await run(repository.getCompanyLogo)).toEqual(jpeg)
+
+      await run(repository.removeCompanyLogo)
+      expect(await run(repository.getCompanyLogo)).toBeUndefined()
+    })
+
+    it("keeps the logo and the header apart", async () => {
+      const png = { bytes: pngLogoBytes, mimeType: "image/png" }
+      await run(repository.saveQuoteHeader(quoteHeaderExample))
+      await run(repository.saveCompanyLogo(png))
+      await run(
+        repository.saveQuoteHeader({ ...quoteHeaderExample, companyName: "B" })
+      )
+
+      expect(await run(repository.getCompanyLogo)).toEqual(png)
+      await run(repository.removeCompanyLogo)
+      expect((await run(repository.getQuoteSettings))?.companyName).toBe("B")
     })
 
     it("has no fixed costs nor production costs when only quote settings were saved", async () => {

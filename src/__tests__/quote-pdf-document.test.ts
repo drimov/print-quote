@@ -5,12 +5,17 @@ import {
   printablePdf,
   renderQuotePdf
 } from "@/lib/quote-pdf-document"
+import {
+  jpegLogoDataUrl,
+  pngLogoDataUrl
+} from "@/services/__tests__/logo-fixtures"
 import type { QuotePdf } from "@/services/quote-pdf.service"
 
 // A quote with every part of the PDF: header, adjustments, legal notices.
 const pdf: QuotePdf = {
   fileName: "D-20261209-01.pdf",
   title: "Devis D-20261209-01",
+  logo: null,
   company: {
     name: "Atelier Dupont 3D",
     lines: [
@@ -54,6 +59,21 @@ describe("renderQuotePdf", () => {
 
     expect(new TextDecoder().decode(file.slice(0, 5))).toBe("%PDF-")
     expect(file.length).toBeGreaterThan(1000)
+    expect(Buffer.from(file).toString("latin1")).not.toMatch(
+      /\/Subtype \/Image/
+    )
+  })
+
+  it("draws the logo of the header as an image", async () => {
+    const file = await renderQuotePdf({ ...pdf, logo: pngLogoDataUrl })
+
+    expect(Buffer.from(file).toString("latin1")).toMatch(/\/Subtype \/Image/)
+  })
+
+  it("draws a JPEG logo too", async () => {
+    const file = await renderQuotePdf({ ...pdf, logo: jpegLogoDataUrl })
+
+    expect(Buffer.from(file).toString("latin1")).toMatch(/\/Filter \/DCTDecode/)
   })
 })
 

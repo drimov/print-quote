@@ -12,6 +12,9 @@ let counters = new Map<string, number>()
 // again.
 let lastQuoteId = 0
 let lastLineId = 0
+// The logo each sent quote was sent with, by quote id; kept apart, as the
+// real one reads it on its own.
+let sentLogos = new Map<number, Real.PdfLogo>()
 
 export function resetQuotesFake() {
   quoteRows = []
@@ -19,6 +22,7 @@ export function resetQuotesFake() {
   counters = new Map()
   lastQuoteId = 0
   lastLineId = 0
+  sentLogos = new Map()
 }
 
 export function fakeQuoteRows() {
@@ -140,16 +144,22 @@ export const listClientQuotes: typeof Real.listClientQuotes = (clientId) =>
 export const markQuoteSent: typeof Real.markQuoteSent = (
   id,
   sentAt,
-  sentPdfHeader
+  sentPdfHeader,
+  sentLogo
 ) =>
   Effect.sync(() => {
     const draft = isDraft(id)
-    if (draft)
+    if (draft) {
       quoteRows = quoteRows.map((row) =>
         row.id === id ? { ...row, status: "sent", sentAt, sentPdfHeader } : row
       )
+      if (sentLogo) sentLogos.set(id, sentLogo)
+    }
     return draft
   })
+
+export const getSentLogo: typeof Real.getSentLogo = (id) =>
+  Effect.sync(() => sentLogos.get(id))
 
 export const replaceSentQuote: typeof Real.replaceSentQuote = (
   id,

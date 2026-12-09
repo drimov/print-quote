@@ -4,9 +4,12 @@ import type { SaveProductionCosts } from "@/routes/settings/-components/producti
 import type { SaveQuoteSettings } from "@/routes/settings/-components/quote-settings-panels"
 import { SettingsScreen } from "@/routes/settings/-components/settings-screen"
 import {
+  getCompanyLogoFn,
   getFixedCostsFn,
   getProductionCostsFn,
   getQuoteSettingsFn,
+  removeCompanyLogoFn,
+  saveCompanyLogoFn,
   saveCurrencyAndTimeZoneFn,
   saveElectricityFn,
   saveFailureRatesFn,
@@ -21,12 +24,14 @@ import type { FixedCostsInput } from "@/services/settings.service"
 
 export const Route = createFileRoute("/settings/")({
   loader: async () => {
-    const [fixedCosts, productionCosts, quoteSettings] = await Promise.all([
-      getFixedCostsFn(),
-      getProductionCostsFn(),
-      getQuoteSettingsFn()
-    ])
-    return { fixedCosts, productionCosts, quoteSettings }
+    const [fixedCosts, productionCosts, quoteSettings, companyLogo] =
+      await Promise.all([
+        getFixedCostsFn(),
+        getProductionCostsFn(),
+        getQuoteSettingsFn(),
+        getCompanyLogoFn()
+      ])
+    return { fixedCosts, productionCosts, quoteSettings, companyLogo }
   },
   component: Settings
 })
@@ -45,7 +50,9 @@ const saveProductionCosts: SaveProductionCosts = {
 const saveQuoteSettings: SaveQuoteSettings = {
   header: (data) => saveQuoteHeaderFn({ data }),
   defaults: (data) => saveQuoteDefaultsFn({ data }),
-  currencyAndTimeZone: (data) => saveCurrencyAndTimeZoneFn({ data })
+  currencyAndTimeZone: (data) => saveCurrencyAndTimeZoneFn({ data }),
+  logo: (data) => saveCompanyLogoFn({ data }),
+  removeLogo: () => removeCompanyLogoFn()
 }
 
 function Settings() {

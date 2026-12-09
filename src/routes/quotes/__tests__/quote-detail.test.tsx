@@ -26,6 +26,7 @@ import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { formatCents } from "@/lib/format"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+import { pngLogoDataUrl } from "@/services/__tests__/logo-fixtures"
 import { getQuotePdf, type QuotePdf } from "@/services/quote-pdf.service"
 import {
   addQuoteLine,
@@ -556,13 +557,48 @@ describe("QuoteDetailScreen", () => {
     expect(text).not.toMatch(/Bénéfice|Marge|Coût|Main-d’œuvre|Filament/)
   })
 
+  it("shows the logo of the settings at the top of the preview, and no image without one", async () => {
+    const { unmount } = await renderScreen(
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={{ ...pdf, logo: pngLogoDataUrl }}
+        choices={choices}
+        {...saving}
+      />
+    )
+
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const dialog = within(await screen.findByRole("dialog"))
+    expect(dialog.getByRole("img", { name: "Logo" }).getAttribute("src")).toBe(
+      pngLogoDataUrl
+    )
+    unmount()
+
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
+    )
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const withoutLogo = within(await screen.findByRole("dialog"))
+    expect(withoutLogo.queryByRole("img", { name: "Logo" })).toBeNull()
+  })
+
   it("previews a declined quote with the header and the legal notices kept when it was sent, not the settings changed since", async () => {
-    const { companyLogo: _logo, ...header } = quoteHeaderExample
+    const header = quoteHeaderExample
     await run(
-      markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), {
-        header,
-        legalNotice: quoteDefaultsExample.legalNotice
-      })
+      markQuoteSent(
+        1,
+        new Date("2026-12-10T08:30:00Z"),
+        {
+          header,
+          legalNotice: quoteDefaultsExample.legalNotice
+        },
+        null
+      )
     )
     await run(
       Effect.gen(function* () {

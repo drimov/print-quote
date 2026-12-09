@@ -54,8 +54,7 @@ export const quoteHeaderSeed: QuoteHeader = {
   companyAddress: "8 rue de la Charité, 69002 Lyon",
   companySiret: "000 000 000 00000",
   senderEmail: "devis@atelier.exemple.fr",
-  companyPhone: "04 00 00 00 00",
-  companyLogo: null
+  companyPhone: "04 00 00 00 00"
 }
 
 // Development defaults of a new quote, currency and time zone, taken from the

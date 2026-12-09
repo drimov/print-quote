@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, getColumns, inArray, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { Database } from "@/data/database"
@@ -6,11 +6,22 @@ import {
   quoteDayCounters,
   quoteLines,
   quotes,
+  type PdfLogo,
   type SentPdfHeader
 } from "@/data/schema"
 
-export type { SentPdfHeader }
-export type Quote = typeof quotes.$inferSelect
+export type { PdfLogo, SentPdfHeader }
+// A quote as read: without the bytes of the logo it was sent with, read on
+// their own (getSentLogo).
+export type Quote = Omit<
+  typeof quotes.$inferSelect,
+  "sentLogo" | "sentLogoMimeType"
+>
+const {
+  sentLogo: _sentLogo,
+  sentLogoMimeType: _sentLogoMimeType,
+  ...quoteColumns
+} = getColumns(quotes)
 // A new quote: its rank of the day is given when it is added, its status is a
 // draft, never sent, decided, cancelled or replaced.
 export type NewQuote = Omit<
@@ -95,7 +106,7 @@ export const getQuote = (
     const db = yield* Database
     const [quote] = yield* Effect.promise(() =>
       db
-        .select()
+        .select(quoteColumns)
         .from(quotes)
         .where(
           and(eq(quotes.issuedOn, issuedOn), eq(quotes.dayNumber, dayNumber))
@@ -221,7 +232,7 @@ const latestFirst = (clientId?: number) =>
     const db = yield* Database
     const rows = yield* Effect.promise(() =>
       db
-        .select()
+        .select(quoteColumns)
         .from(quotes)
         .where(
           clientId === undefined ? undefined : eq(quotes.clientId, clientId)
@@ -240,32 +251,59 @@ export const listClientQuotes = (
   clientId: number
 ): Effect.Effect<QuoteWithLines[], never, Database> => latestFirst(clientId)
 
-// Marks a draft sent at this time with the header and the legal notices of
-// the PDF sent, in one statement; says whether a quote was updated: a quote
-// that is no longer a draft is kept.
+// Marks a draft sent at this time with the header, the legal notices and the
+// logo of the PDF sent (null without one), in one statement; says whether a
+// quote was updated: a quote that is no longer a draft is kept.
 export const markQuoteSent = (
   id: number,
   sentAt: Date,
-  sentPdfHeader: SentPdfHeader
+  sentPdfHeader: SentPdfHeader,
+  sentLogo: PdfLogo | null
 ): Effect.Effect<boolean, never, Database> =>
   Effect.gen(function* () {
     const db = yield* Database
     const updated = yield* Effect.promise(() =>
       db
         .update(quotes)
-        .set({ status: "sent", sentAt, sentPdfHeader })
+        .set({
+          status: "sent",
+          sentAt,
+          sentPdfHeader,
+          sentLogo: sentLogo?.bytes ?? null,
+          sentLogoMimeType: sentLogo?.mimeType ?? null
+        })
         .where(and(eq(quotes.id, id), eq(quotes.status, "draft")))
         .returning({ id: quotes.id })
     )
     return updated.length > 0
   })
 
+// The logo of the PDF a quote was sent with; undefined without one.
+export const getSentLogo = (
+  id: number
+): Effect.Effect<PdfLogo | undefined, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const [row] = yield* Effect.promise(() =>
+      db
+        .select({
+          bytes: quotes.sentLogo,
+          mimeType: quotes.sentLogoMimeType
+        })
+        .from(quotes)
+        .where(eq(quotes.id, id))
+    )
+    return row?.bytes && row.mimeType
+      ? { bytes: row.bytes, mimeType: row.mimeType }
+      : undefined
+  })
+
 // Replaces a sent quote with a draft copy, in one transaction, only while it
 // is sent (INTENT.md, Cycle de vie): the copy takes the next rank of this day,
 // with the client, subject, validity, adjustments and minimum price of the
 // quote, and its lines as they were calculated; the quote is cancelled at this
-// time and points to its copy. The copy is a draft: it keeps no header of a
-// sent PDF. Gives back the copy's rank of the day, or undefined when the
+// time and points to its copy. The copy is a draft: it keeps no header nor
+// logo of a sent PDF. Gives back the copy's rank of the day, or undefined when the
 // quote is no longer sent.
 export const replaceSentQuote = (
   id: number,
@@ -278,7 +316,7 @@ export const replaceSentQuote = (
       db.transaction(async (tx) => {
         // The quote stays sent until it is copied and cancelled.
         const [sent] = await tx
-          .select()
+          .select(quoteColumns)
           .from(quotes)
           .where(and(eq(quotes.id, id), eq(quotes.status, "sent")))
           .for("update")

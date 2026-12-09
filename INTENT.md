@@ -38,7 +38,7 @@ Son but est d'aider l'imprimeur à :
 
 Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en quittant un champ. Un réglage enregistré vaut pour les nouveaux devis (voir Cycle de vie).
 
-- **En-tête du devis PDF** : nom, adresse, SIRET, email d'envoi, téléphone, logo.
+- **En-tête du devis PDF** : nom, adresse, SIRET, email d'envoi, téléphone, logo. Le logo est un fichier PNG ou JPEG de 1 Mo au plus (pas de SVG), affiché en haut de l'en-tête de l'aperçu et du fichier PDF.
 - **Frais fixes de l'atelier, par mois** : loyer ou part du logement, taxe foncière, charges, assurances, logiciels, internet et téléphone, équipement amorti (chacun 0 ou plus) ; heures d'impression par mois (au moins 1). L'outil affiche le coût par heure d'impression qui en découle.
 - **Main-d'œuvre** : pour chaque étape, un taux horaire. Les minutes se règlent sur chaque produit, ou sur la pièce ponctuelle d'un devis. Les étapes sont regroupées par unité de comptage : une fois par lot, à chaque plateau, à chaque pièce.
 - **Électricité et consommables** : prix du kWh (4 décimales) ; consommables par heure d'impression (colle ou laque, alcool, papier abrasif, déshydratant, électricité du séchoir).
@@ -121,7 +121,7 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
 Brouillon → Envoyé → Accepté, Refusé ou Annulé.
 
 - **Brouillon** : modifiable, supprimable. Calculé avec les réglages du moment ; si un réglage change ensuite, le brouillon le signale et propose de recalculer, rien ne change sans ce clic.
-- **Envoyé** : le PDF est parti par email. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer. L'en-tête de l'entreprise et les mentions légales du PDF sont figés à l'envoi : un devis envoyé, accepté, refusé ou annulé les garde, quand un brouillon suit les réglages.
+- **Envoyé** : le PDF est parti par email. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer. L'en-tête de l'entreprise, son logo et les mentions légales du PDF sont figés à l'envoi : un devis envoyé, accepté, refusé ou annulé les garde, quand un brouillon suit les réglages.
 - **Accepté** : l'imprimeur le marque accepté à la signature du client. Ses prix sont figés.
 - **Refusé** : l'imprimeur le marque refusé. Ses prix sont figés.
 - **Annulé** : remplacé par une nouvelle version, ou expiré. Un devis envoyé dont la date de validité passe sans acceptation devient annulé ; il ne peut plus être accepté. Ses prix sont figés.

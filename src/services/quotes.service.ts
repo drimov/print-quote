@@ -152,6 +152,8 @@ export type QuoteFigures = {
 
 // A quote ready to show. Dates are calendar days ("2026-12-09").
 export type QuoteView = QuoteFigures & {
+  // The id of the quote, for the server only (its sent logo).
+  quoteId: number
   quoteNumber: string
   status: QuoteStatus
   clientId: number
@@ -813,6 +815,7 @@ export const getQuote = (number: string) =>
       replacement: yield* quoteReplacement(quote),
       settingsChanged: yield* settingsChanged(quote),
       sentPdfHeader: quote.sentPdfHeader ?? null,
+      quoteId: quote.id,
       ...quoteFigures(lines, quote)
     }
     return view

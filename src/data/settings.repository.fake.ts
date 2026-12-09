@@ -2,7 +2,14 @@ import { Effect } from "effect"
 
 import type * as Real from "@/data/settings.repository"
 
-type Row = Partial<Real.FixedCosts & Real.ProductionCosts & Real.QuoteSettings>
+type Row = Partial<
+  Real.FixedCosts &
+    Real.ProductionCosts &
+    Real.QuoteSettings & {
+      companyLogo: Buffer | null
+      companyLogoMimeType: string | null
+    }
+>
 
 // In-memory settings row, for the tests only. A column never saved is absent.
 let row: Row | undefined
@@ -82,7 +89,6 @@ export const getQuoteSettings: typeof Real.getQuoteSettings = Effect.sync(
       companySiret: row.companySiret ?? null,
       senderEmail: row.senderEmail ?? null,
       companyPhone: row.companyPhone ?? null,
-      companyLogo: row.companyLogo ?? null,
       minimumPriceCents: row.minimumPriceCents ?? null,
       depositPercent: row.depositPercent ?? null,
       validityDays: row.validityDays ?? null,
@@ -96,3 +102,17 @@ export const getQuoteSettings: typeof Real.getQuoteSettings = Effect.sync(
 export const saveQuoteHeader: typeof Real.saveQuoteHeader = save
 export const saveQuoteDefaults: typeof Real.saveQuoteDefaults = save
 export const saveCurrencyAndTimeZone: typeof Real.saveCurrencyAndTimeZone = save
+
+export const getCompanyLogo: typeof Real.getCompanyLogo = Effect.sync(() =>
+  row?.companyLogo && row.companyLogoMimeType
+    ? { bytes: row.companyLogo, mimeType: row.companyLogoMimeType }
+    : undefined
+)
+
+export const saveCompanyLogo: typeof Real.saveCompanyLogo = (logo) =>
+  save({ companyLogo: logo.bytes, companyLogoMimeType: logo.mimeType })
+
+export const removeCompanyLogo: typeof Real.removeCompanyLogo = save({
+  companyLogo: null,
+  companyLogoMimeType: null
+})

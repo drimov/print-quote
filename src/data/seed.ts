@@ -373,7 +373,13 @@ const markSent = (number: string, moment: Date) =>
     const quote =
       parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber))
     if (!quote) return yield* Effect.die(`No quote ${number}`)
-    yield* markQuoteSent(quote.id, moment, pdfHeader(yield* getQuoteSettings))
+    // No logo in the seed: none is kept with the quote.
+    yield* markQuoteSent(
+      quote.id,
+      moment,
+      pdfHeader(yield* getQuoteSettings),
+      null
+    )
   })
 
 const seed = (base: BaseRows, now: Date) =>

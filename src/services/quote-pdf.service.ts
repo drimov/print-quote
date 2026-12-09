@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { type SentPdfHeader } from "@/data/quotes.repository"
+import { getSentLogo, type SentPdfHeader } from "@/data/quotes.repository"
 import {
   formatBusinessDays,
   formatCents,
@@ -11,7 +11,9 @@ import { renderQuotePdf } from "@/lib/quote-pdf-document"
 import { getQuote, type QuoteView } from "@/services/quotes.service"
 import { QUOTE_NUMBER_MAX_LENGTH } from "@/services/quotes.validator"
 import {
+  getCompanyLogo,
   getQuoteSettings,
+  logoDataUrl,
   type QuoteSettingsView
 } from "@/services/settings.service"
 
@@ -33,6 +35,9 @@ export type QuotePdfTotal = { label: string; value: string }
 export type QuotePdf = {
   fileName: string
   title: string
+  // The workshop's logo, a PNG or JPEG data URL, at the top of the header;
+  // null without one.
+  logo: string | null
   // The workshop's name, then each line of its header that was entered.
   company: { name: string | null; lines: string[] }
   client: { name: string; lines: string[] }
@@ -46,8 +51,11 @@ export type QuotePdf = {
 }
 
 // What the PDF takes from the settings: the header and the legal notices, kept
-// on a quote when it is sent, and the currency.
-export type QuotePdfSettings = SentPdfHeader & { currency: string }
+// on a quote when it is sent, the currency and the logo.
+export type QuotePdfSettings = SentPdfHeader & {
+  currency: string
+  logo: string | null
+}
 
 // The header and the legal notices the PDF takes from these settings.
 export function pdfHeader(settings: QuoteSettingsView): SentPdfHeader {
@@ -80,7 +88,7 @@ const entered = (values: readonly (string | null)[]) =>
 // total, the total, the deposit and the balance.
 export function quotePdf(
   quote: QuoteView,
-  { header, legalNotice, currency }: QuotePdfSettings
+  { header, legalNotice, currency, logo }: QuotePdfSettings
 ): QuotePdf {
   const money = (cents: number) => formatCents(cents, currency)
   const rushed = quote.rushSurchargePercent > 0
@@ -123,6 +131,7 @@ export function quotePdf(
   return {
     fileName: `${quote.quoteNumber}.pdf`,
     title: `Devis ${quote.quoteNumber}`,
+    logo,
     company: {
       name: header.companyName,
       lines: entered([
@@ -156,8 +165,8 @@ export function quotePdf(
 
 // The PDF of the quote of this number, in the currency of the settings;
 // undefined when there is no such quote. A quote sent shows the header and the
-// legal notices kept when it was sent; a draft, or a quote sent before they
-// were kept, those of the settings (INTENT.md, Cycle de vie).
+// legal notices and the logo kept when it was sent; a draft, or a quote sent
+// before they were kept, those of the settings (INTENT.md, Cycle de vie).
 export const getQuotePdf = (number: string) =>
   Effect.gen(function* () {
     // A number is 20 characters at most: a longer one is no quote.
@@ -167,7 +176,11 @@ export const getQuotePdf = (number: string) =>
     const settings = yield* getQuoteSettings
     return quotePdf(quote, {
       ...(quote.sentPdfHeader ?? pdfHeader(settings)),
-      currency: settings.currencyAndTimeZone.currency
+      currency: settings.currencyAndTimeZone.currency,
+      // A quote sent with its header keeps the logo it was sent with, or none.
+      logo: quote.sentPdfHeader
+        ? logoDataUrl(yield* getSentLogo(quote.quoteId))
+        : yield* getCompanyLogo
     })
   })
 
