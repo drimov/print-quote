@@ -86,7 +86,6 @@ En tant qu'imprimeur, je veux modifier une imprimante ou l'archiver quand je la 
 - [ ] Given une imprimante, when je modifie son prix d'achat et j'enregistre, then son amortissement horaire est recalculé.
 - [ ] Given une imprimante, when je l'archive, then elle quitte la liste et apparaît dans Archives.
 - [ ] Given une imprimante archivée, when je la restaure, then elle revient dans la liste.
-- [ ] Given une imprimante archivée, when je crée un devis, then elle n'est pas proposée.
 
 ## Story 6 · Suivre les pièces d'usure d'une imprimante
 
@@ -190,7 +189,7 @@ En tant qu'imprimeur, je veux consulter et corriger la fiche d'un client, ou l'a
 
 - [ ] Given un client, when j'ouvre sa fiche, then son contact, son email et son adresse s'affichent.
 - [ ] Given un client, when je modifie son email et j'enregistre, then la fiche affiche le nouvel email.
-- [ ] Given un client, when je l'archive, then il disparaît des listes et apparaît dans Archives.
+- [ ] Given un client, when je l'archive, then il disparaît des listes, apparaît dans Archives et ses devis restent.
 - [ ] Given un client archivé, when je le restaure, then il revient dans la liste.
 
 ## Devis
@@ -222,7 +221,6 @@ En tant qu'imprimeur, je veux que la bobine du G-code soit retrouvée dans mon s
 - [ ] Given une bobine de même matériau, même marque et même code couleur, when j'importe, then elle est choisie.
 - [ ] Given des bobines de même matériau et même marque mais d'un autre code couleur, when j'importe, then je choisis parmi elles ou je crée la bobine.
 - [ ] Given aucune bobine de ce matériau et de cette marque, when je clique sur « Créer la bobine », then la fiche est préremplie avec le matériau, la marque et le code couleur ; un G-code suivant avec les mêmes valeurs la retrouve.
-- [ ] Given une bobine dont le stock ne suffit pas pour la quantité, when elle s'affiche, then une icône d'avertissement l'indique, avec le détail au survol ou au toucher.
 - [ ] Given une bobine de densité différente de celle du profil, when elle est choisie, then le poids est recalculé depuis le volume.
 
 ## Story 15 · Créer un devis pour une pièce ponctuelle
@@ -238,7 +236,10 @@ En tant qu'imprimeur, je veux créer un devis depuis le G-code d'une pièce ponc
 - [ ] Given un nouveau devis, when je crée un client depuis le formulaire, then il est choisi et apparaît dans la liste des clients.
 - [ ] Given un coût de revient de 60 € et une marge réelle de 75 %, when je calcule le devis, then le prix de vente HT est 240 €.
 - [ ] Given 10 pièces de 20 g à 4 copies par plateau, when je calcule, then le filament compté est 200 g sur 3 plateaux.
-- [ ] Given un devis calculé, when il s'ouvre, then il est en brouillon (badge) et affiche le coût de revient détaillé, le bénéfice net, la marge réelle, le temps passé et le gain horaire ; les minutes de main-d'œuvre sont préremplies.
+- [ ] Given un devis calculé, when il s'ouvre, then il est en brouillon (badge) et affiche le coût de revient détaillé (filament, électricité, usure de l'imprimante, consommables, frais fixes, main-d'œuvre et autres coûts ; les échecs s'ajoutent à la story 16), le bénéfice net, la marge réelle, le temps passé et le gain horaire ; les minutes de main-d'œuvre sont préremplies.
+- [ ] Given une imprimante archivée, when je crée un devis, then elle n'est pas proposée.
+- [ ] Given deux bobines achetées de la même référence à des prix au kg différents, when je choisis cette référence, then la ligne prend le prix au kg de la dernière bobine achetée.
+- [ ] Given une bobine dont le stock ne suffit pas pour la quantité, when elle s'affiche, then une icône d'avertissement l'indique, avec le détail au survol ou au toucher, et le devis reste utilisable.
 - [ ] Given un objet vide ou de plus de 80 caractères, une quantité hors de 1 à 999, ou une marge au-dessus de 95 %, when je calcule, then c'est refusé.
 
 ## Story 16 · Compter les échecs, le préchauffage, l'usure et l'arrondi
@@ -274,7 +275,7 @@ En tant qu'imprimeur, je veux changer la bobine, l'imprimante, les autres coûts
 
 Depends on: 15
 
-En tant qu'imprimeur, je veux appliquer une urgence, une remise et un acompte, pour adapter le devis au client.
+En tant qu'imprimeur, je veux appliquer une urgence, une remise et un acompte et un délai de réalisation, pour adapter le devis au client.
 
 - Écrans : `/quotes/$number` (« Ajustements du devis », récapitulatif).
 - Entités : —
@@ -283,6 +284,7 @@ En tant qu'imprimeur, je veux appliquer une urgence, une remise et un acompte, p
 - [ ] Given un total sous le prix minimum, when il est calculé, then il vaut le prix minimum.
 - [ ] Given un total HT de 1 000 € et 30 % d'acompte, when j'enregistre, then l'acompte est 300 € et le solde 700 €.
 - [ ] Given une urgence, une remise ou un acompte hors de 0 à 100 %, when j'enregistre, then c'est refusé.
+- [ ] Given un délai de réalisation hors de 0 à 365 jours ouvrés, when j'enregistre, then il est refusé.
 - [ ] Given un devis, when il défile sur tablette ou téléphone, then le total HT, le bénéfice net, les avertissements et l'action principale restent visibles.
 
 ## Story 19 · Ajouter une pièce à un devis
@@ -326,6 +328,7 @@ En tant qu'imprimeur, je veux enregistrer une pièce que je revends souvent, pou
 - [ ] Given un nom, un G-code et une marge, when j'enregistre, then le produit apparaît dans le catalogue avec ses réglages d'impression.
 - [ ] Given un nouveau produit, when j'ouvre le formulaire, then les minutes sont préremplies (0, 10, 5, 3, 5 et 2 min) et modifiables.
 - [ ] Given un produit sans nom, ou un nom de plus de 80 caractères, when j'enregistre, then il est refusé.
+- [ ] Given une marge réelle au-dessus de 95 %, when j'enregistre, then elle est refusée.
 - [ ] Given aucun produit, when j'ouvre le catalogue, then l'état vide invite à en ajouter un.
 
 ## Story 22 · Modifier ou archiver un produit
@@ -365,7 +368,7 @@ En tant qu'imprimeur, je veux voir le PDF du devis, pour vérifier ce que recevr
 - Écrans : `/quotes/$number` (« Aperçu du PDF »).
 - Entités : —
 
-- [ ] Given un devis, when j'ouvre l'aperçu, then le PDF contient l'en-tête, le client, le numéro, les dates, les lignes, les ajustements, le total HT, l'acompte et le solde, les conditions et la zone « Bon pour accord ».
+- [ ] Given un devis, when j'ouvre l'aperçu, then le PDF contient l'en-tête, le client, le numéro, les dates, les lignes, les ajustements, le total HT, l'acompte et le solde, le délai de réalisation, les conditions et la zone « Bon pour accord ».
 - [ ] Given un devis, when j'ouvre l'aperçu, then le PDF ne montre jamais le détail des coûts, la marge ni le bénéfice.
 - [ ] Given une urgence ou une remise nulle, when j'ouvre l'aperçu, then sa ligne n'apparaît pas.
 
@@ -392,7 +395,6 @@ En tant qu'imprimeur, je veux marquer un devis accepté à la signature, ou refu
 - Entités : —
 
 - [ ] Given un devis envoyé, when je le marque accepté ou refusé, then son badge change.
-- [ ] Given un devis accepté, when le mois s'affiche au tableau de bord, then il compte dans le chiffre d'affaires du mois de l'acceptation.
 - [ ] Given un devis accepté ou refusé, when je l'ouvre, then ses prix ne changent plus.
 
 ## Story 27 · Modifier un devis envoyé
@@ -475,7 +477,7 @@ En tant qu'imprimeur, je veux supprimer une impression enregistrée par erreur, 
 
 ## Story 33 · Suivre son activité
 
-Depends on: 26, 31
+Depends on: 8, 23, 26, 31
 
 En tant qu'imprimeur, je veux voir mon activité du mois comparée au précédent, pour savoir ce que je gagne et ce qui m'attend.
 
@@ -484,7 +486,10 @@ En tant qu'imprimeur, je veux voir mon activité du mois comparée au précéden
 
 - [ ] Given des devis acceptés, when j'ouvre le tableau de bord, then le chiffre d'affaires d'un mois = total HT des devis acceptés ce mois-là, sans les refusés ni les annulés.
 - [ ] Given le mois en cours, when j'ouvre le tableau de bord, then chaque indicateur affiche sa valeur du mois et celle du mois précédent.
+- [ ] Given des devis acceptés, when j'ouvre le tableau de bord, then le bénéfice net, la marge réelle moyenne et le gain horaire du mois s'affichent.
+- [ ] Given des devis acceptés, when j'ouvre le tableau de bord, then les meilleurs produits et les meilleurs clients s'affichent.
+- [ ] Given des impressions enregistrées, when j'ouvre le tableau de bord, then les heures d'impression, le filament consommé et le nombre d'impressions ratées du mois s'affichent.
 - [ ] Given le graphique des 12 derniers mois, when je survole ou touche un mois, then son chiffre d'affaires et son bénéfice net s'affichent.
-- [ ] Given des devis à suivre et des alertes d'atelier, when j'ouvre le tableau de bord, then les devis à suivre, les bobines à racheter et les pièces d'usure à changer s'affichent.
+- [ ] Given des devis à suivre et des alertes d'atelier, when j'ouvre le tableau de bord, then les devis à suivre (brouillons à envoyer, envoyés sans réponse ou proches de l'expiration, stock insuffisant), les bobines à racheter et les pièces d'usure à changer s'affichent.
 - [ ] Given un devis accepté le dernier jour du mois, when le fuseau horaire des réglages le place le mois suivant, then il compte dans ce mois-là.
 - [ ] Given aucune donnée, when j'ouvre le tableau de bord, then il invite à créer un premier devis.
