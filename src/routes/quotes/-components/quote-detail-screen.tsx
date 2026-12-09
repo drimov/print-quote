@@ -6,10 +6,8 @@ import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
-  formatBusinessDays,
   formatCents,
   formatDay,
-  formatDays,
   formatGrams,
   formatMinutes,
   formatPercent,
@@ -19,6 +17,10 @@ import {
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
 import { useCurrency } from "@/routes/-components/currency"
+import {
+  QuoteAdjustmentsPanel,
+  type AdjustQuote
+} from "@/routes/quotes/-components/quote-adjustments-panel"
 import {
   EmailDialog,
   PdfDialog
@@ -65,7 +67,13 @@ const actionsByStatus: Record<QuoteView["status"], Action[]> = {
 // A figure, or a dash when there is none (no total, no time spent).
 const orDash = (value: string | null) => value ?? "—"
 
-export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
+export function QuoteDetailScreen({
+  quote,
+  adjustQuote
+}: {
+  quote: QuoteView
+  adjustQuote: AdjustQuote
+}) {
   const currency = useCurrency()
   const money = (cents: number) => formatCents(cents, currency)
   const [selected, setSelected] = useState(0)
@@ -79,12 +87,47 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
       ? null
       : formatPercent(quote.realMarginPercent)
   )
-  // The deposit asked, under the total (rush surcharge and discount: story 18).
+  // Under the total: the subtotal and the adjustments that change it, the
+  // minimum price when it applies, then the deposit and the balance.
+  const adjusted = quote.rushSurchargePercent > 0 || quote.discountPercent > 0
   const summaryLines = [
+    ...(adjusted
+      ? [
+          {
+            label: "Sous-total des pièces",
+            value: money(quote.subtotalCents)
+          }
+        ]
+      : []),
+    ...(quote.rushSurchargePercent > 0
+      ? [
+          {
+            label: "Urgence",
+            value: `+ ${formatPercent(quote.rushSurchargePercent)}, soit ${money(quote.rushSurchargeCents)}`
+          }
+        ]
+      : []),
+    ...(quote.discountPercent > 0
+      ? [
+          {
+            label: "Remise",
+            value: `− ${formatPercent(quote.discountPercent)}, soit ${money(quote.discountCents)}`
+          }
+        ]
+      : []),
+    ...(quote.minimumPriceApplied
+      ? [
+          {
+            label: "Prix minimum appliqué",
+            value: money(quote.minimumPriceCents)
+          }
+        ]
+      : []),
     {
       label: `Acompte de ${formatPercent(quote.depositPercent)}`,
       value: money(quote.depositCents)
-    }
+    },
+    { label: "Solde", value: money(quote.balanceCents) }
   ]
 
   return (
@@ -184,41 +227,7 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
           >
             Ajouter une pièce
           </Link>
-          <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5">
-            <h2 className="font-heading text-[15px] font-bold">
-              Ajustements du devis
-            </h2>
-            <QuoteField id="q-urg" label="Urgence">
-              <FieldInput
-                id="q-urg"
-                defaultValue={formatPercent(quote.rushSurchargePercent)}
-              />
-            </QuoteField>
-            <QuoteField id="q-rem" label="Remise sur le total">
-              <FieldInput
-                id="q-rem"
-                defaultValue={formatPercent(quote.discountPercent)}
-              />
-            </QuoteField>
-            <QuoteField id="q-dep" label="Acompte demandé">
-              <FieldInput
-                id="q-dep"
-                defaultValue={formatPercent(quote.depositPercent)}
-              />
-            </QuoteField>
-            <QuoteField id="q-valid" label="Validité">
-              <FieldInput
-                id="q-valid"
-                defaultValue={formatDays(quote.validityDays)}
-              />
-            </QuoteField>
-            <QuoteField id="q-delay" label="Délai de réalisation">
-              <FieldInput
-                id="q-delay"
-                defaultValue={formatBusinessDays(quote.leadTimeBusinessDays)}
-              />
-            </QuoteField>
-          </div>
+          <QuoteAdjustmentsPanel quote={quote} adjustQuote={adjustQuote} />
         </section>
 
         {line && <QuoteLinePanel key={line.id} line={line} />}

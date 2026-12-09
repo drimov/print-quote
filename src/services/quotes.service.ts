@@ -5,6 +5,8 @@ import {
   getQuote as readQuote,
   listClientQuotes as readClientQuotes,
   listQuotes as readQuotes,
+  updateQuoteAdjustments,
+  type QuoteAdjustments,
   type QuoteLine,
   type QuoteWithLines
 } from "@/data/quotes.repository"
@@ -84,9 +86,17 @@ export type QuoteLineView = {
   unitPriceCents: number
 }
 
-// What a quote brings in (INTENT.md, Devis), in cents. No real margin without
+// What a quote brings in (INTENT.md, Devis), in cents; the rush surcharge and
+// the discount as amounts, so that subtotal + rush surcharge − discount is the
+// total before the minimum price. No real margin without
 // a total, no hourly earnings without time spent.
 export type QuoteFigures = {
+  // Sum of the lines' prices, before the adjustments.
+  subtotalCents: number
+  rushSurchargeCents: number
+  discountCents: number
+  // The total is the quote's minimum price.
+  minimumPriceApplied: boolean
   totalCents: number
   costPriceCents: number
   netProfitCents: number
@@ -110,9 +120,10 @@ export type QuoteView = QuoteFigures & {
   validityDays: number
   depositPercent: number
   leadTimeBusinessDays: number
-  // Rush surcharge and discount come with story 18: none yet.
   rushSurchargePercent: number
   discountPercent: number
+  // Taken from the settings when the quote was created.
+  minimumPriceCents: number
   lines: QuoteLineView[]
 }
 
@@ -367,19 +378,43 @@ export function lineView(line: QuoteLine, status: QuoteStatus): QuoteLineView {
   }
 }
 
-// Total HT = sum of the lines' prices (rush, discount and minimum price come
-// with story 18); net profit, real margin, time spent = print time + labor,
-// hourly earnings = net profit / time spent; deposit and balance.
+// What the total of a quote is adjusted with: whole percentages, the minimum
+// price in cents.
+export type TotalAdjustments = {
+  rushSurchargePercent: number
+  discountPercent: number
+  depositPercent: number
+  minimumPriceCents: number
+}
+
+// Total HT = max(sum of the lines' prices × (1 + rush surcharge) × (1 −
+// discount), minimum price), rounded once to the cent; net profit, real
+// margin, deposit and balance from it; time spent = print time + labor, hourly
+// earnings = net profit / time spent.
 export function quoteFigures(
   lines: readonly Pick<
     QuoteLineView,
     "salePriceCents" | "costPriceCents" | "printSeconds" | "laborMinutes"
   >[],
-  depositPercent: number
+  {
+    rushSurchargePercent,
+    discountPercent,
+    depositPercent,
+    minimumPriceCents
+  }: TotalAdjustments
 ): QuoteFigures {
   const sum = (value: (line: (typeof lines)[number]) => number) =>
     lines.reduce((total, line) => total + value(line), 0)
-  const totalCents = sum((line) => line.salePriceCents)
+  const subtotalCents = sum((line) => line.salePriceCents)
+  const rushedCents = Math.round(
+    (subtotalCents * (100 + rushSurchargePercent)) / 100
+  )
+  const adjustedCents = Math.round(
+    (subtotalCents * (100 + rushSurchargePercent) * (100 - discountPercent)) /
+      10_000
+  )
+  const minimumPriceApplied = adjustedCents < minimumPriceCents
+  const totalCents = minimumPriceApplied ? minimumPriceCents : adjustedCents
   const costPriceCents = sum((line) => line.costPriceCents)
   const netProfitCents = totalCents - costPriceCents
   const timeSpentSeconds = sum(
@@ -387,6 +422,10 @@ export function quoteFigures(
   )
   const depositCents = Math.round((totalCents * depositPercent) / 100)
   return {
+    subtotalCents,
+    rushSurchargeCents: rushedCents - subtotalCents,
+    discountCents: rushedCents - adjustedCents,
+    minimumPriceApplied,
     totalCents,
     costPriceCents,
     netProfitCents,
@@ -492,7 +531,10 @@ export const createQuote = (input: NewQuoteFields) =>
         subject: input.subject,
         validityDays: quoteSettings.defaults.validityDays,
         depositPercent: quoteSettings.defaults.depositPercent ?? 0,
-        leadTimeBusinessDays: quoteSettings.defaults.leadTimeBusinessDays ?? 0
+        leadTimeBusinessDays: quoteSettings.defaults.leadTimeBusinessDays ?? 0,
+        rushSurchargePercent: 0,
+        discountPercent: 0,
+        minimumPriceCents: quoteSettings.defaults.minimumPriceCents ?? 0
       },
       {
         slicedFileId: input.slicedFileId,
@@ -545,12 +587,30 @@ export const getQuote = (number: string) =>
       validityDays: quote.validityDays,
       depositPercent: quote.depositPercent,
       leadTimeBusinessDays: quote.leadTimeBusinessDays,
-      rushSurchargePercent: 0,
-      discountPercent: 0,
+      rushSurchargePercent: quote.rushSurchargePercent,
+      discountPercent: quote.discountPercent,
+      minimumPriceCents: quote.minimumPriceCents,
       lines,
-      ...quoteFigures(lines, quote.depositPercent)
+      ...quoteFigures(lines, quote)
     }
     return view
+  })
+
+// A quote that is no longer a draft keeps its adjustments (INTENT.md, Cycle de
+// vie): a page left open after it was sent.
+export class QuoteNotDraft extends Data.TaggedError("QuoteNotDraft")<{}> {}
+
+// Saves the adjustments of a draft: rush surcharge, discount, deposit and lead
+// time. Its total follows when it is read again.
+export const adjustQuote = (number: string, adjustments: QuoteAdjustments) =>
+  Effect.gen(function* () {
+    const parsed = parseQuoteNumber(number)
+    const quote = yield* found(
+      parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber)),
+      "quote"
+    )
+    if (quote.status !== "draft") return yield* new QuoteNotDraft()
+    yield* updateQuoteAdjustments(quote.id, adjustments)
   })
 
 // A quote of the list, ready to show; amounts in cents.
@@ -603,11 +663,12 @@ export function quotesByTab(
   return tabs
 }
 
-// The total and net profit of a quote, as it shows when opened.
+// The total and net profit of a quote, as it shows when opened: with its
+// rush surcharge, discount and minimum price.
 const totals = (quote: QuoteWithLines) =>
   quoteFigures(
     quote.lines.map((line) => lineView(line, quote.status)),
-    quote.depositPercent
+    quote
   )
 
 // Every quote, the latest first, in the tab of its status. The client's name
