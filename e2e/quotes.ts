@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 import { openPage, summaryRow } from "./helpers"
 
@@ -70,6 +70,26 @@ export async function createDraftQuote(
 export function centsOf(text: string) {
   return Math.round(Number(text.replace(/[^\d,]/g, "").replace(",", ".")) * 100)
 }
+
+// The sale price of a piece, under its label in its panel, in cents.
+export const salePriceOf = async (panel: Locator) =>
+  centsOf(
+    (await panel
+      .locator("dl > div")
+      .filter({
+        has: panel.page().getByText("Prix de vente HT", { exact: true })
+      })
+      .locator("dd")
+      .textContent()) ?? ""
+  )
+
+// A row of the cost breakdown of the piece shown, found by its label.
+export const costRow = (page: Page, label: string) =>
+  page.getByRole("row").filter({ has: page.getByText(label, { exact: true }) })
+
+// An amount of the cost breakdown of the piece shown, in cents.
+export const costOf = async (page: Page, label: string) =>
+  centsOf((await costRow(page, label).locator("td").last().textContent()) ?? "")
 
 // The group of the settings that holds the header of the PDF (story 3).
 export const headerGroup = (page: Page) =>
