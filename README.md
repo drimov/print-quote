@@ -26,6 +26,49 @@ Les emails envoyés en dev arrivent dans Mailpit : http://localhost:8025.
 
 L'envoi des devis par email est facultatif : `SMTP_URL` et `RESEND_API_KEY` sont toutes deux facultatives. `RESEND_API_KEY` sert en production, `SMTP_URL` en dev, en e2e et en CI (Mailpit de `compose.yml`) ; Resend l'emporte quand les deux sont définies. Sans aucune des deux, l'application démarre sans email, et « Envoyer au client » devient « Marquer envoyé » : l'imprimeur télécharge le PDF et l'envoie lui-même.
 
+## Déployer
+
+L'application est un serveur Node : `vp build` produit `.output/`, que Nitro démarre avec `node .output/server/index.mjs`.
+
+Elle n'a pas d'authentification : voir la dernière case de « Avant la première mise en production ».
+
+### Ce qu'il faut
+
+| Besoin                                                                      | Pour quoi                                                   | Obligatoire                        |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------- |
+| Un hébergeur Node 26 (VPS, Railway, Render, Fly.io…)                        | faire tourner `.output/server/index.mjs`                    | oui                                |
+| Une base PostgreSQL 17 hébergée (Neon, Supabase, Railway…), ou celle du VPS | les données de l'application                                | oui                                |
+| Un certificat HTTPS                                                         | chiffrer l'accès ; la plupart des hébergeurs le fournissent | oui                                |
+| Un compte [Resend](https://resend.com) et un domaine vérifié chez lui       | envoyer les devis par email                                 | non : sans lui, « Marquer envoyé » |
+
+### Variables d'environnement
+
+| Variable         | Rôle                                                                                                                       | Obligatoire                                |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `DATABASE_URL`   | connexion PostgreSQL, `postgres://utilisateur:mot-de-passe@hôte:5432/base`                                                 | oui : sans elle, le serveur ne démarre pas |
+| `RESEND_API_KEY` | clé API Resend : les devis partent par email depuis l'adresse d'envoi des réglages, qui doit appartenir au domaine vérifié | non                                        |
+| `SMTP_URL`       | serveur SMTP, pour le dev, l'e2e et la CI (Mailpit) ; Resend l'emporte quand les deux sont définies                        | non, à ne pas définir en production        |
+| `PORT`           | port d'écoute du serveur (`NITRO_PORT` aussi accepté)                                                                      | non, 3000 par défaut                       |
+| `HOST`           | adresse d'écoute (`NITRO_HOST` aussi accepté)                                                                              | non                                        |
+
+Les variables de dev (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `TEST_DATABASE_URL`) ne servent pas en production. Aucune clé ne va dans le repository : elles se mettent dans les variables de l'hébergeur.
+
+### Étapes
+
+1. `pnpm install`, puis `vp build`.
+2. `DATABASE_URL=<base de production> vp run db:migrate` : applique les migrations, avant chaque démarrage d'une nouvelle version.
+3. `node .output/server/index.mjs`, avec les variables ci-dessus.
+4. Ouvrir l'application, puis remplir les réglages : en-tête du PDF (nom, adresse, SIRET, adresse d'envoi, logo), coûts et valeurs par défaut des devis.
+
+`vp run db:reset` ne se lance jamais sur la base de production : il la vide.
+
+### Avant la première mise en production
+
+- [ ] En-têtes de sécurité HTTP (#230) : à poser avant d'ouvrir l'application.
+- [ ] Audit de sécurité avec l'agent `security-auditor`, avant le merge `dev` → `main`.
+- [ ] Note A ou mieux sur [Mozilla HTTP Observatory](https://developer.mozilla.org/en-US/observatory), sur l'adresse déployée.
+- [ ] **Pas d'authentification** : `INTENT.md` (Contraintes) veut que l'outil tourne sur la machine de l'imprimeur ou son réseau local, jamais exposé sur Internet. Un déploiement public demande d'abord d'ajouter l'authentification (une décision produit, à inscrire dans `INTENT.md`), ou de garder l'adresse derrière un accès privé (VPN, réseau local, accès restreint de l'hébergeur).
+
 ## Visuals
 
 | Canvas                                                          | Lien                                                        |
