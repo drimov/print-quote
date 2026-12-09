@@ -21,6 +21,7 @@ import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
   getQuotePdf,
+  getQuotePdfFile,
   quotePdf,
   type QuotePdfSettings
 } from "@/services/quote-pdf.service"
@@ -397,9 +398,23 @@ describe("getQuotePdf", () => {
     )
     expect(pdf?.company.name).toBe("Atelier Dupont 3D")
     expect(pdf?.terms).toContain(quoteDefaultsExample.legalNotice)
+
+    const file = await run(getQuotePdfFile("D-20261209-01"))
+    expect(file?.fileName).toBe("D-20261209-01.pdf")
+    expect(Buffer.from(file!.bytes.subarray(0, 5)).toString("latin1")).toBe(
+      "%PDF-"
+    )
   })
 
   it("finds no PDF for an unknown number", async () => {
     expect(await run(getQuotePdf("D-20261209-02"))).toBeUndefined()
+  })
+
+  it("finds no PDF for a number longer than a quote number", async () => {
+    expect(await run(getQuotePdf("D-".padEnd(21, "0")))).toBeUndefined()
+  })
+
+  it("finds no file for an unknown number", async () => {
+    expect(await run(getQuotePdfFile("D-20261209-02"))).toBeUndefined()
   })
 })

@@ -104,16 +104,16 @@ export function PdfDialog({
               {pdf.company.name ? (
                 <b className="text-[15px]">{pdf.company.name}</b>
               ) : null}
-              {pdf.company.lines.map((line) => (
-                <span key={line} className="block">
+              {pdf.company.lines.map((line, index) => (
+                <span key={`${index}-${line}`} className="block">
                   {line}
                 </span>
               ))}
             </p>
             <p className="min-w-0 text-right break-words">
               <b>{pdf.client.name}</b>
-              {pdf.client.lines.map((line) => (
-                <span key={line} className="block">
+              {pdf.client.lines.map((line, index) => (
+                <span key={`${index}-${line}`} className="block">
                   {line}
                 </span>
               ))}

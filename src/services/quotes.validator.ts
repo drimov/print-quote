@@ -112,9 +112,13 @@ export function checkNewProductQuote(
   return check(newProductQuoteValidator, input)
 }
 
+export const QUOTE_NUMBER_MAX_LENGTH = 20
+
 // A quote number in a page address: "D-20261209-01", 20 characters at most.
 export const quoteNumberValidator = Schema.toStandardSchemaV1(
-  Schema.Struct({ number: Schema.String.check(Schema.isMaxLength(20)) })
+  Schema.Struct({
+    number: Schema.String.check(Schema.isMaxLength(QUOTE_NUMBER_MAX_LENGTH))
+  })
 )
 
 // A quantity of a quote line: a whole number from 1 to 999.

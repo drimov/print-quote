@@ -6,7 +6,9 @@ import {
   formatDay,
   formatPercent
 } from "@/lib/format"
+import { renderQuotePdf } from "@/lib/quote-pdf-document"
 import { getQuote, type QuoteView } from "@/services/quotes.service"
+import { QUOTE_NUMBER_MAX_LENGTH } from "@/services/quotes.validator"
 import { getQuoteSettings, type QuoteHeader } from "@/services/settings.service"
 
 // A line of the PDF: what the client sees of a piece, its price only.
@@ -134,6 +136,8 @@ export function quotePdf(
 // and the currency of the settings; undefined when there is no such quote.
 export const getQuotePdf = (number: string) =>
   Effect.gen(function* () {
+    // A number is 20 characters at most: a longer one is no quote.
+    if (number.length > QUOTE_NUMBER_MAX_LENGTH) return undefined
     const quote = yield* getQuote(number)
     if (!quote) return undefined
     const settings = yield* getQuoteSettings
@@ -142,4 +146,16 @@ export const getQuotePdf = (number: string) =>
       legalNotice: settings.defaults.legalNotice,
       currency: settings.currencyAndTimeZone.currency
     })
+  })
+
+// The PDF file of the quote of this number, named after it; undefined when
+// there is no such quote. Server only: the renderer never reaches the browser.
+export const getQuotePdfFile = (number: string) =>
+  Effect.gen(function* () {
+    const pdf = yield* getQuotePdf(number)
+    if (!pdf) return undefined
+    return {
+      fileName: pdf.fileName,
+      bytes: yield* Effect.promise(() => renderQuotePdf(pdf))
+    }
   })
