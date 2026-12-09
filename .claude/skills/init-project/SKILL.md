@@ -19,7 +19,7 @@ Every tool command is checked against its docs or its `--help` before it runs, n
 
 - TanStack Start (file router, Tailwind, pnpm, no examples), then Vite+ on it. Delete the starter's example routes and components.
 - The import alias is `@/*` → `src/*` (`tsconfig.json` paths), shadcn's default: the rules and the lint restrictions use it.
-- `package.json`: pnpm and Node pinned (`packageManager`, `devEngines.runtime`); `vite` overridden to `@voidzero-dev/vite-plus-core`, bumped together with `vite-plus`; the scripts `test:e2e`, `db:generate`, `db:migrate`, `db:seed` reserved for the stories.
+- `package.json`: pnpm and Node pinned (`packageManager`, `devEngines.runtime`); `vite` overridden to `@voidzero-dev/vite-plus-core`, bumped together with `vite-plus`; the scripts `test:e2e`, `db:generate`, `db:migrate`, `db:reset` reserved for the stories.
 - `vite.config.ts`: the `nitro()` plugin; `routeFileIgnorePattern: "__tests__"`; devtools closed in production; Vitest with two projects, `node` (`*.test.ts`) and `dom` (`*.test.tsx`, jsdom), 100% coverage on `src/services/**/*.service.ts`.
 
 ## 3. Vulnerabilities
