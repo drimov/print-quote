@@ -52,6 +52,10 @@ export const labels = {
       "Cette bobine n'a pas de prix au kg : renseignez son poids net pour calculer le filament.",
     MissingPrinterRate:
       "Cette imprimante n'a pas de taux horaire : renseignez les durées de vie de l'imprimante et de ses pièces d'usure.",
+    ArchivedSpool:
+      "Cette bobine est archivée : choisissez une bobine en service.",
+    ArchivedPrinter:
+      "Cette imprimante est archivée : choisissez une imprimante en service.",
     GcodeTooLarge:
       "Ce fichier dépasse 50 Mo : importez un G-code de 50 Mo au plus.",
     QuoteNotDraft: "Ce devis n’est plus un brouillon : il ne se modifie plus.",

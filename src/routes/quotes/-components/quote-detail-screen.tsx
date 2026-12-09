@@ -266,7 +266,7 @@ export function QuoteDetailScreen({
 
         {line && (
           <QuoteLinePanel
-            key={`${line.id} ${line.spoolId} ${line.printerId} ${line.otherCostsCents}`}
+            key={line.id}
             quoteNumber={quote.quoteNumber}
             line={line}
             editable={quote.status === "draft"}
