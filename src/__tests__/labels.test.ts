@@ -32,10 +32,10 @@ describe("labels", () => {
     )
   })
 
-  it("has a label for the error of a quote no longer waiting for an answer", () => {
+  it("has a label for a quote no longer sent, to mark or to modify", () => {
     const errors: Record<string, string> = labels.errors
     expect(errors["QuoteNotSent"]).toBe(
-      "Ce devis n’est plus en attente de réponse : il ne se marque plus accepté ni refusé."
+      "Ce devis n’est plus envoyé : rechargez la page."
     )
   })
 
