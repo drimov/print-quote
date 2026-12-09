@@ -124,6 +124,35 @@ describe("ClientsScreen", () => {
     ])
   })
 
+  it("keeps the form open while the client is being saved", async () => {
+    let finish: (id: number) => void = () => {}
+    save.mockImplementationOnce(
+      () => new Promise<number>((resolve) => (finish = resolve))
+    )
+    await renderClients()
+
+    const form = await openForm()
+    fill(form, [
+      ["Société", "Garage Moreau"],
+      ["Email", "a@b.fr"]
+    ])
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+    await vi.waitFor(() => expect(save).toHaveBeenCalled())
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    fireEvent.click(form.getByRole("button", { name: "Annuler" }))
+    expect(
+      screen.queryByRole("dialog", { name: "Nouveau client" })
+    ).toBeTruthy()
+
+    finish(1)
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Nouveau client" })
+      ).toBeNull()
+    )
+  })
+
   it("refuses a client with neither a company nor a contact name", async () => {
     await renderClients()
 

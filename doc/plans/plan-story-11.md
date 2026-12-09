@@ -62,7 +62,7 @@ Points mineurs tranchés par l’agent (validation déléguée), à partir de `I
 3. **« Nom du contact »** dans la règle « au moins la société ou le nom du contact » = le champ « Nom du contact » (nom de famille). Un prénom seul ne suffit pas.
 4. **Champs vides** : les textes sont saisis sans les espaces de début et de fin ; un champ facultatif vide est enregistré comme absent (`null`), il n’est donc pas soumis au minimum de 2 caractères.
 5. **Longueur maximale de l’email** : 254 caractères, la limite standard d’une adresse email (RFC 5321) ; `INTENT.md` n’en donne pas, la règle `security` en exige une.
-6. **Longueur maximale de l’adresse** : 200 caractères. `INTENT.md` n’en donne pas, la règle `security` en exige une : valeur choisie par l’agent, **à confirmer** (et à reporter dans `INTENT.md`).
+6. **Longueur maximale de l’adresse** : 200 caractères. `INTENT.md` n’en donne pas, la règle `security` en exige une : valeur reportée dans `INTENT.md`.
 7. **Format email** : l’expression régulière de la norme HTML (WHATWG, `input type="email"`), plutôt qu’une règle maison. Le champ est en `type="email"` (clavier adapté sur téléphone).
 8. **Ordre de la liste** : l’ordre de création, comme le prototype (non alphabétique).
 9. **Colonnes en `text`** : les longueurs sont vérifiées par le schéma partagé (formulaire et serveur). Une colonne `varchar(n)` ajoute un contrôle de longueur au message générique en anglais, qui passerait avant le message en français.

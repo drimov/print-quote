@@ -25,6 +25,9 @@ const contactName = (label: string) => (schema: Schema.String) =>
 export const newClientSchema = createInsertSchema(clients, {
   company: (schema) =>
     schema.check(
+      Schema.isPattern(/\S/, {
+        message: "La société ne peut pas être vide."
+      }),
       Schema.isMaxLength(100, {
         message: "La société fait 100 caractères au plus."
       })
