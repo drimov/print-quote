@@ -44,9 +44,10 @@ const aboveZero = (message: string, tooHigh: string) => () =>
     Schema.isLessThanOrEqualTo(maxInteger, { message: tooHigh })
   )
 
-// A new spool, from its table (INTENT.md, Bobine): material, brand and color
-// name required, 80 characters at most together; weight and threshold above 0,
-// left to their defaults when missing; purchase price above 0.
+// A new or edited spool, from its table (INTENT.md, Bobine): material, brand
+// and color name required, 80 characters at most together; weight and
+// threshold above 0, left to their defaults when missing; purchase price above
+// 0. The archiving time is left out: no form archives a spool.
 export const spoolSchema = createInsertSchema(spools, {
   material: required("Le matériau est obligatoire."),
   brand: required("La marque est obligatoire."),
@@ -73,20 +74,37 @@ export const spoolSchema = createInsertSchema(spools, {
         "Le seuil d’alerte est trop élevé."
       )()
     )
-}).check(
-  Schema.makeFilter((spool) =>
-    spoolName(spool).length > spoolNameMaxLength
-      ? {
-          path: ["material"],
-          issue: `Matériau, marque et couleur : ${spoolNameMaxLength} caractères au plus en tout.`
-        }
-      : undefined
+})
+  .mapFields(Struct.omit(["archivedAt"]))
+  .check(
+    Schema.makeFilter((spool) =>
+      spoolName(spool).length > spoolNameMaxLength
+        ? {
+            path: ["material"],
+            issue: `Matériau, marque et couleur : ${spoolNameMaxLength} caractères au plus en tout.`
+          }
+        : undefined
+    )
   )
-)
 
 export type SpoolFields = typeof spoolSchema.Type
 
 export const spoolValidator = Schema.toStandardSchemaV1(spoolSchema)
+
+// A spool id: a whole number of the integer column (1 to 2 147 483 647).
+const spoolIdSchema = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: maxInteger })
+)
+
+export const spoolIdValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({ id: spoolIdSchema })
+)
+
+// An edited spool: its id and the fields of the spool form.
+export const updateSpoolValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({ id: spoolIdSchema, spool: spoolSchema })
+)
 
 export type CheckResult<A> =
   | { ok: true; value: A }
