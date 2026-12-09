@@ -71,6 +71,8 @@ type Action = {
   revise?: true
   // Deletes the draft.
   remove?: true
+  // Marks the draft sent, without any email.
+  markSent?: true
 }
 
 // Modifies a sent quote (reviseQuoteFn): the number of its draft copy, or the
@@ -90,6 +92,12 @@ export type DecideQuote = (
   number: string,
   decision: QuoteDecision
 ) => Promise<Result<{ month: string }, keyof typeof labels.errors>>
+
+// Marks a draft sent without any email (markQuoteSentFn), when none is
+// configured: nothing, or the tag of its error.
+export type MarkQuoteSent = (
+  number: string
+) => Promise<Result<void, keyof typeof labels.errors>>
 
 // Recalculates a draft with the settings of the moment (recalculateQuoteFn):
 // nothing, or the tag of its error.
@@ -120,6 +128,21 @@ const actionsByStatus: Record<QuoteView["status"], Action[]> = {
   ],
   declined: [{ label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }],
   cancelled: [{ label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }]
+}
+
+// Without any email configured (issue #216): the draft is marked sent, its PDF
+// sent by the printer himself, and a sent quote offers its PDF again instead
+// of an email.
+const actionsWithoutEmail: Record<QuoteView["status"], Action[]> = {
+  ...actionsByStatus,
+  draft: [
+    { label: "Marquer envoyé", variant: "default", markSent: true },
+    ...actionsByStatus.draft.slice(1)
+  ],
+  sent: [
+    ...actionsByStatus.sent.filter((action) => action.dialog !== "email"),
+    { label: "Aperçu du PDF", variant: "ghost", dialog: "pdf" }
+  ]
 }
 
 // A figure, or a dash when there is none (no total, no time spent).
@@ -156,6 +179,7 @@ export function QuoteDetailScreen({
   editQuoteLine,
   setLineMinutes,
   sendQuote,
+  markQuoteSent,
   decideQuote,
   reviseQuote,
   deleteQuote,
@@ -175,6 +199,8 @@ export function QuoteDetailScreen({
   editQuoteLine: EditQuoteLine
   setLineMinutes: SetLineMinutes
   sendQuote: SendQuote
+  // Given when no email is configured: « Marquer envoyé » replaces the email.
+  markQuoteSent?: MarkQuoteSent
   decideQuote: DecideQuote
   reviseQuote: ReviseQuote
   deleteQuote: DeleteQuote
@@ -260,6 +286,22 @@ export function QuoteDetailScreen({
     }
   }
 
+  // « Marquer envoyé », without any email configured.
+  async function markSent() {
+    if (!markQuoteSent) return
+    setRunning(true)
+    try {
+      const marked = await markQuoteSent(quote.quoteNumber)
+      if (marked.ok) toast.success(`${quote.quoteNumber} marqué envoyé.`)
+      else toast.error(labels.errors[marked.error])
+      await router.invalidate()
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setRunning(false)
+    }
+  }
+
   // « Recalculer »: the draft takes the settings of the moment.
   async function recalculate() {
     setRunning(true)
@@ -283,8 +325,12 @@ export function QuoteDetailScreen({
     else if (action.decision) void decide(action.decision)
     else if (action.revise) void revise()
     else if (action.remove) void remove()
+    else if (action.markSent) void markSent()
   }
-  const primaryAction = actionsByStatus[quote.status][0]
+  const actions = (markQuoteSent ? actionsWithoutEmail : actionsByStatus)[
+    quote.status
+  ]
+  const primaryAction = actions[0]
   const stockWarnings = quote.stockShortages.map(shortageText)
   // The bar below `lg` gathers every warning of the quote (prototype).
   const warnings = [
@@ -540,7 +586,7 @@ export function QuoteDetailScreen({
               ))}
             </dl>
           </div>
-          {actionsByStatus[quote.status].map((action) => (
+          {actions.map((action) => (
             <ActionButton
               key={action.label}
               action={action}
@@ -642,7 +688,8 @@ function ActionButton({
         disabled &&
         (action.decision !== undefined ||
           action.revise === true ||
-          action.remove === true)
+          action.remove === true ||
+          action.markSent === true)
       }
       onClick={() => onRun(action)}
     >

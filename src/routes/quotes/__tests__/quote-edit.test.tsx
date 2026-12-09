@@ -35,6 +35,7 @@ import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { formatCents } from "@/lib/format"
 import { labels } from "@/lib/labels"
 import {
+  disabledFakeMailerLayer,
   failFakeMails,
   fakeMailerLayer,
   fakeSentMails,
@@ -42,7 +43,7 @@ import {
 } from "@/lib/mailer.fake"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
-import { sendQuote } from "@/services/quote-email.service"
+import { markQuoteSent, sendQuote } from "@/services/quote-email.service"
 import type { QuoteEmailFields } from "@/services/quote-email.validator"
 import { getQuotePdf } from "@/services/quote-pdf.service"
 import {
@@ -223,13 +224,20 @@ const sendQuoteFn = vi.fn((quoteNumber: string, email: QuoteEmailFields) =>
   )
 )
 
+// The server without any email configured.
+const markQuoteSentFn = vi.fn((quoteNumber: string) =>
+  runResultOnFakes(
+    markQuoteSent(quoteNumber).pipe(Effect.provide(disabledFakeMailerLayer))
+  )
+)
+
 const reviseQuoteFn = vi.fn((quoteNumber: string) =>
   runResultOnFakes(reviseQuote(quoteNumber))
 )
 
 const money = (cents: number) => formatCents(cents, "EUR")
 
-async function renderQuote(quote?: QuoteView) {
+async function renderQuote(quote?: QuoteView, { withoutEmail = false } = {}) {
   const choices: QuoteChoices = await run(listQuoteChoices)
   return renderScreen(
     <QuoteDetailScreen
@@ -241,6 +249,7 @@ async function renderQuote(quote?: QuoteView) {
       editQuoteLine={editQuoteLineFn}
       setLineMinutes={setLineMinutesFn}
       sendQuote={sendQuoteFn}
+      markQuoteSent={withoutEmail ? markQuoteSentFn : undefined}
       reviseQuote={reviseQuoteFn}
       deleteQuote={vi.fn()}
       recalculateQuote={vi.fn()}
@@ -288,6 +297,7 @@ beforeEach(async () => {
     editQuoteLineFn,
     setLineMinutesFn,
     sendQuoteFn,
+    markQuoteSentFn,
     reviseQuoteFn
   ])
     fn.mockClear()
@@ -758,6 +768,71 @@ describe("QuoteDetailScreen, sending a draft to the client", () => {
       )
     ).toBeTruthy()
     expect(sendQuoteFn).not.toHaveBeenCalled()
+  })
+})
+
+describe("QuoteDetailScreen, marking a draft sent without any email configured", () => {
+  const summary = () => within(screen.getByRole("complementary"))
+  const bottomBar = () =>
+    within(screen.getByRole("region", { name: "Résumé du devis" }))
+
+  beforeEach(() => resetMailerFake())
+
+  it("offers « Marquer envoyé » instead of « Envoyer au client », in the summary and the bottom bar", async () => {
+    await renderQuote(undefined, { withoutEmail: true })
+
+    for (const panel of [summary(), bottomBar()]) {
+      expect(panel.getByRole("button", { name: "Marquer envoyé" })).toBeTruthy()
+      expect(
+        panel.queryByRole("button", { name: "Envoyer au client" })
+      ).toBeNull()
+    }
+    expect(
+      summary().getByRole("button", { name: "Aperçu du PDF" })
+    ).toBeTruthy()
+  })
+
+  it("marks the draft sent without any dialog nor email", async () => {
+    await renderQuote(undefined, { withoutEmail: true })
+
+    fireEvent.click(summary().getByRole("button", { name: "Marquer envoyé" }))
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(`${number} marqué envoyé.`)
+    )
+    expect(markQuoteSentFn).toHaveBeenCalledWith(number)
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(sendQuoteFn).not.toHaveBeenCalled()
+    expect(fakeSentMails()).toEqual([])
+    expect((await readQuote()).status).toBe("sent")
+  })
+
+  it("shows the error of a quote that is no longer a draft", async () => {
+    await renderQuote(undefined, { withoutEmail: true })
+    setFakeQuoteStatus(1, "cancelled")
+
+    fireEvent.click(summary().getByRole("button", { name: "Marquer envoyé" }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(labels.errors.QuoteNotDraft)
+    )
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("offers the PDF instead of « Renvoyer par email » on a sent quote", async () => {
+    setFakeQuoteStatus(1, "sent")
+    await renderQuote(undefined, { withoutEmail: true })
+
+    expect(
+      summary().queryByRole("button", { name: "Renvoyer par email" })
+    ).toBeNull()
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const dialog = within(await screen.findByRole("dialog"))
+    expect(
+      dialog
+        .getByRole("link", { name: "Télécharger le PDF" })
+        .getAttribute("href")
+    ).toBe(`/quotes/${number}/pdf`)
   })
 })
 

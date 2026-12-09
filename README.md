@@ -14,6 +14,8 @@ vp run test:e2e
 vp build
 ```
 
+L'envoi des devis par email est facultatif : `RESEND_API_KEY` (production) ou `SMTP_URL` (dev, e2e, CI : Mailpit de `compose.yml`). Resend l'emporte quand les deux sont définis. Sans aucune des deux, l'application démarre sans email, et « Envoyer au client » devient « Marquer envoyé » : l'imprimeur télécharge le PDF et l'envoie lui-même.
+
 ## Visuals
 
 | Canvas                                                          | Lien                                                        |

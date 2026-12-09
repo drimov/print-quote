@@ -24,13 +24,18 @@ import {
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import {
   afterFakeMailSent,
+  disabledFakeMailerLayer,
   failFakeMails,
   fakeMailerLayer,
   fakeSentMails,
   resetMailerFake
 } from "@/lib/mailer.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
-import { sendQuote } from "@/services/quote-email.service"
+import {
+  emailEnabled,
+  markQuoteSent,
+  sendQuote
+} from "@/services/quote-email.service"
 import { createQuote, getQuote } from "@/services/quotes.service"
 
 vi.mock(
@@ -81,6 +86,16 @@ const send = (quoteNumber = number, fields = email) =>
       yield* TestClock.setTime(sentAt)
       return yield* sendQuote(quoteNumber, fields)
     }).pipe(Effect.provide([fakeMailerLayer, TestClock.layer()]))
+  )
+
+// Marks the quote sent without email, at the frozen moment, with the email
+// disabled unless another mailer is given.
+const markSent = (quoteNumber = number, mailer = disabledFakeMailerLayer) =>
+  runResultOnFakes(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(sentAt)
+      return yield* markQuoteSent(quoteNumber)
+    }).pipe(Effect.provide([mailer, TestClock.layer()]))
   )
 
 const status = async () => (await run(getQuote(number)))?.status
@@ -275,5 +290,76 @@ describe("sendQuote", () => {
     )
     await expect(send("D-2026")).rejects.toThrow("No quote D-2026")
     expect(fakeSentMails()).toEqual([])
+  })
+})
+
+describe("sendQuote without email configured", () => {
+  it("stops, sends nothing, and the quote stays a draft: the screen never offers it", async () => {
+    await expect(
+      runResultOnFakes(
+        sendQuote(number, email).pipe(Effect.provide(disabledFakeMailerLayer))
+      )
+    ).rejects.toThrow("Email sending is disabled")
+    expect(fakeSentMails()).toEqual([])
+    expect(await status()).toBe("draft")
+  })
+})
+
+describe("emailEnabled", () => {
+  it("says whether the quotes can be emailed", async () => {
+    expect(await run(emailEnabled.pipe(Effect.provide(fakeMailerLayer)))).toBe(
+      true
+    )
+    expect(
+      await run(emailEnabled.pipe(Effect.provide(disabledFakeMailerLayer)))
+    ).toBe(false)
+  })
+})
+
+describe("markQuoteSent", () => {
+  it("marks the draft sent at this moment, without any email", async () => {
+    expect(await markSent()).toEqual({ ok: true, value: undefined })
+
+    expect(await status()).toBe("sent")
+    expect(fakeQuoteRows()[0]?.sentAt).toEqual(new Date(sentAt))
+    expect(fakeSentMails()).toEqual([])
+  })
+
+  it("keeps on the quote the header and the legal notices of its PDF", async () => {
+    await markSent()
+
+    const { companyLogo: _logo, ...header } = quoteHeaderExample
+    expect(fakeQuoteRows()[0]?.sentPdfHeader).toEqual({
+      header,
+      legalNotice: quoteDefaultsExample.legalNotice
+    })
+  })
+
+  it("needs no sender address in the settings: the printer sends the PDF himself", async () => {
+    resetSettingsFake(settings(null))
+
+    expect(await markSent()).toEqual({ ok: true, value: undefined })
+    expect(await status()).toBe("sent")
+  })
+
+  it("refuses a quote that is no longer a draft", async () => {
+    setFakeQuoteStatus(1, "accepted")
+
+    expect(await markSent()).toEqual({ ok: false, error: "QuoteNotDraft" })
+    expect(await status()).toBe("accepted")
+    expect(fakeQuoteRows()[0]?.sentAt).toBeNull()
+  })
+
+  it("stops when an email is configured: the quote is sent by email then", async () => {
+    await expect(markSent(number, fakeMailerLayer)).rejects.toThrow(
+      "Email sending is enabled"
+    )
+    expect(await status()).toBe("draft")
+  })
+
+  it("stops on a quote that does not exist", async () => {
+    await expect(markSent("D-20261209-02")).rejects.toThrow(
+      "No quote D-20261209-02"
+    )
   })
 })
