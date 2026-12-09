@@ -26,6 +26,7 @@ import {
 } from "@/services/clients.service"
 import {
   hourlyWearCents,
+  listArchivedPrinters,
   listPrinters,
   listQuotablePrinters
 } from "@/services/printers.service"
@@ -565,6 +566,12 @@ export class MissingPrinterRate extends Data.TaggedError(
   "MissingPrinterRate"
 )<{}> {}
 
+// The spool chosen for a line is archived: another one in service is needed.
+export class ArchivedSpool extends Data.TaggedError("ArchivedSpool")<{}> {}
+
+// The printer chosen for a line is archived: another one in service is needed.
+export class ArchivedPrinter extends Data.TaggedError("ArchivedPrinter")<{}> {}
+
 // The labor minutes of each step, as a line keeps them.
 type LaborMinutes = Pick<QuoteLine, (typeof laborSteps)[number][2]>
 
@@ -589,17 +596,22 @@ const priceLine = ({
   Effect.gen(function* () {
     const file = yield* found(yield* getSlicedFile(slicedFileId), "sliced file")
     const stock = yield* listSpools
-    const spool = yield* found(
-      stock.find((each) => each.id === spoolId),
-      "spool"
-    )
+    const inStock = stock.find((each) => each.id === spoolId)
+    if (!inStock && (yield* readArchivedSpools).some((e) => e.id === spoolId))
+      return yield* new ArchivedSpool()
+    const spool = yield* found(inStock, "spool")
     // The price per kg of the last spool bought of its reference.
     const pricePerKgCents = filamentReference(spool, stock).pricePerKgCents
     if (pricePerKgCents === null) return yield* new MissingSpoolPrice()
-    const printer = yield* found(
-      (yield* listPrinters).find((each) => each.id === printerId),
-      "printer"
+    const inService = (yield* listPrinters).find(
+      (each) => each.id === printerId
     )
+    if (
+      !inService &&
+      (yield* listArchivedPrinters).some((each) => each.id === printerId)
+    )
+      return yield* new ArchivedPrinter()
+    const printer = yield* found(inService, "printer")
     // A missing lifetime leaves the printer without a rate (#155).
     const hourlyDepreciationCents = printer.hourlyDepreciationCents
     if (hourlyDepreciationCents === null || printer.hourlyWearCents === null)
