@@ -2,10 +2,12 @@ import { Effect } from "effect"
 
 import type * as Real from "@/data/settings.repository"
 
-// In-memory settings row, for the tests only.
-let row: Real.FixedCosts | undefined
+type Row = Partial<Real.FixedCosts & Real.ProductionCosts>
 
-export function resetSettingsFake(initial?: Real.FixedCosts) {
+// In-memory settings row, for the tests only. A column never saved is absent.
+let row: Row | undefined
+
+export function resetSettingsFake(initial?: Row) {
   row = initial && { ...initial }
 }
 
@@ -13,11 +15,61 @@ export function fakeSettingsRow() {
   return row && { ...row }
 }
 
-export const getFixedCosts: typeof Real.getFixedCosts = Effect.sync(() =>
-  fakeSettingsRow()
+const save = (values: Row) =>
+  Effect.sync(() => {
+    row = { ...row, ...values }
+  })
+
+export const getFixedCosts: typeof Real.getFixedCosts = Effect.sync(() => {
+  if (
+    row?.rentCents === undefined ||
+    row.propertyTaxCents === undefined ||
+    row.chargesCents === undefined ||
+    row.insuranceCents === undefined ||
+    row.softwareCents === undefined ||
+    row.internetPhoneCents === undefined ||
+    row.equipmentCents === undefined ||
+    row.printMinutesPerMonth === undefined
+  )
+    return undefined
+  return {
+    rentCents: row.rentCents,
+    propertyTaxCents: row.propertyTaxCents,
+    chargesCents: row.chargesCents,
+    insuranceCents: row.insuranceCents,
+    softwareCents: row.softwareCents,
+    internetPhoneCents: row.internetPhoneCents,
+    equipmentCents: row.equipmentCents,
+    printMinutesPerMonth: row.printMinutesPerMonth
+  }
+})
+
+export const getProductionCosts: typeof Real.getProductionCosts = Effect.sync(
+  () =>
+    row && {
+      laborRateDesignCents: row.laborRateDesignCents ?? null,
+      laborRateSlicerCents: row.laborRateSlicerCents ?? null,
+      laborRateLaunchCents: row.laborRateLaunchCents ?? null,
+      laborRateRemovalCents: row.laborRateRemovalCents ?? null,
+      laborRateFinishingCents: row.laborRateFinishingCents ?? null,
+      laborRateQualityCents: row.laborRateQualityCents ?? null,
+      kwhPriceTenThousandths: row.kwhPriceTenThousandths ?? null,
+      consumablesCentsPerHour: row.consumablesCentsPerHour ?? null,
+      failurePercentPla: row.failurePercentPla ?? null,
+      failurePercentPetg: row.failurePercentPetg ?? null,
+      failurePercentAbsAsa: row.failurePercentAbsAsa ?? null,
+      failurePercentTpu: row.failurePercentTpu ?? null,
+      wearFactorNormalHundredths: row.wearFactorNormalHundredths ?? null,
+      wearFactorTpuHundredths: row.wearFactorTpuHundredths ?? null,
+      wearFactorAbrasiveHundredths: row.wearFactorAbrasiveHundredths ?? null,
+      wearFactorGlowHundredths: row.wearFactorGlowHundredths ?? null,
+      roundPrintTimeUp: row.roundPrintTimeUp ?? null
+    }
 )
 
-export const saveFixedCosts: typeof Real.saveFixedCosts = (fixedCosts) =>
-  Effect.sync(() => {
-    row = { ...fixedCosts }
-  })
+export const saveFixedCosts: typeof Real.saveFixedCosts = save
+export const saveLaborRates: typeof Real.saveLaborRates = save
+export const saveElectricity: typeof Real.saveElectricity = save
+export const saveFailureRates: typeof Real.saveFailureRates = save
+export const saveWearFactors: typeof Real.saveWearFactors = save
+export const savePrintTimeRounding: typeof Real.savePrintTimeRounding = save
