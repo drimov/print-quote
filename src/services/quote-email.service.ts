@@ -4,7 +4,7 @@ import { getQuote as readQuote, markQuoteSent } from "@/data/quotes.repository"
 import { Mailer } from "@/lib/mailer"
 import { renderQuotePdf } from "@/lib/quote-pdf-document"
 import type { QuoteEmailFields } from "@/services/quote-email.validator"
-import { quotePdf } from "@/services/quote-pdf.service"
+import { pdfHeader, quotePdf } from "@/services/quote-pdf.service"
 import {
   getQuote,
   parseQuoteNumber,
@@ -34,9 +34,11 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
     const settings = yield* getQuoteSettings
     const { companyName, senderEmail } = settings.header
     if (!senderEmail) return yield* new MissingSenderEmail()
+    // The header and the legal notices sent are kept on the quote with its
+    // status: its PDF no longer changes (INTENT.md, Cycle de vie).
+    const sentPdfHeader = pdfHeader(settings)
     const pdf = quotePdf(quote, {
-      header: settings.header,
-      legalNotice: settings.defaults.legalNotice,
+      ...sentPdfHeader,
       currency: settings.currencyAndTimeZone.currency,
       logo: yield* getCompanyLogo
     })
@@ -53,7 +55,7 @@ export const sendQuote = (number: string, email: QuoteEmailFields) =>
     })
     const sentAt = DateTime.toDateUtc(yield* DateTime.now)
     // The status is checked again by the update: a quote changed in between is kept.
-    const updated = yield* markQuoteSent(row.id, sentAt)
+    const updated = yield* markQuoteSent(row.id, sentAt, sentPdfHeader)
     if (!updated) return yield* new QuoteNotDraft()
     return { to: quote.clientEmail }
   })

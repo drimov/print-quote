@@ -11,7 +11,11 @@ import {
 } from "@/data/__tests__/settings-fixtures"
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
-import { resetQuotesFake } from "@/data/quotes.repository.fake"
+import {
+  markQuoteSent,
+  resetQuotesFake,
+  setFakeQuoteStatus
+} from "@/data/quotes.repository.fake"
 import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
   addSlicedFile,
@@ -33,8 +37,10 @@ import {
 import {
   createQuote,
   getQuote,
+  reviseQuote,
   type QuoteView
 } from "@/services/quotes.service"
+import { saveQuoteDefaults, saveQuoteHeader } from "@/services/settings.service"
 
 vi.mock(
   "@/data/quotes.repository",
@@ -59,10 +65,15 @@ vi.mock(
 )
 
 import {
+  freezeFakesClock,
   runOnFakes as run,
   runResultOnFakes as runResult
 } from "@/services/__tests__/run-on-fakes"
 import { saveCompanyLogo } from "@/services/settings.service"
+
+// Read on 12 December 2026, before the end of validity of the quote: a sent
+// one stays sent (story 28).
+freezeFakesClock("2026-12-12T15:00:00Z")
 
 // 10 phone stands at 17,66 € (176,60 €, cost price 91,23 €, net profit
 // 85,37 €), 30 % deposit, 5 business days, without adjustments.
@@ -436,6 +447,92 @@ describe("getQuotePdf", () => {
     expect(Buffer.from(file!.bytes).toString("latin1")).toMatch(
       /\/Subtype \/Image/
     )
+  })
+
+  // The header and the legal notices of the settings when the quote was sent.
+  const kept = {
+    header: {
+      companyName: "Atelier Dupont 3D",
+      companyAddress: "12 rue des Imprimeurs, 69002 Lyon",
+      companySiret: "123 456 789 00012",
+      senderEmail: "devis@atelier-dupont.fr",
+      companyPhone: "04 72 00 00 00"
+    },
+    legalNotice: "Mentions gardées à l’envoi."
+  }
+
+  // The settings changed after the quote was sent.
+  const changeSettings = () =>
+    run(
+      Effect.gen(function* () {
+        yield* saveQuoteHeader({
+          ...quoteHeaderExample,
+          companyName: "Atelier Martin 3D",
+          companyAddress: "5 quai Saint-Antoine, 69002 Lyon"
+        })
+        yield* saveQuoteDefaults({
+          ...quoteDefaultsExample,
+          legalNotice: "Nouvelles mentions des réglages."
+        })
+      })
+    )
+
+  it("keeps on a sent, accepted, declined or cancelled quote the header and the legal notices kept when it was sent", async () => {
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept))
+    await changeSettings()
+
+    for (const status of [
+      "sent",
+      "accepted",
+      "declined",
+      "cancelled"
+    ] as const) {
+      setFakeQuoteStatus(1, status)
+      const pdf = await run(getQuotePdf("D-20261209-01"))
+
+      expect(pdf?.company).toEqual({
+        name: "Atelier Dupont 3D",
+        lines: [
+          "12 rue des Imprimeurs, 69002 Lyon",
+          "SIRET 123 456 789 00012",
+          "devis@atelier-dupont.fr",
+          "04 72 00 00 00"
+        ]
+      })
+      expect(pdf?.terms).toContain("Mentions gardées à l’envoi.")
+      expect(pdf?.terms).not.toContain("Nouvelles mentions des réglages.")
+    }
+  })
+
+  it("follows the settings on a draft", async () => {
+    await changeSettings()
+
+    const pdf = await run(getQuotePdf("D-20261209-01"))
+
+    expect(pdf?.company.name).toBe("Atelier Martin 3D")
+    expect(pdf?.terms).toContain("Nouvelles mentions des réglages.")
+  })
+
+  it("follows the settings on the draft copy of a modified quote", async () => {
+    await run(markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), kept))
+    const copy = await run(Effect.orDie(reviseQuote("D-20261209-01")))
+    await changeSettings()
+
+    const pdf = await run(getQuotePdf(copy))
+
+    expect(pdf?.company.name).toBe("Atelier Martin 3D")
+    expect(pdf?.terms).toContain("Nouvelles mentions des réglages.")
+    expect(pdf?.terms).not.toContain("Mentions gardées à l’envoi.")
+  })
+
+  it("follows the settings on a quote sent before its header was kept", async () => {
+    setFakeQuoteStatus(1, "sent")
+    await changeSettings()
+
+    const pdf = await run(getQuotePdf("D-20261209-01"))
+
+    expect(pdf?.company.name).toBe("Atelier Martin 3D")
+    expect(pdf?.terms).toContain("Nouvelles mentions des réglages.")
   })
 
   it("finds no PDF for an unknown number", async () => {

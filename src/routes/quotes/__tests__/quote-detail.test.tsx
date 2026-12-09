@@ -16,7 +16,7 @@ import {
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
 import { addProduct, resetProductsFake } from "@/data/products.repository.fake"
-import { resetQuotesFake } from "@/data/quotes.repository.fake"
+import { markQuoteSent, resetQuotesFake } from "@/data/quotes.repository.fake"
 import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
   addSlicedFile,
@@ -37,6 +37,7 @@ import {
   type QuoteChoices,
   type QuoteView
 } from "@/services/quotes.service"
+import { saveQuoteDefaults, saveQuoteHeader } from "@/services/settings.service"
 
 vi.mock(
   "@/data/quotes.repository",
@@ -584,6 +585,45 @@ describe("QuoteDetailScreen", () => {
     fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
     const withoutLogo = within(await screen.findByRole("dialog"))
     expect(withoutLogo.queryByRole("img", { name: "Logo" })).toBeNull()
+  })
+
+  it("previews a declined quote with the header and the legal notices kept when it was sent, not the settings changed since", async () => {
+    const header = quoteHeaderExample
+    await run(
+      markQuoteSent(1, new Date("2026-12-10T08:30:00Z"), {
+        header,
+        legalNotice: quoteDefaultsExample.legalNotice
+      })
+    )
+    await run(
+      Effect.gen(function* () {
+        yield* saveQuoteHeader({
+          ...quoteHeaderExample,
+          companyName: "Atelier Martin 3D"
+        })
+        yield* saveQuoteDefaults({
+          ...quoteDefaultsExample,
+          legalNotice: "Nouvelles mentions des réglages."
+        })
+      })
+    )
+
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={{ ...quote, status: "declined" }}
+        pdf={(await run(getQuotePdf(quote.quoteNumber)))!}
+        choices={choices}
+        {...saving}
+      />
+    )
+
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const dialog = within(await screen.findByRole("dialog"))
+    const text = dialog.getByRole("article").textContent ?? ""
+    expect(text).toContain("Atelier Dupont 3D")
+    expect(text).toContain(quoteDefaultsExample.legalNotice)
+    expect(text).not.toContain("Atelier Martin 3D")
+    expect(text).not.toContain("Nouvelles mentions des réglages.")
   })
 
   it("downloads the PDF file of the quote from the preview", async () => {

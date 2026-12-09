@@ -61,7 +61,7 @@ describe("clients service", () => {
     expect(await run(listClients)).toEqual([])
   })
 
-  it("adds a client, then lists it with its name, email and revenue", async () => {
+  it("adds a client, then lists it with its name and email", async () => {
     const id = await run(addClient(person))
 
     expect(fakeClientRows()).toEqual([{ id, ...person, archivedAt: null }])
@@ -69,8 +69,7 @@ describe("clients service", () => {
       {
         id,
         name: "Thomas Rey",
-        email: "thomas.rey@exemple.fr",
-        revenueCents: 0
+        email: "thomas.rey@exemple.fr"
       }
     ])
   })

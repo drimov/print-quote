@@ -4,6 +4,7 @@ import {
   bytea,
   date,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -225,6 +226,19 @@ export type QuoteStatus =
   | "declined"
   | "cancelled"
 
+// What the PDF of a quote showed of the settings when it was sent: the header
+// of the workshop and the legal notices (INTENT.md, Cycle de vie).
+export type SentPdfHeader = {
+  header: {
+    companyName: string | null
+    companyAddress: string | null
+    companySiret: string | null
+    senderEmail: string | null
+    companyPhone: string | null
+  }
+  legalNotice: string | null
+}
+
 // The quotes. Its number is D-AAAAMMJJ-NN: the day it was issued, in the time
 // zone of the settings, and its rank that day (INTENT.md, Devis). Validity,
 // deposit, lead time and minimum price are taken from the settings when it is
@@ -251,6 +265,10 @@ export const quotes = pgTable(
     minimumPriceCents: integer().notNull().default(0),
     // When its email left; null while it was never sent.
     sentAt: timestamp({ withTimezone: true }),
+    // The header and the legal notices of its PDF when it was sent, shown
+    // from then on whatever the settings say; null on a draft, and on a quote
+    // sent before they were kept.
+    sentPdfHeader: jsonb().$type<SentPdfHeader>(),
     // When it was cancelled; null while it is not.
     cancelledAt: timestamp({ withTimezone: true }),
     // The draft copied from it when it was modified after being sent, its

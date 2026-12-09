@@ -2,8 +2,14 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { Database } from "@/data/database"
-import { quoteDayCounters, quoteLines, quotes } from "@/data/schema"
+import {
+  quoteDayCounters,
+  quoteLines,
+  quotes,
+  type SentPdfHeader
+} from "@/data/schema"
 
+export type { SentPdfHeader }
 export type Quote = typeof quotes.$inferSelect
 // A new quote: its rank of the day is given when it is added, its status is a
 // draft, never sent, decided, cancelled or replaced.
@@ -13,6 +19,7 @@ export type NewQuote = Omit<
   | "dayNumber"
   | "status"
   | "sentAt"
+  | "sentPdfHeader"
   | "decidedAt"
   | "cancelledAt"
   | "replacedById"
@@ -233,18 +240,20 @@ export const listClientQuotes = (
   clientId: number
 ): Effect.Effect<QuoteWithLines[], never, Database> => latestFirst(clientId)
 
-// Marks a draft sent at this time, in one statement; says whether a quote was
-// updated: a quote that is no longer a draft is kept.
+// Marks a draft sent at this time with the header and the legal notices of
+// the PDF sent, in one statement; says whether a quote was updated: a quote
+// that is no longer a draft is kept.
 export const markQuoteSent = (
   id: number,
-  sentAt: Date
+  sentAt: Date,
+  sentPdfHeader: SentPdfHeader
 ): Effect.Effect<boolean, never, Database> =>
   Effect.gen(function* () {
     const db = yield* Database
     const updated = yield* Effect.promise(() =>
       db
         .update(quotes)
-        .set({ status: "sent", sentAt })
+        .set({ status: "sent", sentAt, sentPdfHeader })
         .where(and(eq(quotes.id, id), eq(quotes.status, "draft")))
         .returning({ id: quotes.id })
     )
@@ -255,8 +264,9 @@ export const markQuoteSent = (
 // is sent (INTENT.md, Cycle de vie): the copy takes the next rank of this day,
 // with the client, subject, validity, adjustments and minimum price of the
 // quote, and its lines as they were calculated; the quote is cancelled at this
-// time and points to its copy. Gives back the copy's rank of the day, or
-// undefined when the quote is no longer sent.
+// time and points to its copy. The copy is a draft: it keeps no header of a
+// sent PDF. Gives back the copy's rank of the day, or undefined when the
+// quote is no longer sent.
 export const replaceSentQuote = (
   id: number,
   issuedOn: string,
@@ -288,6 +298,7 @@ export const replaceSentQuote = (
           dayNumber: _dayNumber,
           status: _status,
           sentAt: _sentAt,
+          sentPdfHeader: _sentPdfHeader,
           cancelledAt: _cancelledAt,
           replacedById: _replacedById,
           ...copied

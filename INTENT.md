@@ -121,7 +121,7 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
 Brouillon → Envoyé → Accepté, Refusé ou Annulé.
 
 - **Brouillon** : modifiable, supprimable. Calculé avec les réglages du moment ; si un réglage change ensuite, le brouillon le signale et propose de recalculer, rien ne change sans ce clic.
-- **Envoyé** : le PDF est parti par email. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer.
+- **Envoyé** : le PDF est parti par email. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer. L'en-tête de l'entreprise et les mentions légales du PDF sont figés à l'envoi : un devis envoyé, accepté, refusé ou annulé les garde, quand un brouillon suit les réglages.
 - **Accepté** : l'imprimeur le marque accepté à la signature du client. Ses prix sont figés.
 - **Refusé** : l'imprimeur le marque refusé. Ses prix sont figés.
 - **Annulé** : remplacé par une nouvelle version, ou expiré. Un devis envoyé dont la date de validité passe sans acceptation devient annulé ; il ne peut plus être accepté. Ses prix sont figés.
@@ -138,6 +138,7 @@ Brouillon → Envoyé → Accepté, Refusé ou Annulé.
 ### Impression
 
 - Sur un devis accepté, l'imprimeur enregistre chaque impression : date, ligne, bobine utilisée, poids réel, réussie ou ratée. Le poids est déduit de la bobine ; une impression ratée se déduit aussi et compte dans le coût des impressions ratées.
+- Le poids réel d'une impression, en grammes entiers, est supérieur à 0.
 - Une impression enregistrée par erreur se supprime : son poids revient sur la bobine.
 - Les heures imprimées font avancer l'usage des pièces d'usure de l'imprimante.
 

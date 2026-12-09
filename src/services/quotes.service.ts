@@ -32,7 +32,8 @@ import {
 import {
   getClient,
   listArchivedClients,
-  listClients
+  listClients,
+  type ClientRow
 } from "@/services/clients.service"
 import {
   hourlyWearCents,
@@ -59,6 +60,7 @@ import {
 } from "@/services/settings.service"
 import { filamentHundredthsGrams } from "@/services/sliced-file.service"
 import {
+  ArchivedSpool,
   filamentReference,
   listSpools,
   referenceKey,
@@ -584,9 +586,6 @@ export class MissingPrinterRate extends Data.TaggedError(
   "MissingPrinterRate"
 )<{}> {}
 
-// The spool chosen for a line is archived: another one in service is needed.
-export class ArchivedSpool extends Data.TaggedError("ArchivedSpool")<{}> {}
-
 // The printer chosen for a line is archived: another one in service is needed.
 export class ArchivedPrinter extends Data.TaggedError("ArchivedPrinter")<{}> {}
 
@@ -1007,6 +1006,31 @@ const totals = (quote: QuoteWithLines) =>
     quote.lines.map((line) => lineView(line, quote.status)),
     quote
   )
+
+// What each client brought in, by client id: the sum of the totals HT of its
+// accepted quotes, rush surcharge, discount and minimum price included. A
+// declined or cancelled quote never counts (INTENT.md, Cycle de vie).
+export function revenueByClient(quotes: readonly QuoteWithLines[]) {
+  const revenue = new Map<number, number>()
+  for (const quote of quotes) {
+    if (quote.status !== "accepted") continue
+    revenue.set(
+      quote.clientId,
+      (revenue.get(quote.clientId) ?? 0) + totals(quote).totalCents
+    )
+  }
+  return revenue
+}
+
+// The client list, ready to show: each active client with its revenue.
+export const listClientsWithRevenue = Effect.gen(function* () {
+  const [clients, quotes] = yield* Effect.all([listClients, readQuotes])
+  const revenue = revenueByClient(quotes)
+  return clients.map((client): ClientRow => ({
+    ...client,
+    revenueCents: revenue.get(client.id) ?? 0
+  }))
+})
 
 // Every quote, the latest first, in the tab of its status. The client's name
 // comes from the active and the archived clients: an archived client keeps

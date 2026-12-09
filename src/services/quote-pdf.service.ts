@@ -1,18 +1,26 @@
 import { Effect } from "effect"
 
 import {
+  getQuote as readQuote,
+  type SentPdfHeader
+} from "@/data/quotes.repository"
+import {
   formatBusinessDays,
   formatCents,
   formatDay,
   formatPercent
 } from "@/lib/format"
 import { renderQuotePdf } from "@/lib/quote-pdf-document"
-import { getQuote, type QuoteView } from "@/services/quotes.service"
+import {
+  getQuote,
+  parseQuoteNumber,
+  type QuoteView
+} from "@/services/quotes.service"
 import { QUOTE_NUMBER_MAX_LENGTH } from "@/services/quotes.validator"
 import {
   getCompanyLogo,
   getQuoteSettings,
-  type QuoteHeader
+  type QuoteSettingsView
 } from "@/services/settings.service"
 
 // A line of the PDF: what the client sees of a piece, its price only.
@@ -48,12 +56,32 @@ export type QuotePdf = {
   approval: string
 }
 
-// What the PDF takes from the settings.
-export type QuotePdfSettings = {
-  header: QuoteHeader
-  legalNotice: string | null
+// What the PDF takes from the settings: the header and the legal notices, kept
+// on a quote when it is sent, the currency and the logo.
+export type QuotePdfSettings = SentPdfHeader & {
   currency: string
   logo: string | null
+}
+
+// The header and the legal notices the PDF takes from these settings.
+export function pdfHeader(settings: QuoteSettingsView): SentPdfHeader {
+  const {
+    companyName,
+    companyAddress,
+    companySiret,
+    senderEmail,
+    companyPhone
+  } = settings.header
+  return {
+    header: {
+      companyName,
+      companyAddress,
+      companySiret,
+      senderEmail,
+      companyPhone
+    },
+    legalNotice: settings.defaults.legalNotice
+  }
 }
 
 // The values entered, without the empty ones.
@@ -141,18 +169,21 @@ export function quotePdf(
   }
 }
 
-// The PDF of the quote of this number, with the header, the legal notices
-// and the currency of the settings; undefined when there is no such quote.
+// The PDF of the quote of this number, in the currency of the settings;
+// undefined when there is no such quote. A quote sent shows the header and the
+// legal notices kept when it was sent; a draft, or a quote sent before they
+// were kept, those of the settings (INTENT.md, Cycle de vie).
 export const getQuotePdf = (number: string) =>
   Effect.gen(function* () {
     // A number is 20 characters at most: a longer one is no quote.
     if (number.length > QUOTE_NUMBER_MAX_LENGTH) return undefined
     const quote = yield* getQuote(number)
     if (!quote) return undefined
+    const parsed = parseQuoteNumber(number)
+    const row = parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber))
     const settings = yield* getQuoteSettings
     return quotePdf(quote, {
-      header: settings.header,
-      legalNotice: settings.defaults.legalNotice,
+      ...(row?.sentPdfHeader ?? pdfHeader(settings)),
       currency: settings.currencyAndTimeZone.currency,
       logo: yield* getCompanyLogo
     })
