@@ -82,22 +82,6 @@ export const settingsFixture: SettingsData = {
       ],
       { stacked: true }
     ),
-    group(
-      "Frais fixes de l’atelier, par mois",
-      [
-        field("s-f1", "Loyer, part de l’atelier", "150,00 €"),
-        field("s-f2", "Taxe foncière, part", "30,00 €"),
-        field("s-f3", "Charges", "25,00 €"),
-        field("s-f4", "Assurances", "25,00 €"),
-        field("s-f5", "Logiciels", "15,00 €"),
-        field("s-f6", "Internet et téléphone", "20,00 €"),
-        field("s-f7", "Équipement amorti", "15,50 €"),
-        field("s-hours", "Heures d’impression par mois", "200 h")
-      ],
-      {
-        note: "Soit 1,40 € ajoutés par heure d’impression (280,50 € ÷ 200 h)."
-      }
-    ),
     group("Taux de main-d’œuvre par étape", [], {
       laborSteps: [
         {

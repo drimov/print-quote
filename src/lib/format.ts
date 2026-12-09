@@ -1,0 +1,39 @@
+// Display and entry of amounts and durations, in French. Spaces stay plain
+// spaces, as everywhere in the screens; amounts that must not wrap use nowrap.
+
+const euros = new Intl.NumberFormat("fr-FR", {
+  style: "currency",
+  currency: "EUR"
+})
+
+const plainSpaces = (text: string) => text.replace(/[  ]/g, " ")
+
+// 28050 → "280,50 €"
+export function formatCents(cents: number) {
+  return plainSpaces(euros.format(cents / 100))
+}
+
+// "280,50 €", "280.5", "1 200" → 28050, 28050, 120000; undefined when it is not an amount.
+export function parseCents(text: string): number | undefined {
+  const cleaned = text.replace(/[\s  €]/g, "").replace(",", ".")
+  if (!/^-?\d+(\.\d{1,2})?$/.test(cleaned)) return undefined
+  return Math.round(Number(cleaned) * 100)
+}
+
+// 12030 → "200 h 30", 12000 → "200 h"
+export function formatMinutes(minutes: number) {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest === 0
+    ? `${hours} h`
+    : `${hours} h ${String(rest).padStart(2, "0")}`
+}
+
+// "200", "200 h", "200 h 30", "200h30", "0 h 45 min" → minutes; undefined otherwise.
+export function parseMinutes(text: string): number | undefined {
+  const match = /^\s*(\d+)\s*(?:h\s*(?:(\d{1,2})\s*(?:min)?)?)?\s*$/i.exec(text)
+  if (!match) return undefined
+  const minutes = match[2] === undefined ? 0 : Number(match[2])
+  if (minutes > 59) return undefined
+  return Number(match[1]) * 60 + minutes
+}
