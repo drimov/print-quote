@@ -1,0 +1,110 @@
+import type { FormFieldData } from "@/routes/-components/form-dialog"
+import type { ArchivedItem } from "@/routes/-components/list-page-header"
+
+export type Product = {
+  id: string
+  name: string
+  filamentReference: string
+  grams: string
+  printer: string
+  plateTime: string
+  copiesPerPlate: number
+  realMargin: string
+  unitPrice: string
+}
+
+export type ProductsData = {
+  products: Product[]
+  archived: ArchivedItem[]
+  productForm: FormFieldData[]
+}
+
+const archived: ArchivedItem[] = [
+  { name: "Porte-clés logo", note: "archivé le 12 oct." }
+]
+
+const laborSteps = [
+  ["f-m1", "Design et réparation (par lot)"],
+  ["f-m2", "Préparation dans le slicer (par lot)"],
+  ["f-m3", "Lancement (par plateau)"],
+  ["f-m4", "Retrait et supports (par pièce)"],
+  ["f-m5", "Finition (par pièce)"],
+  ["f-m6", "Contrôle qualité (par pièce)"]
+] as const
+
+const productForm: FormFieldData[] = [
+  {
+    id: "f-pname",
+    label: "Nom",
+    maxLength: 80,
+    placeholder: "Silencieux long"
+  },
+  {
+    id: "f-gcode",
+    label: "G-code du plateau",
+    placeholder: "silencieux-long.gcode"
+  },
+  { id: "f-pmargin", label: "Marge réelle", placeholder: "50 %" },
+  ...laborSteps.map(([id, label]) => ({
+    id,
+    label: `${label}, minutes`,
+    placeholder: "0 min"
+  }))
+]
+
+export const productsFixture: ProductsData = {
+  products: [
+    {
+      id: "canon",
+      name: "Canon court classique",
+      filamentReference: "ABS Artillery turquoise",
+      grams: "16,65 g",
+      printer: "Voron 2.4 350",
+      plateTime: "1 h 13",
+      copiesPerPlate: 1,
+      realMargin: "33 %",
+      unitPrice: "20,28 €"
+    },
+    {
+      id: "silencieux",
+      name: "Silencieux",
+      filamentReference: "PETG Prusament noir galaxie",
+      grams: "48 g",
+      printer: "Voron 2.4 350",
+      plateTime: "3 h 12",
+      copiesPerPlate: 2,
+      realMargin: "50 %",
+      unitPrice: "29,39 €"
+    },
+    {
+      id: "vector",
+      name: "Gearbox Vector",
+      filamentReference: "PETG Prusament gris",
+      grams: "112 g",
+      printer: "Voron 2.4 350",
+      plateTime: "6 h 30",
+      copiesPerPlate: 1,
+      realMargin: "70 %",
+      unitPrice: "136,47 €"
+    },
+    {
+      id: "mp7",
+      name: "Gearbox MP7",
+      filamentReference: "ASA Polymaker noir",
+      grams: "95 g",
+      printer: "Voron 2.4 350",
+      plateTime: "5 h 48",
+      copiesPerPlate: 1,
+      realMargin: "89 %",
+      unitPrice: "340,21 €"
+    }
+  ],
+  archived,
+  productForm
+}
+
+export const emptyProductsFixture: ProductsData = {
+  products: [],
+  archived,
+  productForm
+}

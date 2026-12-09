@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 
 export function NotFound() {
   return (
@@ -9,7 +9,9 @@ export function NotFound() {
       <p className="text-muted-foreground">
         L’adresse demandée n’existe pas ou a été déplacée.
       </p>
-      <Button render={<Link to="/" />}>Retour à l’accueil</Button>
+      <Link to="/" className={buttonVariants()}>
+        Retour à l’accueil
+      </Link>
     </main>
   )
 }

@@ -25,6 +25,8 @@ const badgeVariants = cva(
           "border-status-accepted bg-status-accepted/10 text-status-accepted",
         declined:
           "border-status-declined bg-status-declined/10 text-status-declined",
+        cancelled:
+          "border-dashed border-status-cancelled bg-status-cancelled/10 text-status-cancelled",
         success: "border-success bg-success/10 text-success"
       }
     },

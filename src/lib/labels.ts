@@ -6,7 +6,8 @@ export const labels = {
     draft: { label: "Brouillon", variant: "draft" },
     sent: { label: "Envoyé", variant: "sent" },
     accepted: { label: "Accepté", variant: "accepted" },
-    declined: { label: "Refusé", variant: "declined" }
+    declined: { label: "Refusé", variant: "declined" },
+    cancelled: { label: "Annulé", variant: "cancelled" }
   },
   // Shown as a badge and as a toast in the design-system demo page.
   success: "Succès"
