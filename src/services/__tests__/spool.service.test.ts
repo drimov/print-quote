@@ -10,6 +10,7 @@ import {
 import {
   addSpool,
   archiveSpool,
+  filamentReference,
   listArchivedSpools,
   listSpools,
   pricePerKgCents,
@@ -310,5 +311,57 @@ describe("restoreSpool", () => {
     await run(restoreSpool(1))
     expect(await run(listArchivedSpools)).toEqual([])
     expect((await run(listSpools)).map((spool) => spool.id)).toEqual([1])
+  })
+})
+
+describe("filamentReference", () => {
+  const orange = { ...petg, color: "#f2701d" }
+
+  it("prices the reference at its last spool bought, its stock on all its spools", async () => {
+    await run(addSpool(orange))
+    await run(addSpool({ ...orange, purchasePriceCents: 4000 }))
+    await run(
+      addSpool({
+        ...orange,
+        material: " petg ",
+        brand: "PRUSAMENT",
+        color: "#F2701D",
+        purchasePriceCents: 3500,
+        netWeightGrams: 500
+      })
+    )
+    await run(
+      addSpool({ ...orange, color: "#1e66d0", purchasePriceCents: 9000 })
+    )
+    await run(
+      addSpool({ ...orange, material: "PLA", purchasePriceCents: 9000 })
+    )
+    await run(
+      weighSpool({ spoolId: 1, weighedGrams: 852, emptySpoolGrams: 210 })
+    )
+    const stock = await run(listSpools)
+
+    expect(filamentReference(orange, stock)).toEqual({
+      pricePerKgCents: 7000,
+      remainingGrams: 642 + 1000 + 500
+    })
+  })
+
+  it("leaves an archived spool out of the price and the stock", async () => {
+    // No spool in stock: no price, no stock.
+    expect(filamentReference(orange, await run(listSpools))).toEqual({
+      pricePerKgCents: null,
+      remainingGrams: 0
+    })
+
+    await run(addSpool(orange))
+    await run(addSpool({ ...orange, purchasePriceCents: 4000 }))
+    await archiveOnDecember2(2)
+    const stock = await run(listSpools)
+
+    expect(filamentReference(orange, stock)).toEqual({
+      pricePerKgCents: 2999,
+      remainingGrams: 1000
+    })
   })
 })

@@ -4,7 +4,8 @@ import {
   decodeGcodeUpload as decode,
   gcodeMaxBytes,
   isGcodeTooLarge,
-  spoolFromSlicedFileValidator
+  spoolFromSlicedFileValidator,
+  spoolMatchValidator
 } from "@/services/sliced-file.validator"
 
 describe("isGcodeTooLarge", () => {
@@ -52,24 +53,62 @@ describe("spoolFromSlicedFileValidator", () => {
     return result
   }
 
-  it("takes the sliced file and the spool typed in the form, never a density", () => {
+  it("takes the sliced file, the spool typed in the form, never a density, and the quantity", () => {
     expect(
       validate({
         slicedFileId: 3,
-        spool: { ...spool, densityThousandths: 900 }
+        spool: { ...spool, densityThousandths: 900 },
+        quantity: 12
       })
-    ).toEqual({ value: { slicedFileId: 3, spool } })
+    ).toEqual({ value: { slicedFileId: 3, spool, quantity: 12 } })
+  })
+
+  it("refuses a quantity out of 1 to 999 or not whole", () => {
+    for (const quantity of [0, 1000, 2.5, undefined])
+      expect(
+        validate({ slicedFileId: 3, spool, quantity }).issues
+      ).toBeDefined()
   })
 
   it("refuses a sliced file id that is not a whole number above 0", () => {
     for (const slicedFileId of [0, 1.5, "3", undefined])
-      expect(validate({ slicedFileId, spool }).issues).toBeDefined()
+      expect(
+        validate({ slicedFileId, spool, quantity: 1 }).issues
+      ).toBeDefined()
   })
 
   it("refuses a spool the form refuses", () => {
     expect(
-      validate({ slicedFileId: 3, spool: { ...spool, purchasePriceCents: 0 } })
-        .issues
+      validate({
+        slicedFileId: 3,
+        spool: { ...spool, purchasePriceCents: 0 },
+        quantity: 1
+      }).issues
     ).toBeDefined()
+  })
+})
+
+describe("spoolMatchValidator", () => {
+  const validate = (input: unknown) => {
+    const result = spoolMatchValidator["~standard"].validate(input)
+    if (result instanceof Promise) throw new Error("Unexpected async schema")
+    return result
+  }
+
+  it("takes the sliced file and the quantity typed in the quote form", () => {
+    expect(validate({ slicedFileId: 3, quantity: 999 })).toEqual({
+      value: { slicedFileId: 3, quantity: 999 }
+    })
+  })
+
+  it("refuses a sliced file id below 1, or a quantity out of 1 to 999 or not whole", () => {
+    for (const input of [
+      { slicedFileId: 0, quantity: 1 },
+      { slicedFileId: 3, quantity: 0 },
+      { slicedFileId: 3, quantity: 1000 },
+      { slicedFileId: 3, quantity: 2.5 },
+      { slicedFileId: 3 }
+    ])
+      expect(validate(input).issues, JSON.stringify(input)).toBeDefined()
   })
 })

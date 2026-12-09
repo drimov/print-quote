@@ -18,6 +18,11 @@ export function fakeQuoteRows() {
   return quoteRows.map((row) => ({ ...row }))
 }
 
+// Sets a quote's status, as the later stories will (sent, accepted…).
+export function setFakeQuoteStatus(id: number, status: Real.Quote["status"]) {
+  quoteRows = quoteRows.map((row) => (row.id === id ? { ...row, status } : row))
+}
+
 export const addQuote: typeof Real.addQuote = (quote, line) =>
   Effect.sync(() => {
     const dayNumber = (counters.get(quote.issuedOn) ?? 0) + 1

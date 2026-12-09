@@ -10,7 +10,10 @@ import {
 } from "@/data/__tests__/settings-fixtures"
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
-import { resetQuotesFake } from "@/data/quotes.repository.fake"
+import {
+  resetQuotesFake,
+  setFakeQuoteStatus
+} from "@/data/quotes.repository.fake"
 import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
   addSlicedFile,
@@ -27,9 +30,11 @@ import {
   parseQuoteNumber,
   quoteFigures,
   salePriceCents,
+  stockShortages,
   type QuoteLineView
 } from "@/services/quotes.service"
 import type { NewQuoteFields } from "@/services/quotes.validator"
+import { listSpools } from "@/services/spool.service"
 
 vi.mock(
   "@/data/quotes.repository",
@@ -492,6 +497,35 @@ describe("createQuote", () => {
     ])
   })
 
+  it("costs the filament at the price per kg of the last spool bought of its reference", async () => {
+    // A second orange PETG Prusament spool bought at 40 € the kg, then
+    // another color at 90 €: 200 g at 40 € the kg = 8 €.
+    resetSpoolsFake([
+      spool,
+      { ...spool, id: 2, purchasePriceCents: 4000 },
+      { ...spool, id: 3, color: "#1e66d0", purchasePriceCents: 9000 }
+    ])
+
+    const quote = await run(
+      getQuote(await createAt("2026-12-09T09:00:00Z", input({ spoolId: 1 })))
+    )
+
+    expect(quote?.lines[0]?.costs[0]).toEqual({
+      item: "filament",
+      amountCents: 800
+    })
+    expect(quote?.lines[0]?.spoolName).toBe("PETG Prusament orange")
+  })
+
+  it("fails with a typed error when the last spool of the reference has no price per kg", async () => {
+    resetSpoolsFake([spool, { ...spool, id: 2, netWeightGrams: 0 }])
+
+    expect(await runResult(createQuote(input({ spoolId: 1 })))).toEqual({
+      ok: false,
+      error: "MissingSpoolPrice"
+    })
+  })
+
   it("fails with a typed error on a spool without a price per kg or a printer without a rate", async () => {
     resetSpoolsFake([{ ...spool, netWeightGrams: 0 }])
     const noPrice = await runResult(createQuote(input()))
@@ -533,5 +567,109 @@ describe("getQuote", () => {
 
     expect(await run(getQuote("D-20261209-02"))).toBeUndefined()
     expect(await run(getQuote("D-20260230-01"))).toBeUndefined()
+  })
+})
+
+describe("stockShortages", () => {
+  const orange = spool
+  const blue = { ...spool, id: 3, color: "#1e66d0", colorName: "bleu" }
+  const line = (
+    of: Pick<Spool, "material" | "brand" | "color">,
+    filamentHundredthsGrams: number
+  ) => ({
+    spool: of,
+    spoolName:
+      of.color === blue.color ? "PETG Prusament bleu" : "PETG Prusament orange",
+    filamentHundredthsGrams
+  })
+
+  it("sums the filament of the lines of each reference against its stock, in whole grams rounded up", async () => {
+    // Orange: 1 500 + 500,30 g needed for 1 000 + 1 000 g in stock; blue:
+    // 100 g for 1 000 g.
+    resetSpoolsFake([
+      orange,
+      { ...spool, id: 2, material: " petg ", color: "#F2701D" },
+      blue,
+      { ...spool, id: 4, archivedAt: new Date("2026-12-01T10:00:00Z") }
+    ])
+    const stock = await run(listSpools)
+
+    expect(
+      stockShortages(
+        [
+          line(orange, 150_000),
+          line({ ...orange, material: "PETG " }, 50_030),
+          line(blue, 10_000)
+        ],
+        stock
+      )
+    ).toEqual([
+      {
+        spoolName: "PETG Prusament orange",
+        neededGrams: 2001,
+        remainingGrams: 2000
+      }
+    ])
+    // Exactly what is in stock is enough.
+    expect(stockShortages([line(orange, 200_000)], stock)).toEqual([])
+  })
+
+  it("finds a reference without a spool in stock short", async () => {
+    resetSpoolsFake([blue])
+    const stock = await run(listSpools)
+
+    expect(stockShortages([line(orange, 100)], stock)).toEqual([
+      { spoolName: "PETG Prusament orange", neededGrams: 1, remainingGrams: 0 }
+    ])
+  })
+})
+
+describe("getQuote and the stock", () => {
+  it("warns on a draft whose reference lacks filament, and stays a usable draft", async () => {
+    // 200 g needed, 150 g on the spool.
+    resetSpoolsFake([{ ...spool, netWeightGrams: 150 }])
+
+    const quote = await run(getQuote(await createAt("2026-12-09T09:00:00Z")))
+
+    expect(quote?.status).toBe("draft")
+    expect(quote?.stockShortages).toEqual([
+      {
+        spoolName: "PETG Prusament orange",
+        neededGrams: 200,
+        remainingGrams: 150
+      }
+    ])
+
+    // The stock of the moment: no warning once the reference has enough.
+    resetSpoolsFake([spool])
+    expect((await run(getQuote("D-20261209-01")))?.stockShortages).toEqual([])
+  })
+
+  it("reads the reference of a line whose spool was archived since", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    resetSpoolsFake([
+      { ...spool, archivedAt: new Date("2026-12-10T10:00:00Z") },
+      { ...spool, id: 2, netWeightGrams: 150 }
+    ])
+
+    expect((await run(getQuote(number)))?.stockShortages).toEqual([
+      {
+        spoolName: "PETG Prusament orange",
+        neededGrams: 200,
+        remainingGrams: 150
+      }
+    ])
+  })
+
+  it("warns on a sent quote, never on an accepted, declined or cancelled one", async () => {
+    resetSpoolsFake([{ ...spool, netWeightGrams: 150 }])
+    const number = await createAt("2026-12-09T09:00:00Z")
+
+    setFakeQuoteStatus(1, "sent")
+    expect((await run(getQuote(number)))?.stockShortages).toHaveLength(1)
+    for (const status of ["accepted", "declined", "cancelled"] as const) {
+      setFakeQuoteStatus(1, status)
+      expect((await run(getQuote(number)))?.stockShortages, status).toEqual([])
+    }
   })
 })

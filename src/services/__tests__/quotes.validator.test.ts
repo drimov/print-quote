@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { checkNewQuote, type NewQuoteFields } from "@/services/quotes.validator"
+import {
+  checkNewQuote,
+  isQuoteQuantity,
+  type NewQuoteFields
+} from "@/services/quotes.validator"
 
 const quote: NewQuoteFields = {
   clientId: 1,
@@ -91,5 +95,14 @@ describe("checkNewQuote", () => {
     expect(errorsOf({ ...quote, slicedFileId: 0 })).toEqual({
       slicedFileId: "Importez le G-code de la pièce."
     })
+  })
+})
+
+describe("isQuoteQuantity", () => {
+  it("accepts a whole quantity from 1 to 999 and nothing else", () => {
+    for (const quantity of [1, 10, 999])
+      expect(isQuoteQuantity(quantity)).toBe(true)
+    for (const quantity of [0, -1, 1000, 2.5, Number.NaN])
+      expect(isQuoteQuantity(quantity), String(quantity)).toBe(false)
   })
 })

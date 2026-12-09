@@ -1,10 +1,15 @@
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
-import { Layers } from "lucide-react"
+import { Layers, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger
+} from "@/components/ui/popover"
 import {
   formatBusinessDays,
   formatCents,
@@ -29,7 +34,7 @@ import {
   QuoteField
 } from "@/routes/quotes/-components/quote-field"
 import { QuoteLinePanel } from "@/routes/quotes/-components/quote-line-panel"
-import type { QuoteView } from "@/services/quotes.service"
+import type { QuoteView, StockShortage } from "@/services/quotes.service"
 
 // Label above its control, across the whole width.
 const stacked = "grid-cols-1 gap-1"
@@ -65,6 +70,17 @@ const actionsByStatus: Record<QuoteView["status"], Action[]> = {
 // A figure, or a dash when there is none (no total, no time spent).
 const orDash = (value: string | null) => value ?? "—"
 
+// "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en
+// bobine." (prototype), "de" before a consonant.
+function shortageText({
+  spoolName,
+  neededGrams,
+  remainingGrams
+}: StockShortage) {
+  const of = /^[aeiouyàâäéèêëîïôöûüù]/i.test(spoolName) ? "d’" : "de "
+  return `Stock ${of}${spoolName} insuffisant : ${formatGrams(neededGrams)} nécessaires, ${formatGrams(remainingGrams)} en bobine.`
+}
+
 export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
   const currency = useCurrency()
   const money = (cents: number) => formatCents(cents, currency)
@@ -74,6 +90,7 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
   const status = labels.status[quote.status]
   const close = () => setDialog(null)
   const primaryAction = actionsByStatus[quote.status][0]
+  const warnings = quote.stockShortages.map(shortageText)
   const realMargin = orDash(
     quote.realMarginPercent === null
       ? null
@@ -113,6 +130,15 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
           {formatDay(quote.validUntil)}.
         </p>
       </header>
+
+      {warnings.map((warning) => (
+        <output
+          key={warning}
+          className="block rounded-lg border border-status-declined bg-status-declined/10 px-3 py-2.5 font-semibold text-status-declined"
+        >
+          {warning}
+        </output>
+      ))}
 
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_290px] lg:grid-cols-[minmax(220px,300px)_minmax(260px,1fr)_minmax(220px,290px)]">
         <section className="flex min-w-0 flex-col gap-2.5 md:col-span-full lg:col-span-1">
@@ -302,6 +328,9 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
                 {money(quote.netProfitCents)} · {realMargin}
               </span>
             </div>
+            {warnings.length > 0 ? (
+              <WarningIcon warning={warnings.join(" ")} />
+            ) : null}
           </div>
           <div className="flex min-w-0 justify-center">
             <ActionButton
@@ -342,5 +371,26 @@ function ActionButton({
     >
       {action.label}
     </Button>
+  )
+}
+
+// The quote's warnings in the summary bar: an icon, the detail on hover or
+// touch.
+function WarningIcon({ warning }: { warning: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        aria-label={warning}
+        className="inline-flex flex-none cursor-help text-status-declined"
+      >
+        <TriangleAlert
+          aria-hidden="true"
+          className="size-5"
+          strokeWidth={2.2}
+        />
+      </PopoverTrigger>
+      <PopoverContent>{warning}</PopoverContent>
+    </Popover>
   )
 }

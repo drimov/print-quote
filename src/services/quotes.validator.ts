@@ -19,6 +19,12 @@ const shortText = (message: string) => (schema: Schema.String) =>
     Schema.isMaxLength(80, { message })
   )
 
+// A quantity of a quote line: from 1 to 999 (INTENT.md, Ligne de devis).
+const quantityRange = Schema.isBetween(
+  { minimum: 1, maximum: 999 },
+  { message: "La quantité va de 1 à 999, en nombre entier." }
+)
+
 // A new quote for a one-off part, from its tables (INTENT.md, Devis and Ligne
 // de devis): the client; the subject, required, 80 characters at most; the
 // G-code's sliced file, its spool and printer; the designation, required, 80
@@ -35,13 +41,7 @@ export const newQuoteSchema = Schema.Struct({
     spoolId: pickedId("Choisissez la bobine."),
     printerId: pickedId("Choisissez l’imprimante."),
     name: shortText("La désignation est obligatoire, 80 caractères au plus."),
-    quantity: (schema) =>
-      schema.check(
-        Schema.isBetween(
-          { minimum: 1, maximum: 999 },
-          { message: "La quantité va de 1 à 999, en nombre entier." }
-        )
-      ),
+    quantity: (schema) => schema.check(quantityRange),
     realMarginPercent: (schema) =>
       schema.check(
         Schema.isBetween(
@@ -85,3 +85,11 @@ export function checkNewQuote(input: unknown): CheckResult<NewQuoteFields> {
 export const quoteNumberValidator = Schema.toStandardSchemaV1(
   Schema.Struct({ number: Schema.String.check(Schema.isMaxLength(20)) })
 )
+
+// A quantity of a quote line: a whole number from 1 to 999.
+export const quoteQuantitySchema = Schema.Number.check(
+  Schema.isInt(),
+  quantityRange
+)
+
+export const isQuoteQuantity = Schema.is(quoteQuantitySchema)

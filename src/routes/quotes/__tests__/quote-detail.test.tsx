@@ -265,6 +265,72 @@ describe("QuoteDetailScreen", () => {
     expect(bar.getByText("88,30 € · 50 %")).toBeTruthy()
     expect(bar.getByRole("button", { name: "Envoyer au client" })).toBeTruthy()
     expect(screen.queryByText("Recalculer")).toBeNull()
+    expect(screen.queryByRole("status")).toBeNull()
+  })
+
+  it("warns that the stock of the reference is short, and stays usable", async () => {
+    // 200 g counted, 150 g left on the spool.
+    resetSpoolsFake([
+      {
+        id: 1,
+        material: "PETG",
+        brand: "Prusament",
+        colorName: "orange",
+        color: "#f2701d",
+        netWeightGrams: 150,
+        purchasePriceCents: 2500,
+        alertThresholdGrams: 150,
+        densityThousandths: null,
+        archivedAt: null
+      }
+    ])
+    const short = await run(getQuote(quote.quoteNumber))
+    if (!short) throw new Error("No quote")
+    await renderScreen(<QuoteDetailScreen quote={short} />)
+    const warning =
+      "Stock de PETG Prusament orange insuffisant : 200 g nécessaires, 150 g en bobine."
+
+    expect(screen.getByRole("status").textContent).toBe(warning)
+    const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
+    fireEvent.click(bar.getByLabelText(warning))
+    expect(
+      await screen.findByText(warning, {
+        selector: "[data-slot=popover-content]"
+      })
+    ).toBeTruthy()
+    expect(bar.getByRole("button", { name: "Envoyer au client" })).toBeTruthy()
+    expect(
+      summary().getByRole("button", { name: "Envoyer au client" })
+    ).toBeTruthy()
+  })
+
+  it("writes the warning as the prototype, one per short reference", async () => {
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={{
+          ...quote,
+          stockShortages: [
+            {
+              spoolName: "ABS Artillery turquoise",
+              neededGrams: 666,
+              remainingGrams: 642
+            },
+            {
+              spoolName: "PETG Prusament orange",
+              neededGrams: 1200,
+              remainingGrams: 0
+            }
+          ]
+        }}
+      />
+    )
+
+    expect(
+      screen.getAllByRole("status").map((status) => status.textContent)
+    ).toEqual([
+      "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en bobine.",
+      "Stock de PETG Prusament orange insuffisant : 1 200 g nécessaires, 0 g en bobine."
+    ])
   })
 
   it("opens the email to the client of the quote", async () => {
