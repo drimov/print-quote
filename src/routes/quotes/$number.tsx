@@ -17,6 +17,7 @@ import {
   editQuoteLineFn,
   getQuoteFn,
   listQuoteChoicesFn,
+  recalculateQuoteFn,
   reviseQuoteFn,
   setLineMinutesFn
 } from "@/services/quotes.functions"
@@ -68,6 +69,8 @@ function QuoteDetail() {
       prints={prints}
       recordPrint={recordPrint}
       deletePrint={deletePrint}
+
+      recalculateQuote={recalculateQuote}
     />
   )
 }
@@ -102,3 +105,6 @@ const recordPrint = (number: string, fields: PrintFields) =>
 
 const deletePrint = (number: string, printId: number) =>
   deletePrintFn({ data: { number, printId } })
+
+const recalculateQuote = (number: string) =>
+  recalculateQuoteFn({ data: { number } })
