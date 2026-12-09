@@ -80,7 +80,7 @@ const isWindows1252 = (char: string) => {
 }
 
 export const printable = (text: string) =>
-  Array.from(text.replaceAll("−", "-"), (char) => {
+  Array.from(text.normalize("NFC").replaceAll("−", "-"), (char) => {
     if (isWindows1252(char)) return char
     const base = char.normalize("NFD").replace(/\p{M}/gu, "")
     return base !== "" && Array.from(base).every(isWindows1252) ? base : "?"

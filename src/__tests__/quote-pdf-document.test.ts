@@ -69,6 +69,12 @@ describe("printable", () => {
     expect(printable("株式会社 😀")).toBe("???? ?")
   })
 
+  it("composes decomposed accents instead of turning the mark into a question mark", () => {
+    expect(printable("Cafe\u0301")).toBe("Café")
+    expect(printable("E\u0301ric")).toBe("Éric")
+    expect(printable("c\u0301")).toBe("c")
+  })
+
   it("renders a quote whose free texts hold such characters", async () => {
     const file = await renderQuotePdf({
       ...pdf,
