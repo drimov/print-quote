@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "88613559-9d20-4120-817f-c98e5557dad7",
+  "prevIds": [
+    "7c285839-683c-467b-b7da-77f7d038074f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "quotes",
+        "sentPdfHeader"
+      ],
+      "writes": [
+        "s|col|public.quotes.sentPdfHeader",
+        "n|col|public.quotes.sentPdfHeader",
+        "e|col|public.quotes.sentPdfHeader"
+      ],
+      "reads": [
+        "n|tbl|public.quotes",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quotes",
+        "name": "sentPdfHeader",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

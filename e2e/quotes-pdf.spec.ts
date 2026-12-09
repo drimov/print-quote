@@ -3,7 +3,13 @@ import { readFile } from "node:fs/promises"
 import { expect, test, type Page } from "@playwright/test"
 
 import { openPage, summary } from "./helpers"
-import { createDraftQuote } from "./quotes"
+import {
+  acceptSentQuote,
+  createDraftQuote,
+  headerGroup,
+  saveE2eSender,
+  sendDraftQuote
+} from "./quotes"
 
 // The quote is created by the first test and previewed by the next ones: they
 // run one after the other. The header and the legal notices come from the
@@ -74,4 +80,28 @@ test("the PDF route is not found for an unknown or too long number", async ({
   expect((await request.get(`/quotes/D-${"0".repeat(30)}/pdf`)).status()).toBe(
     404
   )
+})
+
+// Saves this address in the header of the settings. No other spec changes it.
+async function saveHeaderAddress(page: Page, address: string) {
+  await openPage(page, "/settings")
+  await headerGroup(page).getByLabel("Adresse").fill(address)
+  await headerGroup(page).getByRole("button", { name: "Enregistrer" }).click()
+  await expect(page.getByText("En-tête enregistré.")).toBeVisible()
+}
+
+test("a sent quote keeps the header it was sent with when the settings change", async ({
+  page
+}) => {
+  const sentNumber = await createDraftQuote(page, run + 1)
+  await saveE2eSender(page)
+  await saveHeaderAddress(page, `Adresse à l’envoi ${run}`)
+  await sendDraftQuote(page, sentNumber)
+  await saveHeaderAddress(page, `Adresse changée ${run}`)
+
+  await openPage(page, `/quotes/${sentNumber}`)
+  await acceptSentQuote(page, sentNumber)
+  await summary(page).getByRole("button", { name: "Aperçu du PDF" }).click()
+  await expect(paper(page)).toContainText(`Adresse à l’envoi ${run}`)
+  await expect(paper(page)).not.toContainText(`Adresse changée ${run}`)
 })

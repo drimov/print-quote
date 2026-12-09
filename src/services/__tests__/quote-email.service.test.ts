@@ -199,6 +199,24 @@ describe("sendQuote", () => {
     expect(fakeQuoteRows()[0]?.sentAt).toEqual(new Date(sentAt))
   })
 
+  it("keeps on the quote the header and the legal notices of the PDF it sent", async () => {
+    await send()
+
+    const { companyLogo: _logo, ...header } = quoteHeaderExample
+    expect(fakeQuoteRows()[0]?.sentPdfHeader).toEqual({
+      header,
+      legalNotice: quoteDefaultsExample.legalNotice
+    })
+  })
+
+  it("keeps nothing on a quote whose email does not leave", async () => {
+    failFakeMails(true)
+
+    await send()
+
+    expect(fakeQuoteRows()[0]?.sentPdfHeader).toBeNull()
+  })
+
   it("sends without a name when the settings have none", async () => {
     resetSettingsFake({
       ...settings("devis@atelier-dupont.fr"),
