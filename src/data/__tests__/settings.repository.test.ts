@@ -1,5 +1,4 @@
 import { sql } from "drizzle-orm"
-import { migrate } from "drizzle-orm/node-postgres/migrator"
 import { Effect, Layer } from "effect"
 import {
   afterAll,
@@ -33,13 +32,12 @@ const example = {
   printMinutesPerMonth: 12000
 }
 
-// The test database (TEST_DATABASE_URL), migrated once and emptied before each test.
+// The test database (TEST_DATABASE_URL), migrated once by the globalSetup and emptied before each test.
 let db: Db
 beforeAll(async () => {
   const url = process.env.TEST_DATABASE_URL
   if (!url) throw new Error("TEST_DATABASE_URL is required")
   db = openDatabase(url)
-  await migrate(db, { migrationsFolder: "drizzle" })
 })
 afterAll(() => db.$client.end())
 

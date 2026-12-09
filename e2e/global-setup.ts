@@ -11,6 +11,8 @@ export default async function globalSetup() {
     env: { ...process.env, DATABASE_URL: url }
   })
   const pool = new Pool({ connectionString: url })
-  await pool.query("truncate table settings")
+  await pool.query(
+    "truncate table settings, clients, printers, spools restart identity"
+  )
   await pool.end()
 }

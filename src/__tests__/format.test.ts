@@ -3,16 +3,20 @@ import { describe, expect, it } from "vite-plus/test"
 import {
   formatCents,
   formatFactor,
+  formatGrams,
   formatKwhPrice,
   formatMinutes,
   formatPercent,
   formatRate,
+  formatWholeNumber,
   parseCents,
   parseFactor,
+  parseGrams,
   parseKwhPrice,
   parseMinutes,
   parsePercent,
-  parseRate
+  parseRate,
+  parseWholeNumber
 } from "@/lib/format"
 
 describe("amounts", () => {
@@ -44,6 +48,48 @@ describe("durations", () => {
     expect(parseMinutes("0 h 45 min")).toBe(45)
     expect(parseMinutes("2 h 75")).toBeUndefined()
     expect(parseMinutes("deux heures")).toBeUndefined()
+  })
+
+  it("groups the thousands of hours", () => {
+    expect(formatMinutes(8000 * 60)).toBe("8 000 h")
+    expect(parseMinutes("8 000 h")).toBe(8000 * 60)
+    expect(parseMinutes("8 000")).toBe(8000 * 60)
+    expect(parseMinutes("80 00 h")).toBeUndefined()
+  })
+})
+
+describe("whole numbers with a unit", () => {
+  it("formats a whole number with its unit", () => {
+    expect(formatWholeNumber(150, "W")).toBe("150 W")
+    expect(formatWholeNumber(1500, "W")).toBe("1 500 W")
+    expect(formatWholeNumber(10, "min")).toBe("10 min")
+  })
+
+  it("reads a whole number, with or without its unit", () => {
+    expect(parseWholeNumber("150 W", "W")).toBe(150)
+    expect(parseWholeNumber("150w", "W")).toBe(150)
+    expect(parseWholeNumber("1 500", "W")).toBe(1500)
+    expect(parseWholeNumber("10 min", "min")).toBe(10)
+    expect(parseWholeNumber("-5", "min")).toBe(-5)
+    expect(parseWholeNumber("1,5", "W")).toBeUndefined()
+    expect(parseWholeNumber("10 W", "min")).toBeUndefined()
+    expect(parseWholeNumber("", "W")).toBeUndefined()
+  })
+})
+
+describe("weights", () => {
+  it("formats grams with plain spaces", () => {
+    expect(formatGrams(1000)).toBe("1 000 g")
+    expect(formatGrams(150)).toBe("150 g")
+  })
+
+  it("reads whole grams, with or without spaces and unit", () => {
+    expect(parseGrams("1 000 g")).toBe(1000)
+    expect(parseGrams("750g")).toBe(750)
+    expect(parseGrams("150")).toBe(150)
+    expect(parseGrams("0")).toBe(0)
+    expect(parseGrams("12,5 g")).toBeUndefined()
+    expect(parseGrams("un kilo")).toBeUndefined()
   })
 })
 
