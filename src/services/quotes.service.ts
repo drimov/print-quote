@@ -152,7 +152,7 @@ export type QuoteFigures = {
 
 // A quote ready to show. Dates are calendar days ("2026-12-09").
 export type QuoteView = QuoteFigures & {
-  // The id of the quote, for the server only (its sent logo).
+  // The id of the quote (the server reads its sent logo with it).
   quoteId: number
   quoteNumber: string
   status: QuoteStatus
