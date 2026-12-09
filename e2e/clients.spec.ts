@@ -102,3 +102,32 @@ test("an archived client leaves the list for the archives, then comes back once 
   await openPage(page, "/clients")
   await expect(row).toBeVisible()
 })
+
+test("the client sheet has no horizontal overflow, whatever the width", async ({
+  page
+}) => {
+  await openPage(page, "/clients")
+  await page.getByRole("button", { name: "Ajouter un client" }).click()
+  const form = page.getByRole("dialog", { name: "Nouveau client" })
+  const long = "Établissements-Lefèvre-et-Associés-Réunis-".repeat(4)
+  await form.getByLabel("Société").fill(long)
+  await form
+    .getByLabel("Email")
+    .fill(`${"contact-tres-long-".repeat(5)}@example.fr`)
+  await form
+    .getByLabel("Adresse")
+    .fill(`${"avenue-du-General-de-Gaulle-".repeat(5)}, 69002 Lyon`)
+  await form.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(form).toBeHidden()
+  await page.getByRole("link", { name: /Établissements-Lefèvre/ }).click()
+  await expect(page.getByRole("button", { name: "Modifier" })).toBeVisible()
+
+  for (const width of [360, 767, 768, 1023, 1024, 1279, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth
+    }))
+    expect(scrollWidth, `at ${width}px`).toBeLessThanOrEqual(clientWidth)
+  }
+})
