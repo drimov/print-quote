@@ -237,9 +237,6 @@ En tant qu'imprimeur, je veux créer un devis depuis le G-code d'une pièce ponc
 - [ ] Given un coût de revient de 60 € et une marge réelle de 75 %, when je calcule le devis, then le prix de vente HT est 240 €.
 - [ ] Given 10 pièces de 20 g à 4 copies par plateau, when je calcule, then le filament compté est 200 g sur 3 plateaux.
 - [ ] Given un devis calculé, when il s'ouvre, then il est en brouillon (badge) et affiche le coût de revient détaillé (filament, électricité, usure de l'imprimante, consommables, frais fixes, main-d'œuvre par étape et autres coûts), le bénéfice net, la marge réelle, le temps passé et le gain horaire ; les minutes de main-d'œuvre sont préremplies.
-- [ ] Given une imprimante archivée, when je crée un devis, then elle n'est pas proposée.
-- [ ] Given deux bobines achetées de la même référence à des prix au kg différents, when je choisis cette référence, then la ligne prend le prix au kg de la dernière bobine achetée.
-- [ ] Given une bobine dont le stock ne suffit pas pour la quantité, when elle s'affiche, then une icône d'avertissement l'indique, avec le détail au survol ou au toucher, et le devis reste utilisable.
 - [ ] Given un objet vide ou de plus de 80 caractères, une quantité hors de 1 à 999, ou une marge au-dessus de 95 %, when je calcule, then c'est refusé.
 
 ## Story 16 · Compter les échecs, le préchauffage, l'usure et l'arrondi
@@ -312,6 +309,19 @@ En tant qu'imprimeur, je veux retrouver mes devis par statut et par client, pour
 - [ ] Given un client, when j'ouvre sa fiche, then ses devis s'affichent.
 - [ ] Given un client qui a des devis, when je veux le supprimer, then seul l'archivage est possible, et ses devis restent.
 - [ ] Given aucun devis, when j'ouvre la liste, then l'état vide invite à en créer un.
+
+## Story 34 · Choisir l'imprimante et la bobine d'un devis
+
+Depends on: 5, 15
+
+En tant qu'imprimeur, je veux que le devis ne me propose que des imprimantes en service et des bobines au bon prix, pour chiffrer avec le bon matériel.
+
+- Écrans : `/quotes/new` (choix de l'imprimante et de la bobine), `/quotes/$number`.
+- Entités : —
+
+- [ ] Given une imprimante archivée, when je crée un devis, then elle n'est pas proposée.
+- [ ] Given deux bobines achetées de la même référence à des prix au kg différents, when je choisis cette référence, then la ligne prend le prix au kg de la dernière bobine achetée.
+- [ ] Given une bobine dont le stock ne suffit pas pour la quantité, when elle s'affiche, then une icône d'avertissement l'indique, avec le détail au survol ou au toucher, et le devis reste utilisable.
 
 ## Produits
 
@@ -482,7 +492,7 @@ En tant qu'imprimeur, je veux supprimer une impression enregistrée par erreur, 
 
 ## Story 33 · Suivre son activité
 
-Depends on: 6, 8, 23, 26, 28, 31
+Depends on: 23, 26
 
 En tant qu'imprimeur, je veux voir mon activité du mois comparée au précédent, pour savoir ce que je gagne et ce qui m'attend.
 
@@ -493,8 +503,18 @@ En tant qu'imprimeur, je veux voir mon activité du mois comparée au précéden
 - [ ] Given le mois en cours, when j'ouvre le tableau de bord, then chaque indicateur affiche sa valeur du mois et celle du mois précédent.
 - [ ] Given des devis acceptés, when j'ouvre le tableau de bord, then le bénéfice net, la marge réelle moyenne et le gain horaire du mois s'affichent.
 - [ ] Given des devis acceptés, when j'ouvre le tableau de bord, then les meilleurs produits et les meilleurs clients s'affichent.
-- [ ] Given des impressions enregistrées, when j'ouvre le tableau de bord, then les heures d'impression, le filament consommé et le nombre d'impressions ratées du mois s'affichent.
 - [ ] Given le graphique des 12 derniers mois, when je survole ou touche un mois, then son chiffre d'affaires et son bénéfice net s'affichent.
-- [ ] Given des devis à suivre et des alertes d'atelier, when j'ouvre le tableau de bord, then les devis à suivre (brouillons à envoyer, envoyés sans réponse ou proches de l'expiration, stock insuffisant), les bobines à racheter et les pièces d'usure à changer s'affichent.
 - [ ] Given un devis accepté le dernier jour du mois, when le fuseau horaire des réglages le place le mois suivant, then il compte dans ce mois-là.
 - [ ] Given aucune donnée, when j'ouvre le tableau de bord, then il invite à créer un premier devis.
+
+## Story 35 · Suivre son atelier
+
+Depends on: 6, 8, 28, 31
+
+En tant qu'imprimeur, je veux voir l'activité de mes machines et ce qui demande mon attention, pour savoir quoi faire ensuite.
+
+- Écrans : `/`.
+- Entités : —
+
+- [ ] Given des impressions enregistrées, when j'ouvre le tableau de bord, then les heures d'impression, le filament consommé et le nombre d'impressions ratées du mois s'affichent.
+- [ ] Given des devis à suivre et des alertes d'atelier, when j'ouvre le tableau de bord, then les devis à suivre (brouillons à envoyer, envoyés sans réponse ou proches de l'expiration, stock insuffisant), les bobines à racheter et les pièces d'usure à changer s'affichent.
