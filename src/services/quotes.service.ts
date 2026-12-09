@@ -59,6 +59,7 @@ import {
 } from "@/services/settings.service"
 import { filamentHundredthsGrams } from "@/services/sliced-file.service"
 import {
+  ArchivedSpool,
   filamentReference,
   listSpools,
   referenceKey,
@@ -583,9 +584,6 @@ export class MissingSpoolPrice extends Data.TaggedError(
 export class MissingPrinterRate extends Data.TaggedError(
   "MissingPrinterRate"
 )<{}> {}
-
-// The spool chosen for a line is archived: another one in service is needed.
-export class ArchivedSpool extends Data.TaggedError("ArchivedSpool")<{}> {}
 
 // The printer chosen for a line is archived: another one in service is needed.
 export class ArchivedPrinter extends Data.TaggedError("ArchivedPrinter")<{}> {}

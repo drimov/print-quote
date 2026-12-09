@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { formatCents, formatGrams, parseCents, parseGrams } from "@/lib/format"
+import { labels } from "@/lib/labels"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   DialogNote,
@@ -13,6 +14,7 @@ import {
   FormField
 } from "@/routes/-components/form-dialog"
 import type { FormFieldData } from "@/routes/-components/form-dialog"
+import type { Result } from "@/services/result"
 import type { SpoolInput } from "@/services/spool.service"
 import {
   checkSpool,
@@ -124,6 +126,9 @@ function readForm(
   return { ok: false as const, errors: byId }
 }
 
+// What saving a spool gives back: nothing, or a result for an edit.
+export type SpoolSaved = void | Result<void, keyof typeof labels.errors>
+
 // New or edited spool, opened from the spools page or from a G-code whose
 // spool is not in stock. Without onSave, "Enregistrer" only closes it.
 export function SpoolFormDialog({
@@ -149,7 +154,8 @@ export function SpoolFormDialog({
   // Name of a color out of the palette, when editing a spool.
   colorName?: string
   note?: string
-  onSave?: (input: SpoolInput) => Promise<void>
+  // A business error it gives back keeps the form open, with its label.
+  onSave?: (input: SpoolInput) => Promise<SpoolSaved>
   // The confirmation once saved.
   done?: string
 }) {
@@ -165,7 +171,7 @@ export function SpoolFormDialog({
 
   async function save(
     form: FormData,
-    send: (input: SpoolInput) => Promise<void>
+    send: (input: SpoolInput) => Promise<SpoolSaved>
   ) {
     const picked = swatches.find((swatch) => swatch.hex === color)
     const result = readForm(form, color, picked, currency)
@@ -176,7 +182,11 @@ export function SpoolFormDialog({
     setErrors({})
     setSaving(true)
     try {
-      await send(result.value)
+      const sent = await send(result.value)
+      if (sent && !sent.ok) {
+        toast.error(labels.errors[sent.error])
+        return
+      }
       toast.success(done)
       changeOpen(false)
       await router.invalidate()

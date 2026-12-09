@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
 
+import { toResult } from "@/services/result"
 import { run } from "@/services/runtime"
 import {
   addSpool,
@@ -31,7 +32,7 @@ export const addSpoolFn = createServerFn({ method: "POST" })
 
 export const updateSpoolFn = createServerFn({ method: "POST" })
   .validator(updateSpoolValidator)
-  .handler(({ data }) => run(updateSpool(data.id, data.spool)))
+  .handler(({ data }) => run(toResult(updateSpool(data.id, data.spool))))
 
 export const archiveSpoolFn = createServerFn({ method: "POST" })
   .validator(spoolIdValidator)

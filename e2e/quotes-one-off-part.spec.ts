@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { openPage, summaryRow } from "./helpers"
+import { openPage, summary, summaryRow } from "./helpers"
 
 // The quote is made of a printer, a spool and a client the other specs share:
 // these tests run one after the other, on names of their own for this run.
@@ -112,14 +112,13 @@ test("a one-off part is calculated into a draft quote, for a client created from
     await expect(
       page.getByRole("cell", { name: item, exact: true })
     ).toBeVisible()
-  const summary = page.getByRole("complementary")
   for (const figure of [
     "Bénéfice net",
     "Marge réelle",
     "Gain horaire",
     "Temps passé"
   ])
-    await expect(summary.getByText(figure, { exact: true })).toBeVisible()
+    await expect(summary(page).getByText(figure, { exact: true })).toBeVisible()
   const labor = page.getByRole("region", { name: "Main-d’œuvre, par étape" })
   await expect(labor.getByLabel("Préparation dans le slicer")).toHaveValue(
     "10 min"
