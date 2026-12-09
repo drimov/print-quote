@@ -70,7 +70,11 @@ describe.each(implementations)(
 
     it("returns the added spool with its id", async () => {
       const added = await run(repository.insertSpool(petg))
-      expect(added).toEqual({ id: expect.any(Number), ...petg })
+      expect(added).toEqual({
+        id: expect.any(Number),
+        ...petg,
+        archivedAt: null
+      })
     })
 
     it("lists the spools in the order they were added", async () => {
@@ -128,6 +132,63 @@ describe.each(implementations)(
         lastOfA,
         lastOfB
       ])
+    })
+
+    it("updates a spool's fields, its archiving time unchanged", async () => {
+      const spool = await run(repository.insertSpool(petg))
+      const at = new Date("2026-12-02T10:00:00Z")
+      await run(repository.archiveSpool(spool.id, at))
+      await run(
+        repository.updateSpool(spool.id, {
+          ...pla,
+          netWeightGrams: 750,
+          alertThresholdGrams: 100
+        })
+      )
+      expect(await run(repository.listArchivedSpools)).toEqual([
+        {
+          id: spool.id,
+          ...pla,
+          netWeightGrams: 750,
+          alertThresholdGrams: 100,
+          archivedAt: at
+        }
+      ])
+    })
+
+    it("takes an archived spool out of the stock and into the archives", async () => {
+      const kept = await run(repository.insertSpool(petg))
+      const archived = await run(repository.insertSpool(pla))
+      const at = new Date("2026-12-02T10:00:00Z")
+      await run(repository.archiveSpool(archived.id, at))
+      expect(await run(repository.listSpools)).toEqual([kept])
+      expect(await run(repository.listArchivedSpools)).toEqual([
+        { ...archived, archivedAt: at }
+      ])
+    })
+
+    it("lists the archived spools, the latest archived first", async () => {
+      const first = await run(repository.insertSpool(petg))
+      const second = await run(repository.insertSpool(pla))
+      await run(
+        repository.archiveSpool(second.id, new Date("2026-11-03T10:00:00Z"))
+      )
+      await run(
+        repository.archiveSpool(first.id, new Date("2026-12-02T10:00:00Z"))
+      )
+      expect(
+        (await run(repository.listArchivedSpools)).map((spool) => spool.id)
+      ).toEqual([first.id, second.id])
+    })
+
+    it("brings a restored spool back to the stock", async () => {
+      const spool = await run(repository.insertSpool(petg))
+      await run(
+        repository.archiveSpool(spool.id, new Date("2026-12-02T10:00:00Z"))
+      )
+      await run(repository.restoreSpool(spool.id))
+      expect(await run(repository.listArchivedSpools)).toEqual([])
+      expect(await run(repository.listSpools)).toEqual([spool])
     })
   }
 )

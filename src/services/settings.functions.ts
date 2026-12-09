@@ -2,21 +2,29 @@ import { createServerFn } from "@tanstack/react-start"
 
 import { run } from "@/services/runtime"
 import {
+  getCurrency,
   getFixedCosts,
   getProductionCosts,
+  getQuoteSettings,
+  saveCurrencyAndTimeZone,
   saveElectricity,
   saveFailureRates,
   saveFixedCosts,
   saveLaborRates,
   savePrintTimeRounding,
+  saveQuoteDefaults,
+  saveQuoteHeader,
   saveWearFactors
 } from "@/services/settings.service"
 import {
+  currencyAndTimeZoneValidator,
   electricityValidator,
   failureRatesValidator,
   fixedCostsValidator,
   laborRatesValidator,
   printTimeRoundingValidator,
+  quoteDefaultsValidator,
+  quoteHeaderValidator,
   wearFactorsValidator
 } from "@/services/settings.validator"
 
@@ -51,3 +59,24 @@ export const saveWearFactorsFn = createServerFn({ method: "POST" })
 export const savePrintTimeRoundingFn = createServerFn({ method: "POST" })
   .validator(printTimeRoundingValidator)
   .handler(({ data }) => run(savePrintTimeRounding(data)))
+
+export const getQuoteSettingsFn = createServerFn({ method: "GET" }).handler(
+  () => run(getQuoteSettings)
+)
+
+// The currency of every amount shown, loaded once by the root route.
+export const getCurrencyFn = createServerFn({ method: "GET" }).handler(() =>
+  run(getCurrency)
+)
+
+export const saveQuoteHeaderFn = createServerFn({ method: "POST" })
+  .validator(quoteHeaderValidator)
+  .handler(({ data }) => run(saveQuoteHeader(data)))
+
+export const saveQuoteDefaultsFn = createServerFn({ method: "POST" })
+  .validator(quoteDefaultsValidator)
+  .handler(({ data }) => run(saveQuoteDefaults(data)))
+
+export const saveCurrencyAndTimeZoneFn = createServerFn({ method: "POST" })
+  .validator(currencyAndTimeZoneValidator)
+  .handler(({ data }) => run(saveCurrencyAndTimeZone(data)))

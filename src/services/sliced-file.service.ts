@@ -1,11 +1,14 @@
 import { Data, Effect } from "effect"
 
-import { listPrinters as readPrinters } from "@/data/printers.repository"
 import {
   addSlicedFile,
   type NewSlicedFile,
   type SlicedFile
 } from "@/data/sliced-file.repository"
+import {
+  listQuotablePrinters,
+  type QuotablePrinter
+} from "@/services/printers.service"
 import { isGcodeTooLarge } from "@/services/sliced-file.validator"
 
 // The G-code is over 50 Mo.
@@ -14,7 +17,7 @@ export class GcodeTooLarge extends Data.TaggedError("GcodeTooLarge")<{}> {}
 // The file is not an OrcaSlicer G-code: a value is missing or cannot be read.
 export class UnreadableGcode extends Data.TaggedError("UnreadableGcode")<{}> {}
 
-export type PrinterChoice = { id: number; model: string }
+export type PrinterChoice = QuotablePrinter
 
 // A sliced file ready to show: its values, the printer recognized by its model
 // (null when none matches) and the printers to choose from.
@@ -218,10 +221,8 @@ export const importSlicedFile = (file: File) =>
     if (isGcodeTooLarge(file.size)) return yield* new GcodeTooLarge()
     const text = yield* Effect.promise(() => file.text())
     const values = yield* readGcode(file.name, text)
-    const printers = (yield* readPrinters).map(({ id, model }) => ({
-      id,
-      model
-    }))
+    // Only the printers a quote can use: never an archived one.
+    const printers = yield* listQuotablePrinters
     const added = yield* addSlicedFile(values)
     const model = sameModel(values.printerModel)
     return {

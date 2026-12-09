@@ -35,7 +35,25 @@ export const settings = pgTable("settings", {
   wearFactorAbrasiveHundredths: integer(),
   wearFactorGlowHundredths: integer(),
   // Print time: exact, or rounded up to the hour for each plate.
-  roundPrintTimeUp: boolean()
+  roundPrintTimeUp: boolean(),
+  // Header of the quote PDF; each field optional, its length checked by the
+  // form schema.
+  companyName: text(),
+  companyAddress: text(),
+  companySiret: text(),
+  senderEmail: text(),
+  companyPhone: text(),
+  companyLogo: text(),
+  // Defaults of a new quote: minimum price in cents, deposit in whole percent,
+  // validity in days, lead time in business days, legal notices of the PDF.
+  minimumPriceCents: integer(),
+  depositPercent: integer(),
+  validityDays: integer(),
+  leadTimeBusinessDays: integer(),
+  legalNotice: text(),
+  // Currency of the amounts (ISO 4217 code) and time zone of the dates (IANA).
+  currency: text(),
+  timeZone: text()
 })
 
 // The workshop's clients. An optional field left empty is null; the lengths
@@ -53,7 +71,9 @@ export const clients = pgTable("clients", {
 })
 
 // The printers of the workshop. Amounts in cents, durations in minutes, power
-// in watts. The model's 80 characters are checked by the form schema.
+// in watts. The model's 80 characters are checked by the form schema. An
+// archived printer (sold) keeps its row, with the time it was archived; null
+// while it is active.
 export const printers = pgTable("printers", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   model: text().notNull(),
@@ -62,7 +82,8 @@ export const printers = pgTable("printers", {
   resaleValueCents: integer().notNull(),
   lifetimeMinutes: integer().notNull(),
   powerWatts: integer().notNull(),
-  preheatMinutes: integer().notNull()
+  preheatMinutes: integer().notNull(),
+  archivedAt: timestamp({ withTimezone: true })
 })
 
 // The wear parts of a printer (nozzle, bed, belts…), removed with it. Price in
@@ -83,8 +104,10 @@ export const wearParts = pgTable("wear_parts", {
 export const defaultNetWeightGrams = 1000
 export const defaultAlertThresholdGrams = 150
 
-// The spools in stock. Prices in cents, weights in whole grams; the color is the
-// tint's hex code, its name the palette name or the one typed.
+// The spools. Prices in cents, weights in whole grams; the color is the tint's
+// hex code, its name the palette name or the one typed. An archived spool
+// leaves the stock and keeps its row, with the time it was archived; null
+// while it is in stock.
 export const spools = pgTable("spools", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   material: text().notNull(),
@@ -93,7 +116,8 @@ export const spools = pgTable("spools", {
   color: text().notNull(),
   netWeightGrams: integer().notNull().default(defaultNetWeightGrams),
   purchasePriceCents: integer().notNull(),
-  alertThresholdGrams: integer().notNull().default(defaultAlertThresholdGrams)
+  alertThresholdGrams: integer().notNull().default(defaultAlertThresholdGrams),
+  archivedAt: timestamp({ withTimezone: true })
 })
 
 // Each weighing of a spool: remaining = weighed weight - empty spool weight

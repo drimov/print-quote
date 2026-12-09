@@ -1,8 +1,12 @@
+import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { formatCents, formatGrams } from "@/lib/format"
+import { unexpectedError } from "@/lib/messages"
 import { cn } from "@/lib/utils"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   EmptyPanel,
   ListPageHeader
@@ -15,31 +19,45 @@ import {
 } from "@/routes/-components/spool-form-dialog"
 import { WeighSpoolDialog } from "@/routes/spools/-components/weigh-spool-dialog"
 import type {
+  ArchivedSpoolView,
   SpoolInput,
   SpoolView,
   WeighingInput
 } from "@/services/spool.service"
 
 // Values the edit form opens with, by field id.
-function editValues(spool: SpoolView): Record<string, string> {
+function editValues(
+  spool: SpoolView,
+  currency: string
+): Record<string, string> {
   return {
     "f-mat": spool.material,
     "f-brand": spool.brand,
     "f-net": formatGrams(spool.netWeightGrams),
-    "f-price": formatCents(spool.purchasePriceCents),
+    "f-price": formatCents(spool.purchasePriceCents, currency),
     "f-th": formatGrams(spool.alertThresholdGrams)
   }
 }
 
 export function SpoolsScreen({
   spools,
+  archived,
   addSpool,
-  weighSpool
+  weighSpool,
+  updateSpool,
+  archiveSpool,
+  restoreSpool
 }: {
   spools: SpoolView[]
+  archived: ArchivedSpoolView[]
   addSpool: (input: SpoolInput) => Promise<void>
   weighSpool: (input: WeighingInput) => Promise<void>
+  updateSpool: (id: number, input: SpoolInput) => Promise<void>
+  archiveSpool: (id: number) => Promise<void>
+  restoreSpool: (id: number) => Promise<void>
 }) {
+  const router = useRouter()
+  const currency = useCurrency()
   const [spoolOpen, setSpoolOpen] = useState(false)
   const [editing, setEditing] = useState<SpoolView | null>(null)
   const [color, setColor] = useState(defaultSpoolColor)
@@ -51,14 +69,32 @@ export function SpoolsScreen({
     setSpoolOpen(true)
   }
 
-  const values = editing ? editValues(editing) : {}
+  async function mutate(change: () => Promise<void>, done: string) {
+    try {
+      await change()
+      toast.success(done)
+      await router.invalidate()
+    } catch {
+      toast.error(unexpectedError)
+    }
+  }
+
+  const values = editing ? editValues(editing, currency) : {}
 
   return (
     <>
-      {/* Archiving comes with its own story: no archives yet. */}
       <ListPageHeader
         title="Bobines"
-        archived={[]}
+        archived={archived.map((spool) => ({
+          id: spool.id,
+          name: spool.name,
+          note: `${spool.empty ? "vide, " : ""}archivée le ${spool.archivedOn}`,
+          onRestore: () =>
+            void mutate(
+              () => restoreSpool(spool.id),
+              `${spool.name} restaurée.`
+            )
+        }))}
         addLabel="Ajouter une bobine"
         onAdd={() => openSpool(null)}
       />
@@ -69,6 +105,12 @@ export function SpoolsScreen({
               key={spool.id}
               spool={spool}
               onEdit={() => openSpool(spool)}
+              onArchive={() =>
+                void mutate(
+                  () => archiveSpool(spool.id),
+                  `${spool.name} archivée : elle reste dans Archives, et peut revenir.`
+                )
+              }
               onWeigh={() => setWeighing(spool)}
             />
           ))}
@@ -79,7 +121,6 @@ export function SpoolsScreen({
           stock suivent vos achats.
         </EmptyPanel>
       )}
-      {/* Editing saves with its own story: only a new spool is saved. */}
       <SpoolFormDialog
         open={spoolOpen}
         onOpenChange={setSpoolOpen}
@@ -92,7 +133,8 @@ export function SpoolsScreen({
         color={color}
         onColorChange={setColor}
         colorName={editing?.colorName}
-        onSave={editing ? undefined : addSpool}
+        onSave={editing ? (input) => updateSpool(editing.id, input) : addSpool}
+        done={editing ? "Bobine modifiée." : "Bobine ajoutée."}
       />
       <WeighSpoolDialog
         spool={weighing}
@@ -107,12 +149,15 @@ export function SpoolsScreen({
 function SpoolCard({
   spool,
   onEdit,
+  onArchive,
   onWeigh
 }: {
   spool: SpoolView
   onEdit: () => void
+  onArchive: () => void
   onWeigh: () => void
 }) {
+  const currency = useCurrency()
   return (
     <article className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3.5">
       <div className="flex items-center gap-2.5">
@@ -161,12 +206,12 @@ function SpoolCard({
         <span className="text-muted-foreground tabular-nums">
           {spool.pricePerKgCents === null
             ? "—"
-            : formatCents(spool.pricePerKgCents)}{" "}
+            : formatCents(spool.pricePerKgCents, currency)}{" "}
           le kg, alerte sous {formatGrams(spool.alertThresholdGrams)}
         </span>
         <span className="ml-auto flex flex-wrap gap-0.5">
           <CardLink onClick={onEdit}>Modifier</CardLink>
-          <CardLink>Archiver</CardLink>
+          <CardLink onClick={onArchive}>Archiver</CardLink>
           <CardLink onClick={onWeigh}>Peser</CardLink>
         </span>
       </div>

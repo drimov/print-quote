@@ -1,13 +1,20 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { Effect } from "effect"
+import { TestClock } from "effect/testing"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
 import { fakeSpoolRows, resetSpoolsFake } from "@/data/spool.repository.fake"
+import { CurrencyProvider } from "@/routes/-components/currency"
 import { SpoolsScreen } from "@/routes/spools/-components/spools-screen"
 import {
   addSpool,
+  archiveSpool,
+  listArchivedSpools,
   listSpools,
+  restoreSpool,
+  updateSpool,
   weighSpool,
   type SpoolInput,
   type WeighingInput
@@ -33,7 +40,8 @@ const spool = (
   color,
   netWeightGrams,
   purchasePriceCents,
-  alertThresholdGrams: 150
+  alertThresholdGrams: 150,
+  archivedAt: null
 })
 
 const stock = [
@@ -44,11 +52,34 @@ const stock = [
 
 const save = vi.fn((input: SpoolInput) => run(addSpool(input)))
 const weigh = vi.fn((input: WeighingInput) => run(weighSpool(input)))
+const update = vi.fn((id: number, input: SpoolInput) =>
+  run(updateSpool(id, input))
+)
+const archive = vi.fn((id: number) =>
+  run(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-02T10:00:00Z"))
+      yield* archiveSpool(id)
+    }).pipe(Effect.provide(TestClock.layer()))
+  )
+)
+const restore = vi.fn((id: number) => run(restoreSpool(id)))
 
-async function renderSpools() {
+async function renderSpools(currency = "EUR") {
   const spools = await run(listSpools)
+  const archived = await run(listArchivedSpools)
   return renderScreen(
-    <SpoolsScreen spools={spools} addSpool={save} weighSpool={weigh} />
+    <CurrencyProvider currency={currency}>
+      <SpoolsScreen
+        spools={spools}
+        archived={archived}
+        addSpool={save}
+        weighSpool={weigh}
+        updateSpool={update}
+        archiveSpool={archive}
+        restoreSpool={restore}
+      />
+    </CurrencyProvider>
   )
 }
 
@@ -82,6 +113,9 @@ beforeEach(() => {
   resetSpoolsFake(stock)
   save.mockClear()
   weigh.mockClear()
+  update.mockClear()
+  archive.mockClear()
+  restore.mockClear()
   vi.spyOn(toast, "success").mockClear()
 })
 afterEach(cleanup)
@@ -96,6 +130,28 @@ describe("SpoolsScreen", () => {
     expect(abs.getByText("sur 1 000 g")).toBeTruthy()
     expect(abs.getByText("18,90 € le kg, alerte sous 150 g")).toBeTruthy()
     expect(screen.getAllByRole("button", { name: "Peser" })).toHaveLength(3)
+  })
+
+  it("shows the prices in the currency of the settings", async () => {
+    await renderSpools("CHF")
+
+    expect(
+      card("ABS Artillery turquoise").getByText(
+        "18,90 CHF le kg, alerte sous 150 g"
+      )
+    ).toBeTruthy()
+  })
+
+  it("gives the example of an invalid price in the currency of the settings", async () => {
+    await renderSpools("CHF")
+
+    const dialog = await openNewSpool()
+    fill(dialog, { Matériau: "PETG", Marque: "Prusament", "Prix d’achat": "x" })
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      await dialog.findByText("Montant invalide, par exemple 29,99 CHF.")
+    ).toBeTruthy()
   })
 
   it("lists the spools by name", async () => {
@@ -298,7 +354,7 @@ describe("SpoolsScreen", () => {
     expect(screen.getByRole("dialog")).toBeTruthy()
   })
 
-  it("opens the edit form filled with the spool, without saving it yet", async () => {
+  it("saves the edited spool, then shows its price per kg recalculated", async () => {
     await renderSpools()
 
     fireEvent.click(
@@ -317,8 +373,125 @@ describe("SpoolsScreen", () => {
     expect(
       (screen.getByLabelText("Prix d’achat") as HTMLInputElement).value
     ).toBe("18,90 €")
+    fireEvent.change(screen.getByLabelText("Prix d’achat"), {
+      target: { value: "24,50 €" }
+    })
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }))
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Bobine modifiée.")
+    )
+    expect(update).toHaveBeenCalledWith(2, {
+      material: "ABS",
+      brand: "Artillery",
+      colorName: "turquoise",
+      color: "#26a69a",
+      netWeightGrams: 1000,
+      purchasePriceCents: 2450,
+      alertThresholdGrams: 150
+    })
     expect(save).not.toHaveBeenCalled()
+    cleanup()
+    await renderSpools()
+    expect(
+      card("ABS Artillery turquoise").getByText(
+        "24,50 € le kg, alerte sous 150 g"
+      )
+    ).toBeTruthy()
+  })
+
+  it("keeps an empty spool in the stock while it is not archived", async () => {
+    resetSpoolsFake(stock, [
+      {
+        id: 1,
+        spoolId: 2,
+        weighedGrams: 210,
+        emptySpoolGrams: 210,
+        weighedAt: new Date("2026-12-01T10:00:00Z")
+      }
+    ])
+    await renderSpools()
+
+    expect(
+      card("ABS Artillery turquoise").getByText("0 g restants")
+    ).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Archives (0)" })).toBeTruthy()
+  })
+
+  it("archives a spool: it leaves the stock and shows in the archives", async () => {
+    await renderSpools()
+
+    fireEvent.click(
+      card("ABS Artillery turquoise").getByRole("button", { name: "Archiver" })
+    )
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "ABS Artillery turquoise archivée : elle reste dans Archives, et peut revenir."
+      )
+    )
+    expect(archive).toHaveBeenCalledWith(2)
+
+    cleanup()
+    await renderSpools()
+    expect(screen.getAllByRole("article")).toHaveLength(2)
+    expect(screen.queryByText("ABS Artillery turquoise")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
+    expect(screen.getByText("ABS Artillery turquoise")).toBeTruthy()
+    expect(screen.getByText("archivée le 2 déc.")).toBeTruthy()
+  })
+
+  it("says an archived spool was empty", async () => {
+    resetSpoolsFake(stock, [
+      {
+        id: 1,
+        spoolId: 2,
+        weighedGrams: 210,
+        emptySpoolGrams: 210,
+        weighedAt: new Date("2026-12-01T10:00:00Z")
+      }
+    ])
+    await archive(2)
+    await renderSpools()
+
+    fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
+    expect(screen.getByText("vide, archivée le 2 déc.")).toBeTruthy()
+  })
+
+  it("restores an archived spool to the stock, then confirms", async () => {
+    await archive(2)
+    await renderSpools()
+
+    expect(screen.getAllByRole("article")).toHaveLength(2)
+    fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
+    fireEvent.click(screen.getByRole("button", { name: "Restaurer" }))
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "ABS Artillery turquoise restaurée."
+      )
+    )
+    expect(restore).toHaveBeenCalledWith(2)
+
+    cleanup()
+    await renderSpools()
+    expect(
+      card("ABS Artillery turquoise").getByText("1 000 g restants")
+    ).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Archives (0)" })).toBeTruthy()
+  })
+
+  it("says when archiving fails", async () => {
+    vi.spyOn(toast, "error").mockClear()
+    archive.mockRejectedValueOnce(new Error("down"))
+    await renderSpools()
+
+    fireEvent.click(
+      card("ABS Artillery turquoise").getByRole("button", { name: "Archiver" })
+    )
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Une erreur inattendue est survenue."
+      )
+    )
   })
 
   it("keeps the color name of a spool out of the palette", async () => {

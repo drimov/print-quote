@@ -1,23 +1,94 @@
-import { asc, eq } from "drizzle-orm"
+import { asc, desc, eq, isNotNull, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { Database } from "@/data/database"
 import { printers, wearParts } from "@/data/schema"
 
 export type Printer = typeof printers.$inferSelect
-export type NewPrinter = Omit<Printer, "id">
+// A printer's own values: every field but its id and archiving time.
+export type NewPrinter = Omit<Printer, "id" | "archivedAt">
+export type ArchivedPrinter = Printer & { archivedAt: Date }
 
 export type WearPart = typeof wearParts.$inferSelect
 export type NewWearPart = Omit<WearPart, "id">
 // A wear part's own values, without the printer it belongs to.
 export type WearPartFields = Omit<NewWearPart, "printerId">
 
-// The printers in the order they were added.
+// The active printers, in the order they were added.
 export const listPrinters: Effect.Effect<Printer[], never, Database> =
   Effect.gen(function* () {
     const db = yield* Database
     return yield* Effect.promise(() =>
-      db.select().from(printers).orderBy(asc(printers.id))
+      db
+        .select()
+        .from(printers)
+        .where(isNull(printers.archivedAt))
+        .orderBy(asc(printers.id))
+    )
+  })
+
+// The archived printers, the latest archived first.
+export const listArchivedPrinters: Effect.Effect<
+  ArchivedPrinter[],
+  never,
+  Database
+> = Effect.gen(function* () {
+  const db = yield* Database
+  const rows = yield* Effect.promise(() =>
+    db
+      .select()
+      .from(printers)
+      .where(isNotNull(printers.archivedAt))
+      .orderBy(desc(printers.archivedAt), desc(printers.id))
+  )
+  return rows.flatMap((row) =>
+    row.archivedAt ? [{ ...row, archivedAt: row.archivedAt }] : []
+  )
+})
+
+// Replaces a printer's values; its archiving time does not change.
+export const updatePrinter = (
+  id: number,
+  fields: NewPrinter
+): Effect.Effect<void, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    yield* Effect.promise(() =>
+      db
+        .update(printers)
+        .set({
+          model: fields.model,
+          purchasePriceCents: fields.purchasePriceCents,
+          upgradesCents: fields.upgradesCents,
+          resaleValueCents: fields.resaleValueCents,
+          lifetimeMinutes: fields.lifetimeMinutes,
+          powerWatts: fields.powerWatts,
+          preheatMinutes: fields.preheatMinutes
+        })
+        .where(eq(printers.id, id))
+    )
+  })
+
+// Archives a printer at this time; its row and its wear parts stay.
+export const archivePrinter = (
+  id: number,
+  at: Date
+): Effect.Effect<void, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    yield* Effect.promise(() =>
+      db.update(printers).set({ archivedAt: at }).where(eq(printers.id, id))
+    )
+  })
+
+// Brings an archived printer back to the list.
+export const restorePrinter = (
+  id: number
+): Effect.Effect<void, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    yield* Effect.promise(() =>
+      db.update(printers).set({ archivedAt: null }).where(eq(printers.id, id))
     )
   })
 

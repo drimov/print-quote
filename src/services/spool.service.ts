@@ -1,10 +1,14 @@
-import { Effect, Option } from "effect"
+import { DateTime, Effect, Option } from "effect"
 
 import {
+  archiveSpool as archiveSpoolRow,
   insertSpool,
   insertWeighing,
+  listArchivedSpools as readArchivedSpools,
   listLastWeighings,
   listSpools as readSpools,
+  restoreSpool as restoreSpoolRow,
+  updateSpool as updateSpoolRow,
   type NewSpool,
   type NewWeighing,
   type Spool,
@@ -23,7 +27,8 @@ export type SpoolInput = Omit<
 > &
   Partial<Pick<NewSpool, "netWeightGrams" | "alertThresholdGrams">>
 
-export type SpoolView = Spool & {
+// A spool of the stock: the archiving time is left out, always null there.
+export type SpoolView = Omit<Spool, "archivedAt"> & {
   name: string
   remainingGrams: number
   // Share of the net weight left, from 0 to 100.
@@ -47,13 +52,19 @@ export function pricePerKgCents(spool: {
 
 // Weighed weight - empty spool weight of the last weighing; the net weight
 // before the first one. Prints are not deducted yet (later story).
-function remainingGrams(spool: Spool, lastWeighing: Weighing | undefined) {
+function remainingGrams(
+  spool: Pick<Spool, "netWeightGrams">,
+  lastWeighing: Weighing | undefined
+) {
   return lastWeighing
     ? lastWeighing.weighedGrams - lastWeighing.emptySpoolGrams
     : spool.netWeightGrams
 }
 
-function toView(spool: Spool, lastWeighing: Weighing | undefined): SpoolView {
+function toView(
+  { archivedAt: _archivedAt, ...spool }: Spool,
+  lastWeighing: Weighing | undefined
+): SpoolView {
   const remaining = remainingGrams(spool, lastWeighing)
   return {
     ...spool,
@@ -84,15 +95,61 @@ export const listSpools = Effect.gen(function* () {
     .sort((a, b) => a.name.localeCompare(b.name, "fr") || a.id - b.id)
 })
 
+// The spool as saved: a weight or threshold left empty takes its default.
+function withDefaults(input: SpoolInput): NewSpool {
+  return {
+    ...input,
+    netWeightGrams: input.netWeightGrams ?? defaultNetWeightGrams,
+    alertThresholdGrams: input.alertThresholdGrams ?? defaultAlertThresholdGrams
+  }
+}
+
 export const addSpool = (input: SpoolInput) =>
-  Effect.asVoid(
-    insertSpool({
-      ...input,
-      netWeightGrams: input.netWeightGrams ?? defaultNetWeightGrams,
-      alertThresholdGrams:
-        input.alertThresholdGrams ?? defaultAlertThresholdGrams
-    })
+  Effect.asVoid(insertSpool(withDefaults(input)))
+
+// Edits a spool: its price per kg follows at the next reading. Its weighings
+// stay, so a weighed spool keeps its remaining weight.
+export const updateSpool = (id: number, input: SpoolInput) =>
+  updateSpoolRow(id, withDefaults(input))
+
+export type ArchivedSpoolView = {
+  id: number
+  name: string
+  // The day it was archived, as "2 déc.".
+  archivedOn: string
+  // Nothing remained on it.
+  empty: boolean
+}
+
+// Dates are shown in the workshop's time zone: Europe/Paris, the default of
+// INTENT.md, until the time zone setting exists.
+const archivingDay = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Europe/Paris"
+})
+
+// The archives, the latest archived spool first.
+export const listArchivedSpools = Effect.gen(function* () {
+  const spools = yield* readArchivedSpools
+  const lastWeighings = new Map(
+    (yield* listLastWeighings).map((weighing) => [weighing.spoolId, weighing])
   )
+  return spools.map((spool): ArchivedSpoolView => ({
+    id: spool.id,
+    name: spoolName(spool),
+    archivedOn: archivingDay.format(spool.archivedAt),
+    empty: remainingGrams(spool, lastWeighings.get(spool.id)) <= 0
+  }))
+})
+
+// Archives a spool now: it leaves the stock, its row and weighings stay.
+export const archiveSpool = (id: number) =>
+  Effect.flatMap(DateTime.now, (now) =>
+    archiveSpoolRow(id, DateTime.toDateUtc(now))
+  )
+
+export const restoreSpool = (id: number) => restoreSpoolRow(id)
 
 export type WeighingInput = NewWeighing
 

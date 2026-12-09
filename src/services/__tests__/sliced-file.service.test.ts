@@ -1,7 +1,10 @@
 import { Effect, Result } from "effect"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
-import { resetPrintersFake } from "@/data/printers.repository.fake"
+import {
+  archivePrinter,
+  resetPrintersFake
+} from "@/data/printers.repository.fake"
 import {
   fakeSlicedFileRows,
   resetSlicedFilesFake
@@ -279,6 +282,16 @@ describe("importSlicedFile", () => {
     expect(view.printer).toBeNull()
     expect(view.printers).toEqual([{ id: 1, model: "Prusa MK4S" }])
     expect(view.printerModel).toBe("Voron 2.4 350")
+  })
+
+  it("never recognizes nor offers an archived printer", async () => {
+    resetPrintersFake([printer("Voron 2.4 350"), printer("Prusa MK4S")])
+    await run(archivePrinter(1, new Date("2026-12-01T10:00:00Z")))
+
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    expect(view.printer).toBeNull()
+    expect(view.printers).toEqual([{ id: 2, model: "Prusa MK4S" }])
   })
 
   it("lets the printer be chosen when the G-code gives no model, empty or missing", async () => {

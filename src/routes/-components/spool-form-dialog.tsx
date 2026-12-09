@@ -5,7 +5,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { formatGrams, parseCents, parseGrams } from "@/lib/format"
+import { formatCents, formatGrams, parseCents, parseGrams } from "@/lib/format"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   DialogNote,
   FormDialog,
@@ -77,7 +78,12 @@ type Errors = Partial<Record<string, string>>
 // Reads the typed texts: a text that is not an amount or a weight is refused
 // here; the values are then checked against the schema shared with the server.
 // An empty weight or threshold is left to its default.
-function readForm(form: FormData, color: string, picked: Swatch | undefined) {
+function readForm(
+  form: FormData,
+  color: string,
+  picked: Swatch | undefined,
+  currency: string
+) {
   const text = (id: string) => {
     const value = form.get(id)
     return typeof value === "string" ? value.trim() : ""
@@ -91,10 +97,13 @@ function readForm(form: FormData, color: string, picked: Swatch | undefined) {
   }
   const netWeightGrams = grams(fieldIds.netWeightGrams)
   const alertThresholdGrams = grams(fieldIds.alertThresholdGrams)
-  const purchasePriceCents = parseCents(text(fieldIds.purchasePriceCents))
+  const purchasePriceCents = parseCents(
+    text(fieldIds.purchasePriceCents),
+    currency
+  )
   if (purchasePriceCents === undefined)
     errors[fieldIds.purchasePriceCents] =
-      "Montant invalide, par exemple 29,99 €."
+      `Montant invalide, par exemple ${formatCents(2999, currency)}.`
   if (purchasePriceCents === undefined || Object.keys(errors).length > 0)
     return { ok: false as const, errors }
 
@@ -127,7 +136,8 @@ export function SpoolFormDialog({
   onColorChange,
   colorName = "",
   note,
-  onSave
+  onSave,
+  done = "Bobine ajoutée."
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -140,8 +150,11 @@ export function SpoolFormDialog({
   colorName?: string
   note?: string
   onSave?: (input: SpoolInput) => Promise<void>
+  // The confirmation once saved.
+  done?: string
 }) {
   const router = useRouter()
+  const currency = useCurrency()
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
 
@@ -155,7 +168,7 @@ export function SpoolFormDialog({
     send: (input: SpoolInput) => Promise<void>
   ) {
     const picked = swatches.find((swatch) => swatch.hex === color)
-    const result = readForm(form, color, picked)
+    const result = readForm(form, color, picked, currency)
     if (!result.ok) {
       setErrors(result.errors)
       return
@@ -164,7 +177,7 @@ export function SpoolFormDialog({
     setSaving(true)
     try {
       await send(result.value)
-      toast.success("Bobine ajoutée.")
+      toast.success(done)
       changeOpen(false)
       await router.invalidate()
     } catch {

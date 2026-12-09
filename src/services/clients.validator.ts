@@ -6,10 +6,10 @@ import { clients } from "@/data/schema"
 // The address and the email have no maximum in INTENT.md: 200 characters for
 // the address (to confirm), 254 for the email (the RFC 5321 limit).
 const addressMaxLength = 200
-const emailMaxLength = 254
+export const emailMaxLength = 254
 
 // The email format of the HTML standard (WHATWG, input type="email").
-const emailPattern =
+export const emailPattern =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
 
 const contactName = (label: string) => (schema: Schema.String) =>
