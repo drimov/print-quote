@@ -37,7 +37,7 @@ const dialogPanel =
 const dialogTitle = "font-heading text-xl font-bold leading-tight"
 
 export function EmailDialog({ quote, open, onClose }: DialogProps) {
-  const stacked = "grid-cols-1 gap-1 sm:grid-cols-[60px_minmax(0,1fr)] sm:gap-2"
+  const stacked = "grid-cols-[60px_minmax(0,1fr)] gap-2"
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className={dialogPanel}>
@@ -90,7 +90,7 @@ export function PdfDialog({ quote, open, onClose }: DialogProps) {
         showCloseButton={false}
         className="flex max-h-[calc(100%-2rem)] flex-col gap-2.5 overflow-y-auto rounded-none bg-transparent p-0 ring-0 sm:max-w-[560px]"
       >
-        <article className="flex flex-col gap-3 bg-paper p-6.5 text-[12.5px] leading-snug text-paper-foreground">
+        <article className="flex flex-col gap-3 bg-paper p-6.5 text-[12.5px] leading-[1.45] text-paper-foreground">
           <div className="flex flex-wrap justify-between gap-4">
             <p>
               <b className="text-[15px]">[Nom de votre atelier]</b>
@@ -177,8 +177,7 @@ export function PdfDialog({ quote, open, onClose }: DialogProps) {
 
 export function PrintDialog({ quote, open, onClose }: DialogProps) {
   const [succeeded, setSucceeded] = useState(true)
-  const stacked =
-    "grid-cols-1 gap-1 sm:grid-cols-[minmax(0,1fr)_210px] sm:gap-2"
+  const stacked = "grid-cols-[minmax(0,1fr)_210px] gap-2"
   const pieces = quote.lines.map((line) => line.name)
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>

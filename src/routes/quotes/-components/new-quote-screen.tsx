@@ -32,13 +32,13 @@ import type {
 const panel = "rounded-lg border border-border bg-card"
 // Label on the left, control on the right (prototype .field).
 const field =
-  "grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2 text-sm sm:grid-cols-[minmax(0,1fr)_128px]"
+  "grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2 text-sm md:grid-cols-[minmax(0,1fr)_128px]"
 // Label above, control full width (prototype .field-stack).
 const stackedField = "grid gap-1 text-sm"
 // Label on the left, wider control on the right (client).
 const clientField =
   "grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] items-center gap-2 text-sm"
-const fieldLabel = "font-normal leading-normal text-muted-foreground"
+const fieldLabel = "font-normal leading-[1.45] text-muted-foreground"
 
 export function NewQuoteScreen({
   slicedFile,
@@ -50,8 +50,8 @@ export function NewQuoteScreen({
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Nouveau devis</h1>
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
+      <h1 className="text-[30px] leading-[1.45] font-bold">Nouveau devis</h1>
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
         {fileRead ? (
           <>
             <FileSummary slicedFile={slicedFile} swatches={swatches} />

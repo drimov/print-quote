@@ -21,7 +21,9 @@ export function DashboardScreen({ period, dashboard }: DashboardData) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">{period}</p>
-          <h1 className="text-3xl font-bold">Tableau de bord</h1>
+          <h1 className="text-[30px] leading-[1.45] font-bold">
+            Tableau de bord
+          </h1>
         </div>
         <NewQuoteButton />
       </div>
@@ -44,7 +46,7 @@ function NewQuoteButton() {
 function Overview({ dashboard }: { dashboard: Dashboard }) {
   return (
     <>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         <IndicatorTile
           label="Chiffre d’affaires accepté"
           indicator={dashboard.revenue}
@@ -177,8 +179,8 @@ function MonthsChart({ months }: { months: DashboardMonth[] }) {
       <div className="flex gap-1.5 text-xs text-muted-foreground">
         {months.map((month) => (
           <span key={month.full} className="flex-1 text-center">
-            <span className="hidden sm:inline">{month.label}</span>
-            <span className="sm:hidden">{month.short}</span>
+            <span className="hidden md:inline">{month.label}</span>
+            <span className="md:hidden">{month.short}</span>
           </span>
         ))}
       </div>
@@ -245,7 +247,7 @@ function QuotesToFollow({ quotes }: { quotes: QuoteToFollow[] }) {
             key={quote.quoteNumber}
             to="/quotes/$number"
             params={{ number: quote.quoteNumber }}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-border p-3.5 [grid-template-areas:'ref_status'_'note_note'_'total_total'] hover:bg-muted/50 lg:grid-cols-[100px_minmax(0,1fr)_auto_auto] lg:gap-y-0 lg:px-3.5 lg:py-2.5 lg:[grid-template-areas:'ref_note_total_status']"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-border p-3.5 leading-[normal] [grid-template-areas:'ref_status'_'note_note'_'total_total'] hover:bg-muted/50 lg:grid-cols-[100px_minmax(0,1fr)_auto_auto] lg:gap-y-0 lg:px-3.5 lg:py-2.5 lg:[grid-template-areas:'ref_note_total_status']"
           >
             <span className="font-semibold whitespace-nowrap tabular-nums [grid-area:ref]">
               {quote.quoteNumber}
@@ -269,49 +271,45 @@ function QuotesToFollow({ quotes }: { quotes: QuoteToFollow[] }) {
   )
 }
 
+// Rows of label and figure; side by side on a tablet (prototype .ws-rows).
+const workshopRow =
+  "flex items-baseline justify-between gap-3 border-t border-border py-1.75 text-sm first:border-t-0 first:pt-0 md:max-lg:flex-col md:max-lg:justify-start md:max-lg:gap-0.5 md:max-lg:border-t-0 md:max-lg:p-0"
+const workshopLabel = "text-muted-foreground md:max-lg:text-[13px]"
+const workshopValue =
+  "text-[15px] font-bold whitespace-nowrap tabular-nums md:max-lg:font-heading md:max-lg:text-xl"
+
 function WorkshopPanel({ workshop }: { workshop: Dashboard["workshop"] }) {
   return (
-    <div
-      className={cn(
-        panel,
-        "grid min-w-0 grid-cols-2 content-start gap-3 p-3.5"
-      )}
-    >
-      <h2 className="col-span-full text-base font-bold">Atelier ce mois-ci</h2>
-      <WorkshopFigure label="Heures d’impression" value={workshop.printTime} />
-      <WorkshopFigure label="Filament consommé" value={workshop.filament} />
-      <WorkshopFigure
-        label="Impressions ratées"
-        value={workshop.failedPrints}
-      />
-      <Link
-        to="/spools"
-        className="flex min-w-0 flex-col items-start rounded-lg"
-      >
-        <span className="text-[13px] text-muted-foreground">
-          Bobines à racheter
-        </span>
-        <span className="font-heading text-xl font-bold text-status-declined">
-          {workshop.spoolsBelowThreshold}
-        </span>
-      </Link>
+    <div className={cn(panel, "flex min-w-0 flex-col gap-3 p-3.5")}>
+      <h2 className="text-base font-bold">Atelier ce mois-ci</h2>
+      <div className="flex flex-col md:max-lg:grid md:max-lg:grid-cols-4 md:max-lg:gap-3">
+        <div className={workshopRow}>
+          <span className={workshopLabel}>Heures d’impression</span>
+          <span className={workshopValue}>{workshop.printTime}</span>
+        </div>
+        <div className={workshopRow}>
+          <span className={workshopLabel}>Filament consommé</span>
+          <span className={workshopValue}>{workshop.filament}</span>
+        </div>
+        <div className={workshopRow}>
+          <span className={workshopLabel}>Impressions ratées</span>
+          <span className={workshopValue}>{workshop.failedPrints}</span>
+        </div>
+        <Link to="/spools" className={workshopRow}>
+          <span className={workshopLabel}>Bobines à racheter</span>
+          <span className={cn(workshopValue, "text-status-declined")}>
+            {workshop.spoolsBelowThreshold}
+          </span>
+        </Link>
+      </div>
       {workshop.wearPartAlert && (
         <Link
           to="/printers"
-          className="col-span-full rounded-lg border border-status-declined px-2.5 py-2 text-sm font-semibold text-status-declined hover:bg-status-declined/10"
+          className="rounded-lg border border-status-declined px-2.5 py-2 text-sm font-semibold text-status-declined hover:bg-status-declined/10"
         >
           {workshop.wearPartAlert}
         </Link>
       )}
-    </div>
-  )
-}
-
-function WorkshopFigure({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-[13px] text-muted-foreground">{label}</p>
-      <p className="font-heading text-xl font-bold tabular-nums">{value}</p>
     </div>
   )
 }

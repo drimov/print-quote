@@ -13,11 +13,14 @@ export type Product = {
   printSettings: string
   realMargin: string
   unitPrice: string
+  // The edit form, filled with the product and its labor minutes.
+  form: FormFieldData[]
 }
 
 export type ProductsData = {
   products: Product[]
   archived: ArchivedItem[]
+  // New product form, its labor minutes prefilled.
   productForm: FormFieldData[]
 }
 
@@ -34,25 +37,44 @@ const laborSteps = [
   ["f-m6", "Contrôle qualité (par pièce)"]
 ] as const
 
-const productForm: FormFieldData[] = [
+const productFormFields = (
+  values: { name: string; gcode: string; margin: string } | null,
+  minutes: readonly string[]
+): FormFieldData[] => [
   {
     id: "f-pname",
     label: "Nom",
+    value: values?.name ?? "",
     maxLength: 80,
     placeholder: "Silencieux long"
   },
   {
     id: "f-gcode",
     label: "G-code du plateau",
+    value: values?.gcode ?? "",
     placeholder: "silencieux-long.gcode"
   },
-  { id: "f-pmargin", label: "Marge réelle", placeholder: "50 %" },
-  ...laborSteps.map(([id, label]) => ({
+  {
+    id: "f-pmargin",
+    label: "Marge réelle",
+    value: values?.margin ?? "",
+    placeholder: "50 %"
+  },
+  ...laborSteps.map(([id, label], index) => ({
     id,
     label: `${label}, minutes`,
-    placeholder: "0 min"
+    value: minutes[index]
   }))
 ]
+
+const productForm = productFormFields(null, [
+  "0 min",
+  "10 min",
+  "5 min",
+  "3 min",
+  "5 min",
+  "2 min"
+])
 
 export const productsFixture: ProductsData = {
   products: [
@@ -66,7 +88,11 @@ export const productsFixture: ProductsData = {
       copiesPerPlate: 1,
       printSettings: "0,20 mm · 25 % · 4 parois",
       realMargin: "33 %",
-      unitPrice: "20,28 €"
+      unitPrice: "20,28 €",
+      form: productFormFields(
+        { name: "Canon court classique", gcode: "canon.gcode", margin: "33 %" },
+        ["0 min", "10 min", "5 min", "2 min", "3 min", "1 min"]
+      )
     },
     {
       id: "silencieux",
@@ -78,7 +104,11 @@ export const productsFixture: ProductsData = {
       copiesPerPlate: 2,
       printSettings: "0,20 mm · 15 % · 3 parois",
       realMargin: "50 %",
-      unitPrice: "29,39 €"
+      unitPrice: "29,39 €",
+      form: productFormFields(
+        { name: "Silencieux", gcode: "silencieux.gcode", margin: "50 %" },
+        ["0 min", "10 min", "5 min", "4 min", "5 min", "2 min"]
+      )
     },
     {
       id: "vector",
@@ -90,7 +120,11 @@ export const productsFixture: ProductsData = {
       copiesPerPlate: 1,
       printSettings: "0,16 mm · 30 % · 4 parois",
       realMargin: "70 %",
-      unitPrice: "136,47 €"
+      unitPrice: "136,47 €",
+      form: productFormFields(
+        { name: "Gearbox Vector", gcode: "vector.gcode", margin: "70 %" },
+        ["0 min", "15 min", "5 min", "6 min", "15 min", "5 min"]
+      )
     },
     {
       id: "mp7",
@@ -102,7 +136,11 @@ export const productsFixture: ProductsData = {
       copiesPerPlate: 1,
       printSettings: "0,16 mm · 40 % · 5 parois",
       realMargin: "89 %",
-      unitPrice: "340,21 €"
+      unitPrice: "340,21 €",
+      form: productFormFields(
+        { name: "Gearbox MP7", gcode: "mp7.gcode", margin: "89 %" },
+        ["0 min", "15 min", "5 min", "6 min", "12 min", "5 min"]
+      )
     }
   ],
   archived,

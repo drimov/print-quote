@@ -48,13 +48,59 @@ describe("ProductsScreen", () => {
     expect(screen.queryByText("Porte-clés logo")).toBeNull()
   })
 
-  it("opens the new product form", async () => {
+  it("opens the new product form with the minutes prefilled", async () => {
     await renderScreen(<ProductsScreen {...productsFixture} />)
 
     fireEvent.click(screen.getByRole("button", { name: "Ajouter un produit" }))
     expect(await screen.findByText("Nouveau produit")).toBeTruthy()
+    expect((screen.getByLabelText("Nom") as HTMLInputElement).value).toBe("")
     expect(screen.getByLabelText("G-code du plateau")).toBeTruthy()
-    expect(screen.getByLabelText("Finition (par pièce), minutes")).toBeTruthy()
+    const minutes = [
+      "Design et réparation (par lot), minutes",
+      "Préparation dans le slicer (par lot), minutes",
+      "Lancement (par plateau), minutes",
+      "Retrait et supports (par pièce), minutes",
+      "Finition (par pièce), minutes",
+      "Contrôle qualité (par pièce), minutes"
+    ].map((label) => (screen.getByLabelText(label) as HTMLInputElement).value)
+    expect(minutes).toEqual([
+      "0 min",
+      "10 min",
+      "5 min",
+      "3 min",
+      "5 min",
+      "2 min"
+    ])
+    expect(
+      screen.getByText(
+        "Minutes de main-d’œuvre par étape : reprises par chaque devis de ce produit."
+      )
+    ).toBeTruthy()
+  })
+
+  it("opens the form of a product filled with its values and minutes", async () => {
+    await renderScreen(<ProductsScreen {...productsFixture} />)
+
+    const edits = screen.getAllByRole("button", { name: "Modifier" })
+    expect(edits).toHaveLength(4)
+    fireEvent.click(edits[1]!)
+    expect(await screen.findByText("Modifier : Silencieux")).toBeTruthy()
+    expect((screen.getByLabelText("Nom") as HTMLInputElement).value).toBe(
+      "Silencieux"
+    )
+    expect(
+      (screen.getByLabelText("G-code du plateau") as HTMLInputElement).value
+    ).toBe("silencieux.gcode")
+    expect(
+      (screen.getByLabelText("Marge réelle") as HTMLInputElement).value
+    ).toBe("50 %")
+    expect(
+      (
+        screen.getByLabelText(
+          "Retrait et supports (par pièce), minutes"
+        ) as HTMLInputElement
+      ).value
+    ).toBe("4 min")
   })
 
   it("shows the empty state", async () => {

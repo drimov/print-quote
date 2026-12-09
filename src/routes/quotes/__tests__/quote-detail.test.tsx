@@ -239,6 +239,40 @@ describe("QuoteDetailScreen", () => {
     expect(labor.getByText("40 min à 60 €/h")).toBeTruthy()
   })
 
+  it("says where to change the minutes of a catalog product", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote("D-20261201-01")} />)
+
+    expect(
+      screen.getByText("Minutes du produit, à modifier dans Produits.")
+    ).toBeTruthy()
+  })
+
+  it("types the minutes of a one-off piece on a draft, step by step", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote("D-20261128-01")} />)
+
+    const labor = within(
+      screen.getByRole("region", { name: "Main-d’œuvre, par étape" })
+    )
+    expect(
+      labor.getAllByRole("heading", { level: 4 }).map((h) => h.textContent)
+    ).toEqual(["Une fois par lot", "À chaque plateau", "À chaque pièce"])
+    expect(
+      (labor.getByLabelText("Design et réparation") as HTMLInputElement).value
+    ).toBe("20 min")
+    expect(
+      (labor.getByLabelText("Contrôle qualité") as HTMLInputElement).value
+    ).toBe("1 min")
+    expect(labor.getByText("10,00 €")).toBeTruthy()
+    expect(
+      labor.getByText(
+        "Minutes de cette pièce ponctuelle, par lot, par plateau ou par pièce ; le taux vient des Réglages."
+      )
+    ).toBeTruthy()
+    expect(
+      labor.queryByText("Minutes du produit, à modifier dans Produits.")
+    ).toBeNull()
+  })
+
   it("leaves out a labor group without steps", async () => {
     await renderScreen(<QuoteDetailScreen quote={quote("D-20261202-01")} />)
 

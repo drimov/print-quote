@@ -58,10 +58,10 @@ export function FormDialog({
 // Label on the left, input on the right; stacked on a phone.
 export function FormField({ field }: { field: FormFieldData }) {
   return (
-    <div className="grid gap-1 text-sm sm:grid-cols-[minmax(0,1fr)_190px] sm:items-center sm:gap-2">
+    <div className="grid gap-1 text-sm md:grid-cols-[minmax(0,1fr)_190px] md:items-center md:gap-2">
       <Label
         htmlFor={field.id}
-        className="leading-snug font-normal text-muted-foreground"
+        className="leading-[1.45] font-normal text-muted-foreground"
       >
         {field.label}
       </Label>
@@ -90,13 +90,13 @@ export function InlineField({
   return (
     <div
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2 text-sm sm:grid-cols-[minmax(0,1fr)_128px]",
+        "grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2 text-sm md:grid-cols-[minmax(0,1fr)_128px]",
         className
       )}
     >
       <Label
         htmlFor={field.id}
-        className="leading-snug font-normal text-muted-foreground"
+        className="leading-[1.45] font-normal text-muted-foreground"
       >
         {field.label}
       </Label>

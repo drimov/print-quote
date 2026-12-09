@@ -6,7 +6,8 @@ export type Spool = {
   id: string
   filamentReference: string
   color: string
-  location: string
+  // Typed only when the color is out of the palette.
+  colorName: string
   remaining: string
   // Share of the net weight left, as the bar's width.
   remainingWidth: string
@@ -35,26 +36,9 @@ const archived: ArchivedItem[] = [
 export const spoolForm: FormFieldData[] = [
   { id: "f-mat", label: "Matériau", maxLength: 80, placeholder: "PETG" },
   { id: "f-brand", label: "Marque", maxLength: 80, placeholder: "Prusament" },
-  {
-    id: "f-colname",
-    label: "Nom de la couleur",
-    maxLength: 80,
-    placeholder: "orange"
-  },
-  { id: "f-net", label: "Poids net de filament", value: "1 000 g" },
+  { id: "f-net", label: "Poids de filament", value: "1 000 g" },
   { id: "f-price", label: "Prix d’achat", placeholder: "29,99 €" },
-  { id: "f-tare", label: "Poids de la bobine vide", placeholder: "210 g" },
-  { id: "f-th", label: "Seuil d’alerte", value: "150 g" },
-  {
-    id: "f-place",
-    label: "Emplacement",
-    maxLength: 80,
-    placeholder: "Étagère A3"
-  },
-  { id: "f-diam", label: "Diamètre", value: "1,75 mm" },
-  { id: "f-supplier", label: "Fournisseur", placeholder: "Facultatif" },
-  { id: "f-bought", label: "Date d’achat", placeholder: "9 déc. 2026" },
-  { id: "f-opened", label: "Date d’ouverture", placeholder: "Facultatif" }
+  { id: "f-th", label: "Seuil d’alerte", value: "150 g" }
 ]
 
 const weighingForm: FormFieldData[] = [
@@ -83,21 +67,20 @@ const spool = (
   color: string,
   remaining: string,
   remainingWidth: string,
-  location: string,
   pricePerKg: string,
   belowThreshold = false
 ): Spool => ({
   id,
   filamentReference: `${material} ${brand} ${colorName}`,
   color,
-  location,
+  colorName,
   remaining,
   remainingWidth,
   netWeight: "1 000 g",
   pricePerKg,
   alertThreshold: "150 g",
   belowThreshold,
-  formValues: { "f-mat": material, "f-brand": brand, "f-colname": colorName }
+  formValues: { "f-mat": material, "f-brand": brand, "f-price": pricePerKg }
 })
 
 export const spoolsFixture: SpoolsData = {
@@ -108,7 +91,6 @@ export const spoolsFixture: SpoolsData = {
       "#1c1e20",
       "410 g",
       "41%",
-      "Étagère B1",
       "26,50 €"
     ),
     spool(
@@ -117,7 +99,6 @@ export const spoolsFixture: SpoolsData = {
       "#26a69a",
       "642 g",
       "64.2%",
-      "Étagère A1",
       "18,90 €"
     ),
     spool(
@@ -126,7 +107,6 @@ export const spoolsFixture: SpoolsData = {
       "#2b2b33",
       "118 g",
       "11.8%",
-      "Étagère A2",
       "29,99 €",
       true
     ),
@@ -136,7 +116,6 @@ export const spoolsFixture: SpoolsData = {
       "#2b2b33",
       "1 000 g",
       "100%",
-      "Étagère A2, neuve",
       "29,99 €"
     ),
     spool(
@@ -145,7 +124,6 @@ export const spoolsFixture: SpoolsData = {
       "#8b8f93",
       "905 g",
       "90.5%",
-      "Étagère A2",
       "29,99 €"
     ),
     spool(
@@ -154,7 +132,6 @@ export const spoolsFixture: SpoolsData = {
       "#f4f4f0",
       "1 000 g",
       "100%",
-      "Étagère B2, neuve",
       "16,99 €"
     )
   ],

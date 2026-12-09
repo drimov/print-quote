@@ -174,17 +174,17 @@ function PrinterCard({
       <Table className="text-[13px] tabular-nums">
         <TableHeader>
           <TableRow className="border-0 hover:bg-transparent">
-            <TableHead className="h-auto bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">
+            <TableHead className="h-auto bg-muted px-2 py-2 text-xs font-semibold text-muted-foreground">
               Pièce d’usure
             </TableHead>
-            <TableHead className="hidden h-auto bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground sm:table-cell">
+            <TableHead className="hidden h-auto bg-muted px-2 py-2 text-right text-xs font-semibold text-muted-foreground md:table-cell">
               Prix
             </TableHead>
-            <TableHead className="h-auto bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+            <TableHead className="h-auto bg-muted px-2 py-2 text-right text-xs font-semibold text-muted-foreground">
               Usage
             </TableHead>
-            <TableHead className="h-auto bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-              <span className="hidden sm:inline">Actions</span>
+            <TableHead className="h-auto bg-muted px-2 py-2 text-right text-xs font-semibold text-muted-foreground">
+              <span className="hidden md:inline">Actions</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -194,14 +194,16 @@ function PrinterCard({
               key={part.name}
               className="border-t border-b-0 hover:bg-transparent"
             >
-              <TableCell className="px-3 py-2">{part.name}</TableCell>
-              <TableCell className="hidden px-3 py-2 text-right sm:table-cell">
+              <TableCell className="px-2 py-2 whitespace-normal">
+                {part.name}
+              </TableCell>
+              <TableCell className="hidden px-2 py-2 text-right md:table-cell">
                 {part.price}
               </TableCell>
-              <TableCell className="px-3 py-2 text-right">
+              <TableCell className="px-2 py-2 text-right">
                 {part.usage}
               </TableCell>
-              <TableCell className="px-3 py-2 text-right">
+              <TableCell className="px-2 py-2 text-right">
                 <Button
                   variant="ghost"
                   className="h-6.5 w-7 p-0"

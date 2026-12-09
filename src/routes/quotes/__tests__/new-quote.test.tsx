@@ -112,11 +112,8 @@ describe("NewQuoteScreen", () => {
     expect((screen.getByLabelText("Marque") as HTMLInputElement).value).toBe(
       "Artillery"
     )
-    const colorName = screen.getByLabelText(
-      "Nom de la couleur"
-    ) as HTMLInputElement
-    expect(colorName.value).toBe("")
-    expect(colorName.placeholder).toBe("noir")
+    expect(screen.getByText("Choisie : Noir")).toBeTruthy()
+    expect(screen.queryByLabelText("Nom de la couleur")).toBeNull()
     expect(
       screen.getByRole("button", { name: "Noir" }).getAttribute("aria-pressed")
     ).toBe("true")

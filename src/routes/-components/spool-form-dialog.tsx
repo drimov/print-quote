@@ -20,6 +20,7 @@ export function SpoolFormDialog({
   swatches,
   color,
   onColorChange,
+  colorName = "",
   note
 }: {
   open: boolean
@@ -29,6 +30,8 @@ export function SpoolFormDialog({
   swatches: Swatch[]
   color: string
   onColorChange: (color: string) => void
+  // Name of a color out of the palette, when editing a spool.
+  colorName?: string
   note?: string
 }) {
   return (
@@ -36,7 +39,12 @@ export function SpoolFormDialog({
       {fields.map((field) => (
         <FormField key={field.id} field={field} />
       ))}
-      <ColorPicker swatches={swatches} color={color} onChange={onColorChange} />
+      <ColorPicker
+        swatches={swatches}
+        color={color}
+        colorName={colorName}
+        onChange={onColorChange}
+      />
       {note ? <DialogNote>{note}</DialogNote> : null}
     </FormDialog>
   )
@@ -45,14 +53,15 @@ export function SpoolFormDialog({
 function ColorPicker({
   swatches,
   color,
+  colorName,
   onChange
 }: {
   swatches: Swatch[]
   color: string
+  colorName: string
   onChange: (color: string) => void
 }) {
-  const picked =
-    swatches.find((swatch) => swatch.hex === color)?.label ?? "personnalisée"
+  const picked = swatches.find((swatch) => swatch.hex === color)
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
@@ -86,7 +95,21 @@ function ColorPicker({
           />
         </Label>
       </div>
-      <p className="text-[13px] text-muted-foreground">Choisie : {picked}</p>
+      {picked ? (
+        <p className="text-[13px] text-muted-foreground">
+          Choisie : {picked.label}
+        </p>
+      ) : (
+        <FormField
+          field={{
+            id: "f-colname",
+            label: "Nom de la couleur",
+            value: colorName,
+            maxLength: 80,
+            placeholder: "noir galaxie"
+          }}
+        />
+      )}
     </fieldset>
   )
 }

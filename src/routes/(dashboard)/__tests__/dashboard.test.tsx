@@ -85,11 +85,20 @@ describe("DashboardScreen", () => {
       )
     ).toBeTruthy()
 
-    expect(screen.getByText("41 h")).toBeTruthy()
-    expect(screen.getByText("2, soit 6,40 €")).toBeTruthy()
-    expect(
-      screen.getByRole("link", { name: /1 sous le seuil/ }).getAttribute("href")
-    ).toBe("/spools")
+    const workshop = screen.getByRole("heading", {
+      name: "Atelier ce mois-ci"
+    }).parentElement
+    if (!workshop) throw new Error("Missing workshop panel")
+    const rows = within(workshop)
+    expect(rows.getByText("Heures d’impression").nextSibling?.textContent).toBe(
+      "41 h"
+    )
+    expect(rows.getByText("Impressions ratées").nextSibling?.textContent).toBe(
+      "2"
+    )
+    const toBuy = rows.getByRole("link", { name: /Bobines à racheter/ })
+    expect(toBuy.textContent).toBe("Bobines à racheter1")
+    expect(toBuy.getAttribute("href")).toBe("/spools")
     expect(
       screen
         .getByRole("link", {

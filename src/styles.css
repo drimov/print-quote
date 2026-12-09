@@ -26,6 +26,17 @@ body {
 }
 
 /* Plateau PEI: printer chassis, cut corners, signal green, gold textured plate. */
+/* One line height for every text size, as in the prototype (1.45). */
+@theme {
+  --text-xs--line-height: 1.45;
+  --text-sm--line-height: 1.45;
+  --text-base--line-height: 1.45;
+  --text-lg--line-height: 1.45;
+  --text-xl--line-height: 1.45;
+  --text-2xl--line-height: 1.45;
+  --text-3xl--line-height: 1.45;
+}
+
 @theme inline {
   --font-heading: "Chakra Petch", sans-serif;
   --font-sans: "Barlow", sans-serif;
@@ -206,7 +217,7 @@ body {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-[15px] leading-[1.45] text-foreground;
   }
   html {
     @apply font-sans;

@@ -21,13 +21,13 @@ const tabs = [
 
 // Desktop: one line of columns; below lg: stacked blocks (prototype .quote-row).
 const rowGrid =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 p-3.5 [grid-template-areas:'ref_status'_'client_client'_'subject_subject'_'total_net'] lg:grid-cols-[100px_minmax(0,1.3fr)_minmax(0,1.8fr)_100px_100px_84px] lg:gap-y-0 lg:px-3.5 lg:py-2.5 lg:[grid-template-areas:'ref_client_subject_total_net_status']"
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 p-3.5 leading-[normal] [grid-template-areas:'ref_status'_'client_client'_'subject_subject'_'total_net'] lg:grid-cols-[100px_minmax(0,1.3fr)_minmax(0,1.8fr)_100px_100px_84px] lg:gap-y-0 lg:px-3.5 lg:py-2.5 lg:[grid-template-areas:'ref_client_subject_total_net_status']"
 
 export function QuotesListScreen({ quotesByTab }: QuotesListData) {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-bold">Devis</h1>
+        <h1 className="text-[30px] leading-[1.45] font-bold">Devis</h1>
         <Link
           to="/quotes/new"
           className={buttonVariants({ className: "h-9 px-3.5 font-semibold" })}
@@ -72,7 +72,7 @@ function QuoteRows({ rows }: { rows: QuoteRow[] }) {
     <div className="flex flex-col rounded-lg border border-border bg-card text-[15px]">
       <div
         aria-hidden
-        className={`${rowGrid} hidden text-xs font-semibold text-muted-foreground lg:grid`}
+        className={`${rowGrid} hidden text-xs leading-[normal] font-semibold text-muted-foreground lg:grid`}
       >
         <span className="[grid-area:ref]">Devis</span>
         <span className="[grid-area:client]">Client</span>
@@ -94,7 +94,7 @@ function QuoteRows({ rows }: { rows: QuoteRow[] }) {
               <span className="font-semibold whitespace-nowrap tabular-nums">
                 {row.quoteNumber}
               </span>
-              <span className="text-xs whitespace-nowrap text-muted-foreground">
+              <span className="text-xs leading-[normal] whitespace-nowrap text-muted-foreground">
                 {row.date}
               </span>
             </span>

@@ -115,11 +115,10 @@ export const lowStockNewQuoteFixture: NewQuoteData = {
   }
 }
 
-// What the G-code fills in the new spool form; the color name stays to type.
+// What the G-code fills in the new spool form.
 const spoolFromGcode: Record<string, Partial<FormFieldData>> = {
   "f-mat": { value: "ABS" },
-  "f-brand": { value: "Artillery" },
-  "f-colname": { placeholder: "noir" }
+  "f-brand": { value: "Artillery" }
 }
 
 export const unknownSpoolNewQuoteFixture: NewQuoteData = {

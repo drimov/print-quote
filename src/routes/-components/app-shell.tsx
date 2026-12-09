@@ -53,6 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Brand className="text-base" />
         <Button
           variant="outline"
+          className="h-9 bg-card px-3.5 font-semibold"
           aria-expanded={drawerOpen}
           onClick={() => setDrawerOpen(!drawerOpen)}
         >
@@ -78,6 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Button
             variant="ghost"
             size="icon-lg"
+            className="aria-expanded:bg-transparent"
             aria-expanded={!collapsed}
             aria-label={collapsed ? "Déplier le menu" : "Réduire le menu"}
             title={collapsed ? "Déplier le menu" : "Réduire le menu"}
@@ -117,8 +119,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
       </nav>
 
-      <main className="flex min-w-0 flex-1 flex-col gap-4.5 px-4 py-5 sm:px-7 sm:py-6">
-        {children}
+      <main className="flex min-w-0 flex-1 flex-col p-4 md:px-7 md:py-6">
+        <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4.5">
+          {children}
+        </div>
       </main>
     </div>
   )
