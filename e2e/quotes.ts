@@ -110,3 +110,23 @@ export async function sendDraftQuote(page: Page, quoteNumber: string) {
       .getByText("Envoyé", { exact: true })
   ).toBeVisible()
 }
+
+// Records a print of an accepted quote's piece from its screen: its weight,
+// failed or not; the day, the piece and the spool stay as prefilled.
+export async function recordQuotePrint(
+  page: Page,
+  quoteNumber: string,
+  weight: string,
+  failed: boolean
+) {
+  await openPage(page, `/quotes/${quoteNumber}`)
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: "Enregistrer une impression" })
+    .click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Filament utilisé").fill(weight)
+  if (failed) await dialog.getByRole("button", { name: "Ratée" }).click()
+  await dialog.getByRole("button", { name: "Enregistrer et déduire" }).click()
+  await expect(dialog).toBeHidden()
+}

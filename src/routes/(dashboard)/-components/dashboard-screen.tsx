@@ -1,23 +1,31 @@
 import { Link } from "@tanstack/react-router"
 
+import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import {
   formatCents,
+  formatGrams,
+  formatMinutes,
   formatMonth,
   formatMonthInitial,
   formatMonthSpan,
   formatMonthYear,
   formatPercent,
   formatRate,
+  formatShortDay,
   formatShortMonth
 } from "@/lib/format"
+import { labels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 import { useCurrency } from "@/routes/-components/currency"
 import type {
   Dashboard,
   DashboardMonth,
   DashboardView,
-  RankedItem
+  QuoteToFollow,
+  RankedItem,
+  WornPart,
+  Workshop
 } from "@/services/dashboard.service"
 
 const panel = "rounded-lg border border-border bg-card"
@@ -127,6 +135,11 @@ function Overview({
             money={money}
           />
         </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <QuotesToFollow quotes={dashboard.quotesToFollow} money={money} />
+        <WorkshopPanel workshop={dashboard.workshop} money={money} />
       </div>
     </>
   )
@@ -316,6 +329,141 @@ function Ranking({
             <rect width={item.share} height="1" className={barClassName} />
           </svg>
         </div>
+      ))}
+    </div>
+  )
+}
+
+// "de PETG Prusament orange", "d’ABS Artillery turquoise": "d’" before a vowel.
+const ofSpool = (spoolName: string) =>
+  /^[aeiouyàâäéèêëîïôöûüù]/i.test(spoolName)
+    ? `d’${spoolName}`
+    : `de ${spoolName}`
+
+// What to do with a quote to follow (prototype): "Brouillon à terminer et
+// envoyer", "Sans réponse depuis 28 jours, expire le 10 déc.", "Envoyé le 1
+// déc.", then the spools short of stock.
+function followNote(quote: QuoteToFollow) {
+  const days = quote.daysWithoutAnswer ?? 0
+  const waiting =
+    days === 0
+      ? "Sans réponse depuis aujourd’hui"
+      : `Sans réponse depuis ${days} ${days === 1 ? "jour" : "jours"}`
+  const note =
+    quote.status === "draft"
+      ? "Brouillon à terminer et envoyer"
+      : quote.expiresOn
+        ? `${waiting}, expire le ${formatShortDay(quote.expiresOn)}`
+        : `Envoyé le ${formatShortDay(quote.sentOn ?? "")}`
+  return [
+    note,
+    ...quote.shortSpools.map((name) => `stock ${ofSpool(name)} insuffisant`)
+  ].join(", ")
+}
+
+function QuotesToFollow({
+  quotes,
+  money
+}: {
+  quotes: QuoteToFollow[]
+  money: (cents: number) => string
+}) {
+  return (
+    <div className={cn(panel, "flex min-w-0 flex-col")}>
+      <h2 className="p-3.5 text-base font-bold">Devis à suivre</h2>
+      {quotes.length === 0 && (
+        <p className="border-t border-border p-3.5 text-sm text-muted-foreground">
+          Aucun devis à suivre.
+        </p>
+      )}
+      {quotes.map((quote) => {
+        const status = labels.status[quote.status]
+        return (
+          <Link
+            key={quote.quoteNumber}
+            to="/quotes/$number"
+            params={{ number: quote.quoteNumber }}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-border p-3.5 leading-[normal] [grid-template-areas:'ref_status'_'note_note'_'total_total'] hover:bg-muted/50 lg:grid-cols-[100px_minmax(0,1fr)_auto_auto] lg:gap-y-0 lg:px-3.5 lg:py-2.5 lg:[grid-template-areas:'ref_note_total_status']"
+          >
+            <span className="font-semibold whitespace-nowrap tabular-nums [grid-area:ref]">
+              {quote.quoteNumber}
+            </span>
+            <span className="min-w-0 text-muted-foreground [grid-area:note]">
+              {followNote(quote)}
+            </span>
+            <span className="whitespace-nowrap tabular-nums [grid-area:total]">
+              {money(quote.totalCents)}
+            </span>
+            <Badge
+              variant={status.variant}
+              className="justify-self-end [grid-area:status]"
+            >
+              {status.label}
+            </Badge>
+          </Link>
+        )
+      })}
+    </div>
+  )
+}
+
+// Rows of label and figure; side by side on a tablet (prototype .ws-rows).
+const workshopRow =
+  "flex items-baseline justify-between gap-3 border-t border-border py-1.75 text-sm first:border-t-0 first:pt-0 md:max-lg:flex-col md:max-lg:justify-start md:max-lg:gap-0.5 md:max-lg:border-t-0 md:max-lg:p-0"
+const workshopLabel = "text-muted-foreground md:max-lg:text-[13px]"
+const workshopValue =
+  "text-[15px] font-bold whitespace-nowrap tabular-nums md:max-lg:font-heading md:max-lg:text-xl"
+
+// "Voron 2.4 350 : Buse à changer dans environ 25 h" (prototype).
+const wornPartAlert = (part: WornPart) =>
+  part.status === "toChange"
+    ? `${part.printerModel} : ${part.partName} à changer, durée de vie dépassée`
+    : `${part.printerModel} : ${part.partName} à changer dans environ ${formatMinutes(part.remainingMinutes)}`
+
+function WorkshopPanel({
+  workshop,
+  money
+}: {
+  workshop: Workshop
+  money: (cents: number) => string
+}) {
+  return (
+    <div className={cn(panel, "flex min-w-0 flex-col gap-3 p-3.5")}>
+      <h2 className="text-base font-bold">Atelier ce mois-ci</h2>
+      <div className="flex flex-col md:max-lg:grid md:max-lg:grid-cols-4 md:max-lg:gap-3">
+        <div className={workshopRow}>
+          <span className={workshopLabel}>Heures d’impression</span>
+          <span className={workshopValue}>
+            {formatMinutes(workshop.printMinutes)}
+          </span>
+        </div>
+        <div className={workshopRow}>
+          <span className={workshopLabel}>Filament consommé</span>
+          <span className={workshopValue}>
+            {formatGrams(workshop.filamentGrams)}
+          </span>
+        </div>
+        <div className={workshopRow}>
+          <span className={workshopLabel}>Impressions ratées</span>
+          <span className={workshopValue}>
+            {workshop.failedPrints} · {money(workshop.failedPrintsCostCents)}
+          </span>
+        </div>
+        <Link to="/spools" className={workshopRow}>
+          <span className={workshopLabel}>Bobines à racheter</span>
+          <span className={cn(workshopValue, "text-status-declined")}>
+            {workshop.spoolsToRebuy}
+          </span>
+        </Link>
+      </div>
+      {workshop.wornParts.map((part) => (
+        <Link
+          key={`${part.printerModel} ${part.partName}`}
+          to="/printers"
+          className="rounded-lg border border-status-declined px-2.5 py-2 text-sm font-semibold break-words text-status-declined hover:bg-status-declined/10"
+        >
+          {wornPartAlert(part)}
+        </Link>
       ))}
     </div>
   )
