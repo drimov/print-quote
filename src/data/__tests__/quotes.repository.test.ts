@@ -13,12 +13,20 @@ import {
 import { Database, openDatabase, type Db } from "@/data/database"
 import * as Real from "@/data/quotes.repository"
 import * as Fake from "@/data/quotes.repository.fake"
-import { clients, printers, quotes, slicedFiles, spools } from "@/data/schema"
+import {
+  clients,
+  printers,
+  products,
+  quotes,
+  slicedFiles,
+  spools
+} from "@/data/schema"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 
 // The test database (TEST_DATABASE_URL), migrated once; the quotes are emptied
 // before each test. A quote needs a client, and its line a sliced file, a
-// spool and a printer: they are added once, for both implementations.
+// spool and a printer, and maybe a product: they are added once, for both
+// implementations.
 let db: Db
 let references: {
   clientId: number
@@ -26,6 +34,7 @@ let references: {
   slicedFileId: number
   spoolId: number
   printerId: number
+  productId: number
 }
 beforeAll(async () => {
   const url = process.env.TEST_DATABASE_URL
@@ -66,14 +75,29 @@ beforeAll(async () => {
       preheatMinutes: 0
     })
     .returning()
-  if (!client || !otherClient || !file || !spool || !printer)
+  const [product] = await db
+    .insert(products)
+    .values({
+      name: "Silencieux",
+      slicedFileId: file?.id ?? 0,
+      designMinutes: 0,
+      slicerMinutes: 10,
+      launchMinutes: 5,
+      removalMinutes: 3,
+      finishingMinutes: 5,
+      qualityMinutes: 2,
+      realMarginPercent: 50
+    })
+    .returning()
+  if (!client || !otherClient || !file || !spool || !printer || !product)
     throw new Error("The references were not added")
   references = {
     clientId: client.id,
     otherClientId: otherClient.id,
     slicedFileId: file.id,
     spoolId: spool.id,
-    printerId: printer.id
+    printerId: printer.id,
+    productId: product.id
   }
 })
 afterAll(() => db.$client.end())
@@ -91,6 +115,7 @@ const quote = (issuedOn: string): Real.NewQuote => ({
 })
 
 const line = (): Real.NewQuoteLine => ({
+  productId: null,
   slicedFileId: references.slicedFileId,
   spoolId: references.spoolId,
   printerId: references.printerId,
@@ -169,6 +194,20 @@ describe.each(implementations)(
       })
     })
 
+    it("keeps the product of the catalog a line was made from", async () => {
+      await run(
+        repository.addQuote(quote("2026-12-09"), {
+          ...line(),
+          productId: references.productId
+        })
+      )
+
+      const found = await run(repository.getQuote("2026-12-09", 1))
+      expect(found?.lines.map((each) => each.productId)).toEqual([
+        references.productId
+      ])
+    })
+
     it("gives the next rank of the day, and starts again at 1 the next day", async () => {
       const first = await run(repository.addQuote(quote("2026-12-09"), line()))
       const second = await run(
@@ -195,7 +234,8 @@ describe.each(implementations)(
           rushSurchargePercent: 20,
           discountPercent: 10,
           depositPercent: 50,
-          leadTimeBusinessDays: 15
+          leadTimeBusinessDays: 15,
+          validityDays: 45
         })
       )
 
@@ -204,11 +244,67 @@ describe.each(implementations)(
         rushSurchargePercent: 20,
         discountPercent: 10,
         depositPercent: 50,
-        leadTimeBusinessDays: 15
+        leadTimeBusinessDays: 15,
+        validityDays: 45
       })
       expect(await run(repository.getQuote("2026-12-09", 2))).toMatchObject(
         quote("2026-12-09")
       )
+    })
+
+    it("updates the client and the subject of a quote, and nothing else", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const first = await run(repository.getQuote("2026-12-09", 1))
+      if (!first) throw new Error("The quote was not added")
+
+      await run(
+        repository.updateQuoteDetails(first.id, {
+          clientId: references.otherClientId,
+          subject: "Pièces de rechange"
+        })
+      )
+
+      expect(await run(repository.getQuote("2026-12-09", 1))).toEqual({
+        ...first,
+        clientId: references.otherClientId,
+        subject: "Pièces de rechange"
+      })
+      expect(await run(repository.getQuote("2026-12-09", 2))).toMatchObject(
+        quote("2026-12-09")
+      )
+    })
+
+    it("updates the given columns of a line, and nothing else", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const first = await run(repository.getQuote("2026-12-09", 1))
+      const [firstLine] = first?.lines ?? []
+      if (!firstLine) throw new Error("The line was not added")
+
+      await run(
+        repository.updateQuoteLine(firstLine.id, {
+          otherCostsCents: 1250,
+          finishingMinutes: 12,
+          filamentCents: 340
+        })
+      )
+
+      expect(await run(repository.getQuote("2026-12-09", 1))).toEqual({
+        ...first,
+        lines: [
+          {
+            ...firstLine,
+            otherCostsCents: 1250,
+            finishingMinutes: 12,
+            filamentCents: 340
+          }
+        ]
+      })
+      const second = await run(repository.getQuote("2026-12-09", 2))
+      expect(second?.lines).toEqual([
+        { id: expect.any(Number), quoteId: second?.id, ...line() }
+      ])
     })
 
     it("updates the adjustments of a draft only, and says whether it did", async () => {
@@ -219,7 +315,8 @@ describe.each(implementations)(
         rushSurchargePercent: 20,
         discountPercent: 10,
         depositPercent: 50,
-        leadTimeBusinessDays: 15
+        leadTimeBusinessDays: 15,
+        validityDays: 45
       }
 
       expect(
@@ -238,6 +335,60 @@ describe.each(implementations)(
       expect(
         (await run(repository.getQuote("2026-12-09", 1)))?.discountPercent
       ).toBe(10)
+    })
+
+    it("updates the client and the subject of a draft only, and says whether it did", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const draft = await run(repository.getQuote("2026-12-09", 1))
+      if (!draft) throw new Error("The quote was not added")
+      const details = {
+        clientId: references.otherClientId,
+        subject: "Pièces de rechange"
+      }
+
+      expect(await run(repository.updateQuoteDetails(draft.id, details))).toBe(
+        true
+      )
+
+      await send(draft.id)
+      expect(
+        await run(
+          repository.updateQuoteDetails(draft.id, {
+            ...details,
+            subject: "Autre objet"
+          })
+        )
+      ).toBe(false)
+      expect((await run(repository.getQuote("2026-12-09", 1)))?.subject).toBe(
+        "Pièces de rechange"
+      )
+    })
+
+    it("updates a line of a draft only, and says whether it did", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const draft = await run(repository.getQuote("2026-12-09", 1))
+      const [draftLine] = draft?.lines ?? []
+      if (!draft || !draftLine) throw new Error("The line was not added")
+
+      expect(
+        await run(
+          repository.updateQuoteLine(draftLine.id, { otherCostsCents: 1250 })
+        )
+      ).toBe(true)
+
+      await send(draft.id)
+      expect(
+        await run(
+          repository.updateQuoteLine(draftLine.id, { otherCostsCents: 0 })
+        )
+      ).toBe(false)
+      expect(
+        (await run(repository.getQuote("2026-12-09", 1)))?.lines[0]
+          ?.otherCostsCents
+      ).toBe(1250)
+      expect(
+        await run(repository.updateQuoteLine(9999, { otherCostsCents: 0 }))
+      ).toBe(false)
     })
 
     it("lists no quote when there is none", async () => {

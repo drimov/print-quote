@@ -76,6 +76,7 @@ export type QuoteAdjustments = Pick<
   | "discountPercent"
   | "depositPercent"
   | "leadTimeBusinessDays"
+  | "validityDays"
 >
 
 // Sets the adjustments of a quote, only while it is a draft, in one statement;
@@ -92,6 +93,56 @@ export const updateQuoteAdjustments = (
         .set(adjustments)
         .where(and(eq(quotes.id, id), eq(quotes.status, "draft")))
         .returning({ id: quotes.id })
+    )
+    return updated.length > 0
+  })
+
+// The client and the subject of a quote (INTENT.md, Devis).
+export type QuoteDetails = Pick<Quote, "clientId" | "subject">
+
+// Sets the client and the subject of a quote, only while it is a draft, in
+// one statement; says whether a quote was updated.
+export const updateQuoteDetails = (
+  id: number,
+  details: QuoteDetails
+): Effect.Effect<boolean, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const updated = yield* Effect.promise(() =>
+      db
+        .update(quotes)
+        .set(details)
+        .where(and(eq(quotes.id, id), eq(quotes.status, "draft")))
+        .returning({ id: quotes.id })
+    )
+    return updated.length > 0
+  })
+
+// Sets the given columns of a line, only while its quote is a draft, in one
+// statement; says whether a line was updated.
+export const updateQuoteLine = (
+  id: number,
+  changes: Partial<NewQuoteLine>
+): Effect.Effect<boolean, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const updated = yield* Effect.promise(() =>
+      db
+        .update(quoteLines)
+        .set(changes)
+        .where(
+          and(
+            eq(quoteLines.id, id),
+            inArray(
+              quoteLines.quoteId,
+              db
+                .select({ id: quotes.id })
+                .from(quotes)
+                .where(eq(quotes.status, "draft"))
+            )
+          )
+        )
+        .returning({ id: quoteLines.id })
     )
     return updated.length > 0
   })

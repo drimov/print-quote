@@ -3,9 +3,10 @@ import {
   createUpdateSchema
 } from "drizzle-orm/effect-schema"
 import { Schema, Struct } from "effect"
+import type { StandardSchemaV1 } from "effect/StandardSchema"
 
 import { quoteLines, quotes } from "@/data/schema"
-import type { CheckResult } from "@/services/settings.validator"
+import { check, type CheckResult } from "@/services/settings.validator"
 
 // An id the screen picked: a whole number of the integer column (1 to
 // 2 147 483 647); 0 when nothing was picked.
@@ -84,6 +85,33 @@ export function checkNewQuote(input: unknown): CheckResult<NewQuoteFields> {
   return { ok: false, errors }
 }
 
+// A new quote for a product of the catalog (INTENT.md, Ligne de devis): the
+// client and subject as for a one-off part; the product, its spool and
+// printer; a quantity from 1 to 999. The G-code, designation, minutes and real
+// margin are the product's.
+export const newProductQuoteSchema = Schema.Struct({
+  ...newQuoteSchema.mapFields(Struct.pick(["clientId", "subject"])).fields,
+  // The column is null for a one-off part: here the product is required.
+  ...createInsertSchema(quoteLines, {
+    productId: pickedId("Choisissez le produit.")(Schema.Number)
+  }).mapFields(Struct.pick(["productId"])).fields,
+  ...newQuoteSchema.mapFields(Struct.pick(["spoolId", "printerId", "quantity"]))
+    .fields
+})
+
+export type NewProductQuoteFields = typeof newProductQuoteSchema.Type
+
+export const newProductQuoteValidator = Schema.toStandardSchemaV1(
+  newProductQuoteSchema
+)
+
+// Checks the form before sending it: the message of each refused field, by field.
+export function checkNewProductQuote(
+  input: unknown
+): CheckResult<NewProductQuoteFields> {
+  return check(newProductQuoteValidator, input)
+}
+
 // A quote number in a page address: "D-20261209-01", 20 characters at most.
 export const quoteNumberValidator = Schema.toStandardSchemaV1(
   Schema.Struct({ number: Schema.String.check(Schema.isMaxLength(20)) })
@@ -102,8 +130,16 @@ const percent = (message: string) => (schema: Schema.Number) =>
 
 // The adjustments of a quote, from its table (INTENT.md, Devis): rush
 // surcharge, discount and deposit from 0 to 100 %, lead time from 0 to 365
-// business days; the integer columns refuse a number with decimals.
+// business days, validity from 1 to 365 days; the integer columns refuse a
+// number with decimals.
 const adjustmentColumns = createUpdateSchema(quotes, {
+  validityDays: (schema) =>
+    schema.check(
+      Schema.isBetween(
+        { minimum: 1, maximum: 365 },
+        { message: "La validité va de 1 à 365 jours." }
+      )
+    ),
   rushSurchargePercent: percent("L’urgence va de 0 à 100 %."),
   discountPercent: percent("La remise va de 0 à 100 %."),
   depositPercent: percent("L’acompte va de 0 à 100 %."),
@@ -128,7 +164,8 @@ export const quoteAdjustmentsSchema = Schema.Struct({
   rushSurchargePercent: required(adjustmentColumns.rushSurchargePercent),
   discountPercent: required(adjustmentColumns.discountPercent),
   depositPercent: required(adjustmentColumns.depositPercent),
-  leadTimeBusinessDays: required(adjustmentColumns.leadTimeBusinessDays)
+  leadTimeBusinessDays: required(adjustmentColumns.leadTimeBusinessDays),
+  validityDays: required(adjustmentColumns.validityDays)
 })
 
 export type QuoteAdjustmentsFields = typeof quoteAdjustmentsSchema.Type
@@ -161,5 +198,127 @@ export const adjustQuoteValidator = Schema.toStandardSchemaV1(
   Schema.Struct({
     number: Schema.String.check(Schema.isMaxLength(20)),
     ...quoteAdjustmentsSchema.fields
+  })
+)
+
+// The message of each refused field, by field, from a validator's issues.
+function checkWith<I, A>(
+  validator: StandardSchemaV1<I, A>,
+  input: unknown
+): CheckResult<A> {
+  const result = validator["~standard"].validate(input)
+  if (result instanceof Promise) throw new Error("Unexpected async schema")
+  if (!result.issues) return { ok: true, value: result.value }
+  const errors: Partial<Record<keyof A, string>> = {}
+  for (const issue of result.issues) {
+    const key = issue.path?.[0]
+    const field = (typeof key === "object" ? key.key : key) as keyof A
+    errors[field] ??= issue.message
+  }
+  return { ok: false, errors }
+}
+
+const quoteNumberField = Schema.String.check(Schema.isMaxLength(20))
+const lineIdField = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: 2_147_483_647 })
+)
+
+// The client and the subject of a draft, from its table, as on a new quote.
+export const quoteDetailsSchema = Schema.Struct(
+  createInsertSchema(quotes, {
+    clientId: pickedId("Choisissez le client."),
+    subject: shortText("L’objet est obligatoire, 80 caractères au plus.")
+  }).mapFields(Struct.pick(["clientId", "subject"])).fields
+)
+
+export type QuoteDetailsFields = typeof quoteDetailsSchema.Type
+
+const quoteDetailsValidator = Schema.toStandardSchemaV1(quoteDetailsSchema)
+
+export const checkQuoteDetails = (input: unknown) =>
+  checkWith(quoteDetailsValidator, input)
+
+// The client and the subject of the quote of this number, sent by its screen.
+export const editQuoteValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({ number: quoteNumberField, ...quoteDetailsSchema.fields })
+)
+
+// The spool, the printer and the other costs of a line, from its table
+// (INTENT.md, Ligne de devis): other costs of 0 or more, in cents.
+export const quoteLineChangesSchema = Schema.Struct(
+  createInsertSchema(quoteLines, {
+    spoolId: pickedId("Choisissez la bobine."),
+    printerId: pickedId("Choisissez l’imprimante."),
+    otherCostsCents: (schema) =>
+      schema.check(
+        Schema.isGreaterThanOrEqualTo(0, {
+          message: "Les autres coûts valent 0 ou plus."
+        })
+      )
+  }).mapFields(Struct.pick(["spoolId", "printerId", "otherCostsCents"])).fields
+)
+
+export type QuoteLineChangesFields = typeof quoteLineChangesSchema.Type
+
+const quoteLineChangesValidator = Schema.toStandardSchemaV1(
+  quoteLineChangesSchema
+)
+
+export const checkQuoteLineChanges = (input: unknown) =>
+  checkWith(quoteLineChangesValidator, input)
+
+// The changes of a line of the quote of this number, sent by its screen.
+export const editQuoteLineValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    number: quoteNumberField,
+    lineId: lineIdField,
+    ...quoteLineChangesSchema.fields
+  })
+)
+
+// Whole minutes, 0 or more, with no maximum (INTENT.md, Ligne de devis). The
+// integer columns already refuse a number with decimals.
+const laborMinutes = (schema: Schema.Number) =>
+  schema.check(
+    Schema.isGreaterThanOrEqualTo(0, {
+      message: "Les minutes valent 0 ou plus, en nombre entier."
+    })
+  )
+
+// The labor minutes of a one-off part, step by step, from its table.
+export const laborMinutesSchema = Schema.Struct(
+  createInsertSchema(quoteLines, {
+    designMinutes: laborMinutes,
+    slicerMinutes: laborMinutes,
+    launchMinutes: laborMinutes,
+    removalMinutes: laborMinutes,
+    finishingMinutes: laborMinutes,
+    qualityMinutes: laborMinutes
+  }).mapFields(
+    Struct.pick([
+      "designMinutes",
+      "slicerMinutes",
+      "launchMinutes",
+      "removalMinutes",
+      "finishingMinutes",
+      "qualityMinutes"
+    ])
+  ).fields
+)
+
+export type LaborMinutesFields = typeof laborMinutesSchema.Type
+
+const laborMinutesValidator = Schema.toStandardSchemaV1(laborMinutesSchema)
+
+export const checkLaborMinutes = (input: unknown) =>
+  checkWith(laborMinutesValidator, input)
+
+// The labor minutes of a line of the quote of this number, sent by its screen.
+export const setLineMinutesValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    number: quoteNumberField,
+    lineId: lineIdField,
+    ...laborMinutesSchema.fields
   })
 )

@@ -59,6 +59,7 @@ import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
 const quote: QuoteView = {
   quoteNumber: "D-20261209-01",
   status: "draft",
+  clientId: 1,
   clientName: "Garage Moreau",
   clientEmail: "contact@garage-moreau.fr",
   clientAddress: "3 place Carnot, 69002 Lyon",
@@ -77,12 +78,15 @@ const quote: QuoteView = {
       name: "phone-stand",
       quantity: 10,
       realMarginPercent: 48,
+      spoolId: 1,
       spoolName: "PETG Prusament orange",
+      printerId: 1,
       printerModel: "Voron 2.4 350",
       filamentGrams: 200,
       plates: 3,
       plateMinutes: 120,
       printSeconds: 21600,
+      fromProduct: false,
       laborEditable: true,
       otherCostsCents: 0,
       costs: [
@@ -269,6 +273,28 @@ describe("quotePdf", () => {
     expect(pdf.terms).toEqual([
       "Délai de réalisation : 5 jours ouvrés.",
       "Conditions de paiement : acompte à la commande, solde à la livraison."
+    ])
+  })
+
+  it("shows a line of a catalog product by its name and price only", () => {
+    const fromProduct: QuoteView = {
+      ...quote,
+      lines: quote.lines.map((line) => ({
+        ...line,
+        name: "Silencieux",
+        fromProduct: true,
+        laborEditable: false
+      }))
+    }
+
+    expect(quotePdf(fromProduct, settings).lines).toEqual([
+      {
+        id: 1,
+        name: "Silencieux",
+        quantity: 10,
+        unitPrice: "17,66 €",
+        total: "176,60 €"
+      }
     ])
   })
 

@@ -36,6 +36,7 @@ import {
   adjustQuote,
   createQuote,
   getQuote,
+  listQuoteChoices,
   type QuoteView
 } from "@/services/quotes.service"
 import type { QuoteAdjustmentsFields } from "@/services/quotes.validator"
@@ -152,12 +153,17 @@ const adjustQuoteFn = vi.fn(
 
 const money = (cents: number) => formatCents(cents, "EUR")
 
+// Editing the quote and its line is tested in quote-edit.test.tsx.
 const renderQuote = async (quote: QuoteView) =>
   renderScreen(
     <QuoteDetailScreen
       quote={quote}
       pdf={(await run(getQuotePdf(number)))!}
+      choices={await run(listQuoteChoices)}
       adjustQuote={adjustQuoteFn}
+      editQuote={vi.fn()}
+      editQuoteLine={vi.fn()}
+      setLineMinutes={vi.fn()}
     />
   )
 
@@ -196,7 +202,8 @@ describe("QuoteDetailScreen, adjustments", () => {
       rushSurchargePercent: 20,
       discountPercent: 10,
       depositPercent: 30,
-      leadTimeBusinessDays: 15
+      leadTimeBusinessDays: 15,
+      validityDays: 60
     })
     expect(await readQuote()).toMatchObject({
       rushSurchargePercent: 20,
@@ -212,7 +219,8 @@ describe("QuoteDetailScreen, adjustments", () => {
         rushSurchargePercent: 20,
         discountPercent: 10,
         depositPercent: 30,
-        leadTimeBusinessDays: 5
+        leadTimeBusinessDays: 5,
+        validityDays: 30
       })
     )
     const quote = await readQuote()
@@ -245,7 +253,8 @@ describe("QuoteDetailScreen, adjustments", () => {
         rushSurchargePercent: 20,
         discountPercent: 10,
         depositPercent: 30,
-        leadTimeBusinessDays: 5
+        leadTimeBusinessDays: 5,
+        validityDays: 60
       })
     )
     const quote = await readQuote()
@@ -352,6 +361,7 @@ describe("QuoteDetailScreen, adjustments", () => {
       "Urgence",
       "Remise sur le total",
       "Acompte demandé",
+      "Validité",
       "Délai de réalisation"
     ])
       expect(

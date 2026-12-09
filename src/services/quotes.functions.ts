@@ -3,15 +3,24 @@ import { createServerFn } from "@tanstack/react-start"
 import { clientIdValidator } from "@/services/clients.validator"
 import {
   adjustQuote,
+  createProductQuote,
   createQuote,
+  editQuote,
+  editQuoteLine,
   getQuote,
   listClientQuotes,
-  listQuotes
+  listQuoteChoices,
+  listQuotes,
+  setLineMinutes
 } from "@/services/quotes.service"
 import {
   adjustQuoteValidator,
+  editQuoteLineValidator,
+  editQuoteValidator,
+  newProductQuoteValidator,
   newQuoteValidator,
-  quoteNumberValidator
+  quoteNumberValidator,
+  setLineMinutesValidator
 } from "@/services/quotes.validator"
 import { toResult } from "@/services/result"
 import { run } from "@/services/runtime"
@@ -20,6 +29,12 @@ import { run } from "@/services/runtime"
 export const createQuoteFn = createServerFn({ method: "POST" })
   .validator(newQuoteValidator)
   .handler(({ data }) => run(toResult(createQuote(data))))
+
+// Creates a draft quote for a product of the catalog; gives back its number,
+// or the tag of a missing rate.
+export const createProductQuoteFn = createServerFn({ method: "POST" })
+  .validator(newProductQuoteValidator)
+  .handler(({ data }) => run(toResult(createProductQuote(data))))
 
 // A quote ready to show; null when there is none with this number.
 export const getQuoteFn = createServerFn({ method: "GET" })
@@ -33,6 +48,34 @@ export const adjustQuoteFn = createServerFn({ method: "POST" })
   .handler(({ data: { number, ...adjustments } }) =>
     run(toResult(adjustQuote(number, adjustments)))
   )
+
+// Changes the client and the subject of a draft; a quote that is no longer a
+// draft gives back the error's tag.
+export const editQuoteFn = createServerFn({ method: "POST" })
+  .validator(editQuoteValidator)
+  .handler(({ data: { number, ...details } }) =>
+    run(toResult(editQuote(number, details)))
+  )
+
+// Changes the spool, the printer and the other costs of a line of a draft;
+// gives back the tag of a quote no longer a draft or of a missing rate.
+export const editQuoteLineFn = createServerFn({ method: "POST" })
+  .validator(editQuoteLineValidator)
+  .handler(({ data: { number, lineId, ...changes } }) =>
+    run(toResult(editQuoteLine(number, lineId, changes)))
+  )
+
+// Changes the labor minutes of a line of a draft.
+export const setLineMinutesFn = createServerFn({ method: "POST" })
+  .validator(setLineMinutesValidator)
+  .handler(({ data: { number, lineId, ...minutes } }) =>
+    run(toResult(setLineMinutes(number, lineId, minutes)))
+  )
+
+// The clients, spools and printers a draft offers to choose from.
+export const listQuoteChoicesFn = createServerFn({ method: "GET" }).handler(
+  () => run(listQuoteChoices)
+)
 
 // Every quote, in the tab of its status.
 export const listQuotesFn = createServerFn({ method: "GET" }).handler(() =>

@@ -8,6 +8,7 @@ import {
   formatDays,
   formatPercent,
   parseBusinessDays,
+  parseDays,
   parsePercent
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
@@ -64,6 +65,14 @@ const fields: {
     invalid: invalidPercent
   },
   {
+    name: "validityDays",
+    id: "q-valid",
+    label: "Validité",
+    format: formatDays,
+    parse: parseDays,
+    invalid: "Nombre de jours invalide, par exemple 30 jours."
+  },
+  {
     name: "leadTimeBusinessDays",
     id: "q-delay",
     label: "Délai de réalisation",
@@ -73,8 +82,8 @@ const fields: {
   }
 ]
 
-// The adjustments of the quote, saved together with their own button; only a
-// draft is adjusted. The validity is changed with the subject (story 17).
+// The adjustments of the quote and its validity, saved together with their
+// own button; only a draft is adjusted.
 export function QuoteAdjustmentsPanel({
   quote,
   adjustQuote
@@ -88,6 +97,7 @@ export function QuoteAdjustmentsPanel({
     rushSurchargePercent: formatPercent(quote.rushSurchargePercent),
     discountPercent: formatPercent(quote.discountPercent),
     depositPercent: formatPercent(quote.depositPercent),
+    validityDays: formatDays(quote.validityDays),
     leadTimeBusinessDays: formatBusinessDays(quote.leadTimeBusinessDays)
   }))
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
@@ -134,26 +144,7 @@ export function QuoteAdjustmentsPanel({
       <h2 id="q-adjustments" className="font-heading text-[15px] font-bold">
         Ajustements du devis
       </h2>
-      {fields.slice(0, 3).map((field) => (
-        <AdjustmentField
-          key={field.id}
-          id={field.id}
-          label={field.label}
-          text={texts[field.name]}
-          error={errors[field.name]}
-          disabled={!editable}
-          onChange={(text) => setTexts({ ...texts, [field.name]: text })}
-        />
-      ))}
-      <QuoteField id="q-valid" label="Validité">
-        <FieldInput
-          id="q-valid"
-          value={formatDays(quote.validityDays)}
-          readOnly
-          disabled={!editable}
-        />
-      </QuoteField>
-      {fields.slice(3).map((field) => (
+      {fields.map((field) => (
         <AdjustmentField
           key={field.id}
           id={field.id}

@@ -41,8 +41,16 @@ import {
   spoolPalette
 } from "@/routes/-components/spool-form-dialog"
 import type { ClientRow, NewClient } from "@/services/clients.service"
-import type { NewQuoteFields } from "@/services/quotes.validator"
-import { checkNewQuote, isQuoteQuantity } from "@/services/quotes.validator"
+import type { ProductRow } from "@/services/products.service"
+import type {
+  NewProductQuoteFields,
+  NewQuoteFields
+} from "@/services/quotes.validator"
+import {
+  checkNewProductQuote,
+  checkNewQuote,
+  isQuoteQuantity
+} from "@/services/quotes.validator"
 import type { Result } from "@/services/result"
 import type {
   PrinterChoice,
@@ -72,8 +80,26 @@ export type CreateQuote = (
   input: NewQuoteFields
 ) => Promise<Result<string, keyof typeof labels.errors>>
 
+// Creates the quote of a product of the catalog (createProductQuoteFn); gives
+// back its number, or the tag of the missing rate that stops the calculation.
+export type CreateProductQuote = (
+  input: NewProductQuoteFields
+) => Promise<Result<string, keyof typeof labels.errors>>
+
+// The G-code of a product of the catalog, its spool and printer recognized
+// (productSlicedFileFn).
+export type ProductSlicedFile = (productId: number) => Promise<SlicedFileView>
+
 // Adds a client (addClientFn); gives back its id.
 export type AddClient = (input: NewClient) => Promise<number>
+
+// What the piece of the new quote is.
+type PieceKind = "product" | "oneOff"
+
+const pieceKinds: readonly [PieceKind, string][] = [
+  ["product", "Un produit du catalogue"],
+  ["oneOff", "Une pièce ponctuelle"]
+]
 
 const panel = "rounded-lg border border-border bg-card"
 // Label on the left, control on the right (prototype .field).
@@ -88,19 +114,28 @@ const fieldLabel = "font-normal leading-[1.45] text-muted-foreground"
 
 export function NewQuoteScreen({
   clients,
+  products,
   importGcode,
+  productSlicedFile,
   createSpool,
   findSpool,
   createQuote,
+  createProductQuote,
   addClient
 }: {
   clients: ClientRow[]
+  // The products of the catalog: never an archived one.
+  products: ProductRow[]
   importGcode: ImportGcode
+  productSlicedFile: ProductSlicedFile
   createSpool: CreateSpool
   findSpool: FindSpool
   createQuote: CreateQuote
+  createProductQuote: CreateProductQuote
   addClient: AddClient
 }) {
+  const [kind, setKind] = useState<PieceKind>("oneOff")
+  const [productId, setProductId] = useState<number | null>(null)
   const [slicedFile, setSlicedFile] = useState<SlicedFileView | null>(null)
   // The spool chosen among those of the G-code's material and brand, and the
   // printer chosen when its model is not recognized.
@@ -132,36 +167,102 @@ export function NewQuoteScreen({
     }
   }
 
+  // Another sliced file: its spool and printer are chosen again.
+  function showFile(file: SlicedFileView | null) {
+    setSlicedFile(file)
+    setChosenSpoolId(null)
+    setChosenPrinterId(null)
+  }
+
+  // Another kind of piece starts from an empty form, of 1 piece.
+  function chooseKind(next: PieceKind) {
+    if (next === kind) return
+    setKind(next)
+    setProductId(null)
+    showFile(null)
+    setQuantity(1)
+  }
+
+  // The product's G-code, its spool's stock checked for the quantity typed.
+  async function chooseProduct(id: number) {
+    setProductId(id)
+    showFile(null)
+    try {
+      const file = await productSlicedFile(id)
+      showFile(file)
+      if (quantity !== 1) await checkStock(file.id, quantity)
+    } catch {
+      toast.error(unexpectedError)
+    }
+  }
+
   return (
     <>
       <h1 className="text-[30px] leading-[1.45] font-bold">Nouveau devis</h1>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm text-muted-foreground">Cette pièce est</span>
+        <div className="flex flex-wrap gap-1.5">
+          {pieceKinds.map(([value, label]) => (
+            <Button
+              key={value}
+              variant={kind === value ? "default" : "outline"}
+              aria-pressed={kind === value}
+              className={cn(
+                "h-9 px-3.5 font-semibold",
+                kind === value ? null : "bg-card"
+              )}
+              onClick={() => chooseKind(value)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </div>
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
         {slicedFile ? (
-          <>
-            <FileSummary
-              slicedFile={slicedFile}
-              chosenSpoolId={chosenSpoolId}
-              onChooseSpool={setChosenSpoolId}
-              onChoosePrinter={setChosenPrinterId}
-              createSpool={(spool) =>
-                createSpool(slicedFile.id, spool, quantity)
-              }
-              onSpoolMatch={showSpool}
-            />
-            <QuoteForm
-              clients={clients}
-              slicedFileId={slicedFile.id}
-              partName={slicedFile.partName}
-              spoolId={spoolId}
-              printerId={printerId}
-              createQuote={createQuote}
-              addClient={addClient}
-              onQuantity={(typed) => void checkStock(slicedFile.id, typed)}
-            />
-          </>
+          <FileSummary
+            slicedFile={slicedFile}
+            chosenSpoolId={chosenSpoolId}
+            onChooseSpool={setChosenSpoolId}
+            onChoosePrinter={setChosenPrinterId}
+            createSpool={(spool) => createSpool(slicedFile.id, spool, quantity)}
+            onSpoolMatch={showSpool}
+          />
+        ) : kind === "oneOff" ? (
+          <GcodeDropZone importGcode={importGcode} onRead={showFile} />
         ) : (
-          <GcodeDropZone importGcode={importGcode} onRead={setSlicedFile} />
+          <p className={cn(panel, "p-4 text-sm text-muted-foreground")}>
+            Choisissez un produit du catalogue : son G-code, ses minutes de
+            main-d’œuvre et sa marge réelle sont repris.
+          </p>
         )}
+        {kind === "product" || slicedFile ? (
+          <QuoteForm
+            key={kind}
+            clients={clients}
+            slicedFileId={slicedFile?.id ?? null}
+            partName={kind === "oneOff" ? (slicedFile?.partName ?? "") : ""}
+            spoolId={spoolId}
+            printerId={printerId}
+            createQuote={createQuote}
+            addClient={addClient}
+            onQuantity={(typed) =>
+              slicedFile
+                ? void checkStock(slicedFile.id, typed)
+                : setQuantity(typed)
+            }
+            product={
+              kind === "product"
+                ? {
+                    products,
+                    productId,
+                    onChoose: (id) => void chooseProduct(id),
+                    createProductQuote
+                  }
+                : null
+            }
+          />
+        ) : null}
       </div>
     </>
   )
@@ -563,7 +664,9 @@ type Texts = {
   realMarginPercent: string
   quantity: string
 }
-type Errors = Partial<Record<keyof NewQuoteFields, string>>
+type Errors = Partial<
+  Record<keyof NewQuoteFields | keyof NewProductQuoteFields, string>
+>
 
 const quantityMessage = "La quantité va de 1 à 999, en nombre entier."
 const marginMessage = "La marge réelle va de 0 à 95 %."
@@ -614,12 +717,40 @@ function readForm(
   }
 }
 
+// Reads the form of a product of the catalog: its quantity typed, the rest
+// chosen; then checked against the schema shared with the server.
+function readProductForm(
+  texts: Texts,
+  picked: {
+    clientId: number | null
+    productId: number | null
+    spoolId: number | null
+    printerId: number | null
+  }
+) {
+  const quantity = parseWholeNumber(texts.quantity, "pièces")
+  const result = checkNewProductQuote({
+    clientId: picked.clientId ?? 0,
+    subject: texts.subject.trim(),
+    productId: picked.productId ?? 0,
+    spoolId: picked.spoolId ?? 0,
+    printerId: picked.printerId ?? 0,
+    quantity: quantity ?? 0
+  })
+  if (result.ok && quantity !== undefined) return result
+  const errors: Errors = result.ok ? {} : result.errors
+  if (quantity === undefined) errors.quantity = quantityMessage
+  return { ok: false as const, errors }
+}
+
 const newClient = "new"
 
 // The quote form of a one-off part: its client (or a new one), its subject and
-// designation filled with the part name, its real margin and quantity. The
-// spool and printer are those of the sliced file; each valid quantity typed
-// is given to `onQuantity`, for the spool's stock.
+// designation filled with the part name, its real margin and quantity. Of a
+// product of the catalog: its client, its subject filled with the product's
+// name, the product and the quantity. The spool and printer are those of the
+// sliced file; each valid quantity typed is given to `onQuantity`, for the
+// spool's stock.
 function QuoteForm({
   clients,
   slicedFileId,
@@ -628,15 +759,25 @@ function QuoteForm({
   printerId,
   createQuote,
   addClient,
+  product,
   onQuantity
 }: {
   clients: ClientRow[]
-  slicedFileId: number
+  // Null until the product is chosen.
+  slicedFileId: number | null
   partName: string
   spoolId: number | null
   printerId: number | null
   createQuote: CreateQuote
   addClient: AddClient
+  // The products to choose from, for a product of the catalog; null for a
+  // one-off part.
+  product: {
+    products: ProductRow[]
+    productId: number | null
+    onChoose: (id: number) => void
+    createProductQuote: CreateProductQuote
+  } | null
   onQuantity: (quantity: number) => void
 }) {
   const router = useRouter()
@@ -660,21 +801,57 @@ function QuoteForm({
     { value: newClient, label: "Nouveau client…" }
   ]
 
-  async function submit() {
+  const productItems = (product?.products ?? []).map((each) => ({
+    value: String(each.id),
+    label: each.name
+  }))
+  const productName = (id: number | null) =>
+    product?.products.find((each) => each.id === id)?.name ?? ""
+
+  // The subject follows the product chosen until it is typed.
+  function chooseProduct(id: number) {
+    if (!product) return
+    const previous = productName(product.productId)
+    const next = productName(id)
+    setTexts((current) => ({
+      ...current,
+      subject: current.subject === previous ? next : current.subject
+    }))
+    product.onChoose(id)
+  }
+
+  // The creation of the checked quote; or the message of each refused field.
+  function prepare() {
+    if (product) {
+      const result = readProductForm(texts, {
+        clientId,
+        productId: product.productId,
+        spoolId,
+        printerId
+      })
+      return result.ok
+        ? () => product.createProductQuote(result.value)
+        : result.errors
+    }
     const result = readForm(texts, {
       clientId,
-      slicedFileId,
+      slicedFileId: slicedFileId ?? 0,
       spoolId,
       printerId
     })
-    if (!result.ok) {
-      setErrors(result.errors)
+    return result.ok ? () => createQuote(result.value) : result.errors
+  }
+
+  async function submit() {
+    const create = prepare()
+    if (typeof create !== "function") {
+      setErrors(create)
       return
     }
     setErrors({})
     setSaving(true)
     try {
-      const created = await createQuote(result.value)
+      const created = await create()
       if (!created.ok) {
         toast.error(labels.errors[created.error])
         return
@@ -735,7 +912,10 @@ function QuoteForm({
     </div>
   )
   // The choices made in the sliced file's summary.
-  const choiceErrors = [errors.spoolId, errors.printerId, errors.slicedFileId]
+  // The spool and printer wait for the product to be chosen.
+  const choiceErrors = errors.productId
+    ? []
+    : [errors.spoolId, errors.printerId, errors.slicedFileId]
 
   return (
     <div className={cn(panel, "flex min-w-0 flex-col gap-2.5 p-4")}>
@@ -777,26 +957,61 @@ function QuoteForm({
       {textField("n-title", "subject", "Objet", stackedField, {
         maxLength: 80
       })}
-      <div className={stackedField}>
-        <Label htmlFor="n-name" className={fieldLabel}>
-          Désignation
-        </Label>
-        <Input
-          id="n-name"
-          value={texts.name}
-          maxLength={80}
-          aria-invalid={errors.name ? true : undefined}
-          onChange={(event) => setTexts({ ...texts, name: event.target.value })}
-        />
-        <span className="text-xs text-muted-foreground">
-          Repris du nom du fichier STL, à corriger au besoin.
-        </span>
-        <FieldError id="n-name-error" error={errors.name} />
-      </div>
-      {textField("n-margin", "realMarginPercent", "Marge réelle", field, {
-        placeholder: "55 %",
-        numeric: true
-      })}
+      {product ? (
+        <div className={stackedField}>
+          <Label htmlFor="n-prod" className={fieldLabel}>
+            Produit
+          </Label>
+          <Select
+            items={productItems}
+            value={
+              product.productId === null ? null : String(product.productId)
+            }
+            onValueChange={(value) => chooseProduct(Number(value))}
+          >
+            <SelectTrigger
+              id="n-prod"
+              className="w-full min-w-0"
+              aria-invalid={errors.productId ? true : undefined}
+            >
+              <SelectValue placeholder="Choisir" />
+            </SelectTrigger>
+            <SelectContent>
+              {productItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldError id="n-prod-error" error={errors.productId} />
+        </div>
+      ) : (
+        <>
+          <div className={stackedField}>
+            <Label htmlFor="n-name" className={fieldLabel}>
+              Désignation
+            </Label>
+            <Input
+              id="n-name"
+              value={texts.name}
+              maxLength={80}
+              aria-invalid={errors.name ? true : undefined}
+              onChange={(event) =>
+                setTexts({ ...texts, name: event.target.value })
+              }
+            />
+            <span className="text-xs text-muted-foreground">
+              Repris du nom du fichier STL, à corriger au besoin.
+            </span>
+            <FieldError id="n-name-error" error={errors.name} />
+          </div>
+          {textField("n-margin", "realMarginPercent", "Marge réelle", field, {
+            placeholder: "55 %",
+            numeric: true
+          })}
+        </>
+      )}
       {textField("n-qty", "quantity", "Quantité", field, { numeric: true })}
       {choiceErrors.map((error) =>
         error ? (

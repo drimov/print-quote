@@ -31,16 +31,20 @@ import {
   PdfDialog
 } from "@/routes/quotes/-components/quote-detail-dialogs"
 import {
-  FieldInput,
-  OptionSelect,
-  QuoteField
-} from "@/routes/quotes/-components/quote-field"
-import { QuoteLinePanel } from "@/routes/quotes/-components/quote-line-panel"
+  QuoteDetailsPanel,
+  type EditQuote
+} from "@/routes/quotes/-components/quote-details-panel"
+import {
+  QuoteLinePanel,
+  type EditQuoteLine,
+  type SetLineMinutes
+} from "@/routes/quotes/-components/quote-line-panel"
 import type { QuotePdf } from "@/services/quote-pdf.service"
-import type { QuoteView, StockShortage } from "@/services/quotes.service"
-
-// Label above its control, across the whole width.
-const stacked = "grid-cols-1 gap-1"
+import type {
+  QuoteChoices,
+  QuoteView,
+  StockShortage
+} from "@/services/quotes.service"
 
 type DialogName = "email" | "pdf"
 
@@ -87,12 +91,20 @@ function shortageText({
 export function QuoteDetailScreen({
   quote,
   pdf,
-  adjustQuote
+  choices,
+  adjustQuote,
+  editQuote,
+  editQuoteLine,
+  setLineMinutes
 }: {
   quote: QuoteView
   // What the PDF shows, prepared by the server without any cost.
   pdf: QuotePdf
+  choices: QuoteChoices
   adjustQuote: AdjustQuote
+  editQuote: EditQuote
+  editQuoteLine: EditQuoteLine
+  setLineMinutes: SetLineMinutes
 }) {
   const currency = useCurrency()
   const money = (cents: number) => formatCents(cents, currency)
@@ -189,22 +201,12 @@ export function QuoteDetailScreen({
 
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_290px] lg:grid-cols-[minmax(220px,300px)_minmax(260px,1fr)_minmax(220px,290px)]">
         <section className="flex min-w-0 flex-col gap-2.5 md:col-span-full lg:col-span-1">
-          <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5">
-            <QuoteField id="q-client" label="Client" className={stacked}>
-              <OptionSelect
-                id="q-client"
-                options={[quote.clientName]}
-                defaultValue={quote.clientName}
-              />
-            </QuoteField>
-            <QuoteField id="q-title" label="Objet" className={stacked}>
-              <FieldInput
-                id="q-title"
-                defaultValue={quote.subject}
-                maxLength={80}
-              />
-            </QuoteField>
-          </div>
+          <QuoteDetailsPanel
+            key={`${quote.clientId} ${quote.subject}`}
+            quote={quote}
+            clients={choices.clients}
+            editQuote={editQuote}
+          />
           <h2 className="font-heading text-base font-bold">Pièces</h2>
           {quote.lines.map((piece, index) => (
             <Button
@@ -229,7 +231,9 @@ export function QuoteDetailScreen({
                   {piece.quantity} × {piece.name}
                 </span>
                 <span className="text-[13px] text-muted-foreground">
-                  Pièce ponctuelle
+                  {piece.fromProduct
+                    ? "Produit du catalogue"
+                    : "Pièce ponctuelle"}
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
                   Marge réelle {formatPercent(piece.realMarginPercent)}
@@ -260,7 +264,17 @@ export function QuoteDetailScreen({
           <QuoteAdjustmentsPanel quote={quote} adjustQuote={adjustQuote} />
         </section>
 
-        {line && <QuoteLinePanel key={line.id} line={line} />}
+        {line && (
+          <QuoteLinePanel
+            key={`${line.id} ${line.spoolId} ${line.printerId} ${line.otherCostsCents}`}
+            quoteNumber={quote.quoteNumber}
+            line={line}
+            editable={quote.status === "draft"}
+            choices={choices}
+            editQuoteLine={editQuoteLine}
+            setLineMinutes={setLineMinutes}
+          />
+        )}
 
         <aside className="order-last flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 md:order-none lg:sticky lg:top-0">
           <div>

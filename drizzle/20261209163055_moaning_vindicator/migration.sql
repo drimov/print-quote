@@ -1,0 +1,2 @@
+ALTER TABLE "quote_lines" ADD COLUMN "productId" integer;--> statement-breakpoint
+ALTER TABLE "quote_lines" ADD CONSTRAINT "quote_lines_productId_products_id_fkey" FOREIGN KEY ("productId") REFERENCES "products"("id");

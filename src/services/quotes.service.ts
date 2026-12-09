@@ -1,11 +1,14 @@
 import { Data, DateTime, Effect, Option } from "effect"
 
+import { listProducts as readProducts } from "@/data/products.repository"
 import {
   addQuote,
   getQuote as readQuote,
   listClientQuotes as readClientQuotes,
   listQuotes as readQuotes,
   updateQuoteAdjustments,
+  updateQuoteDetails,
+  updateQuoteLine,
   type QuoteAdjustments,
   type QuoteLine,
   type QuoteWithLines
@@ -21,9 +24,19 @@ import {
   listArchivedClients,
   listClients
 } from "@/services/clients.service"
-import { hourlyWearCents, listPrinters } from "@/services/printers.service"
+import {
+  hourlyWearCents,
+  listPrinters,
+  listQuotablePrinters
+} from "@/services/printers.service"
 import { defaultMinutes } from "@/services/products.validator"
-import type { NewQuoteFields } from "@/services/quotes.validator"
+import type {
+  LaborMinutesFields,
+  NewProductQuoteFields,
+  NewQuoteFields,
+  QuoteDetailsFields,
+  QuoteLineChangesFields
+} from "@/services/quotes.validator"
 import {
   getFixedCosts,
   getProductionCosts,
@@ -75,7 +88,9 @@ export type QuoteLineView = {
   name: string
   quantity: number
   realMarginPercent: number
+  spoolId: number
   spoolName: string
+  printerId: number
   printerModel: string
   // The filament counted, in whole grams.
   filamentGrams: number
@@ -84,7 +99,10 @@ export type QuoteLineView = {
   plateMinutes: number
   // Print time of the line: plates × time of one plate.
   printSeconds: number
-  // The minutes of a one-off part are typed on a draft.
+  // The line was made from a product of the catalog.
+  fromProduct: boolean
+  // The minutes of a one-off part are typed on a draft; a product's are
+  // shown, changed on the product.
   laborEditable: boolean
   otherCostsCents: number
   costs: { item: CostItem; amountCents: number }[]
@@ -120,6 +138,7 @@ export type QuoteFigures = {
 export type QuoteView = QuoteFigures & {
   quoteNumber: string
   status: QuoteStatus
+  clientId: number
   clientName: string
   clientEmail: string
   clientAddress: string | null
@@ -444,13 +463,16 @@ export function lineView(line: QuoteLine, status: QuoteStatus): QuoteLineView {
     name: line.name,
     quantity: line.quantity,
     realMarginPercent: line.realMarginPercent,
+    spoolId: line.spoolId,
     spoolName: line.spoolName,
+    printerId: line.printerId,
     printerModel: line.printerModel,
     filamentGrams: Math.round(line.filamentHundredthsGrams / 100),
     plates: line.plates,
     plateMinutes: Math.round(line.plateSeconds / 60),
     printSeconds: line.plates * line.plateSeconds,
-    laborEditable: status === "draft",
+    fromProduct: line.productId !== null,
+    laborEditable: status === "draft" && line.productId === null,
     otherCostsCents: line.otherCostsCents,
     costs,
     laborGroups: laborUnits.map((unit) => ({
@@ -543,26 +565,39 @@ export class MissingPrinterRate extends Data.TaggedError(
   "MissingPrinterRate"
 )<{}> {}
 
-// Creates a draft quote for a one-off part, calculated with the settings of
-// the moment (INTENT.md, Cycle de vie), numbered on the day of the settings'
-// time zone; gives back its number. A setting never saved counts 0.
-export const createQuote = (input: NewQuoteFields) =>
+// The labor minutes of each step, as a line keeps them.
+type LaborMinutes = Pick<QuoteLine, (typeof laborSteps)[number][2]>
+
+// The product of the catalog a line is made from, and its minutes.
+type LineProduct = { id: number; minutes: LaborMinutes }
+
+// A line priced from its G-code, spool and printer, with the settings of the
+// moment (INTENT.md, Cycle de vie): what it keeps of its calculation, the
+// name of its spool, the model of its printer and the labor rates. A setting
+// never saved counts 0.
+const priceLine = ({
+  slicedFileId,
+  spoolId,
+  printerId,
+  quantity
+}: {
+  slicedFileId: number
+  spoolId: number
+  printerId: number
+  quantity: number
+}) =>
   Effect.gen(function* () {
-    const file = yield* found(
-      yield* getSlicedFile(input.slicedFileId),
-      "sliced file"
-    )
-    yield* found(yield* getClient(input.clientId), "client")
+    const file = yield* found(yield* getSlicedFile(slicedFileId), "sliced file")
     const stock = yield* listSpools
     const spool = yield* found(
-      stock.find((each) => each.id === input.spoolId),
+      stock.find((each) => each.id === spoolId),
       "spool"
     )
     // The price per kg of the last spool bought of its reference.
     const pricePerKgCents = filamentReference(spool, stock).pricePerKgCents
     if (pricePerKgCents === null) return yield* new MissingSpoolPrice()
     const printer = yield* found(
-      (yield* listPrinters).find((each) => each.id === input.printerId),
+      (yield* listPrinters).find((each) => each.id === printerId),
       "printer"
     )
     // A missing lifetime leaves the printer without a rate (#155).
@@ -583,15 +618,7 @@ export const createQuote = (input: NewQuoteFields) =>
       )
     )
     const fixedCosts = yield* getFixedCosts
-    const quoteSettings = yield* getQuoteSettings
     const rates = production.laborRates
-    const now = yield* DateTime.now
-    const issuedOn = DateTime.formatIsoDate(
-      DateTime.setZoneNamedUnsafe(
-        now,
-        quoteSettings.currencyAndTimeZone.timeZone
-      )
-    )
     const calculation = calculateLine({
       file,
       spool: { densityThousandths: spool.densityThousandths, pricePerKgCents },
@@ -610,8 +637,37 @@ export const createQuote = (input: NewQuoteFields) =>
         failurePercent: failurePercent(spool.material, production.failureRates),
         roundPrintTimeUp: production.roundPrintTimeUp
       },
-      quantity: input.quantity
+      quantity
     })
+    return {
+      spoolName: spool.name,
+      printerModel: printer.model,
+      ...calculation,
+      laborRateDesignCents: rates?.laborRateDesignCents ?? 0,
+      laborRateSlicerCents: rates?.laborRateSlicerCents ?? 0,
+      laborRateLaunchCents: rates?.laborRateLaunchCents ?? 0,
+      laborRateRemovalCents: rates?.laborRateRemovalCents ?? 0,
+      laborRateFinishingCents: rates?.laborRateFinishingCents ?? 0,
+      laborRateQualityCents: rates?.laborRateQualityCents ?? 0
+    }
+  })
+
+// Creates a draft quote for a one-off part, or for a product of the catalog
+// with its minutes, calculated with the settings of the moment (INTENT.md,
+// Cycle de vie), numbered on the day of the settings' time zone; gives back
+// its number. A setting never saved counts 0.
+export const createQuote = (input: NewQuoteFields, product?: LineProduct) =>
+  Effect.gen(function* () {
+    yield* found(yield* getClient(input.clientId), "client")
+    const priced = yield* priceLine(input)
+    const quoteSettings = yield* getQuoteSettings
+    const now = yield* DateTime.now
+    const issuedOn = DateTime.formatIsoDate(
+      DateTime.setZoneNamedUnsafe(
+        now,
+        quoteSettings.currencyAndTimeZone.timeZone
+      )
+    )
     const dayNumber = yield* addQuote(
       {
         issuedOn,
@@ -631,20 +687,47 @@ export const createQuote = (input: NewQuoteFields) =>
         name: input.name,
         quantity: input.quantity,
         realMarginPercent: input.realMarginPercent,
-        ...defaultMinutes,
+        productId: product?.id ?? null,
+        ...(product?.minutes ?? defaultMinutes),
         otherCostsCents: 0,
-        spoolName: spool.name,
-        printerModel: printer.model,
-        ...calculation,
-        laborRateDesignCents: rates?.laborRateDesignCents ?? 0,
-        laborRateSlicerCents: rates?.laborRateSlicerCents ?? 0,
-        laborRateLaunchCents: rates?.laborRateLaunchCents ?? 0,
-        laborRateRemovalCents: rates?.laborRateRemovalCents ?? 0,
-        laborRateFinishingCents: rates?.laborRateFinishingCents ?? 0,
-        laborRateQualityCents: rates?.laborRateQualityCents ?? 0
+        ...priced
       }
     )
     return formatQuoteNumber(issuedOn, dayNumber)
+  })
+
+// Creates a draft quote for a product of the catalog: the line takes its
+// G-code, its name as designation, its minutes and its real margin, as they
+// are now; the quote keeps them when the product changes later. Only a product
+// of the catalog is offered: an archived or unknown one is a bug.
+export const createProductQuote = ({
+  productId,
+  ...input
+}: NewProductQuoteFields) =>
+  Effect.gen(function* () {
+    const product = yield* found(
+      (yield* readProducts).find((each) => each.id === productId),
+      "product"
+    )
+    return yield* createQuote(
+      {
+        ...input,
+        slicedFileId: product.slicedFileId,
+        name: product.name,
+        realMarginPercent: product.realMarginPercent
+      },
+      {
+        id: product.id,
+        minutes: {
+          designMinutes: product.designMinutes,
+          slicerMinutes: product.slicerMinutes,
+          launchMinutes: product.launchMinutes,
+          removalMinutes: product.removalMinutes,
+          finishingMinutes: product.finishingMinutes,
+          qualityMinutes: product.qualityMinutes
+        }
+      }
+    )
   })
 
 // "2026-12-09" + 30 days → "2027-01-08".
@@ -666,6 +749,7 @@ export const getQuote = (number: string) =>
     const view: QuoteView = {
       quoteNumber: number,
       status: quote.status,
+      clientId: quote.clientId,
       clientName: client.name,
       clientEmail: client.email,
       clientAddress: client.address,
@@ -689,9 +773,9 @@ export const getQuote = (number: string) =>
 // vie): a page left open after it was sent.
 export class QuoteNotDraft extends Data.TaggedError("QuoteNotDraft")<{}> {}
 
-// Saves the adjustments of a draft: rush surcharge, discount, deposit and lead
-// time. Its total follows when it is read again.
-export const adjustQuote = (number: string, adjustments: QuoteAdjustments) =>
+// The draft of this number, with its lines; a quote that is no longer a
+// draft fails with QuoteNotDraft.
+const draftQuote = (number: string) =>
   Effect.gen(function* () {
     const parsed = parseQuoteNumber(number)
     const quote = yield* found(
@@ -699,10 +783,99 @@ export const adjustQuote = (number: string, adjustments: QuoteAdjustments) =>
       "quote"
     )
     if (quote.status !== "draft") return yield* new QuoteNotDraft()
+    return quote
+  })
+
+// Saves the adjustments of a draft: rush surcharge, discount, deposit, lead
+// time and validity. Its total and its end of validity follow when it is read
+// again.
+export const adjustQuote = (number: string, adjustments: QuoteAdjustments) =>
+  Effect.gen(function* () {
+    const quote = yield* draftQuote(number)
     // The status is checked again by the update: a quote sent in between is kept.
     const updated = yield* updateQuoteAdjustments(quote.id, adjustments)
     if (!updated) return yield* new QuoteNotDraft()
   })
+
+// Changes the client and the subject of a draft.
+export const editQuote = (number: string, details: QuoteDetailsFields) =>
+  Effect.gen(function* () {
+    const quote = yield* draftQuote(number)
+    yield* found(yield* getClient(details.clientId), "client")
+    // The status is checked again by the update: a quote sent in between is kept.
+    const updated = yield* updateQuoteDetails(quote.id, details)
+    if (!updated) return yield* new QuoteNotDraft()
+  })
+
+// The line of a draft the screen sent the id of.
+const draftLine = (number: string, lineId: number) =>
+  Effect.gen(function* () {
+    const quote = yield* draftQuote(number)
+    return yield* found(
+      quote.lines.find((line) => line.id === lineId),
+      "line"
+    )
+  })
+
+// Changes the spool, the printer and the other costs of a line of a draft.
+// Another spool or printer prices the whole line again, with the settings of
+// the moment, as when it was created; otherwise the line keeps what it was
+// calculated with (nothing changes without « Recalculer », story 30).
+export const editQuoteLine = (
+  number: string,
+  lineId: number,
+  changes: QuoteLineChangesFields
+) =>
+  Effect.gen(function* () {
+    const line = yield* draftLine(number, lineId)
+    const repriced =
+      changes.spoolId === line.spoolId && changes.printerId === line.printerId
+        ? {}
+        : yield* priceLine({ ...line, ...changes })
+    // A product's line stays the product's: its id and minutes are kept.
+    const updated = yield* updateQuoteLine(line.id, {
+      ...changes,
+      ...repriced
+    })
+    if (!updated) return yield* new QuoteNotDraft()
+  })
+
+// Changes the labor minutes of a one-off part of a draft; its labor is counted
+// again with the rates it keeps. A product's minutes are changed on the
+// product, never on the line: the screen does not offer them.
+export const setLineMinutes = (
+  number: string,
+  lineId: number,
+  minutes: LaborMinutesFields
+) =>
+  Effect.gen(function* () {
+    const line = yield* draftLine(number, lineId)
+    yield* found(line.productId === null ? line : null, "one-off part")
+    const updated = yield* updateQuoteLine(line.id, minutes)
+    if (!updated) return yield* new QuoteNotDraft()
+  })
+
+// What a draft offers to choose from: the clients, spools and printers in
+// service, never an archived one.
+export type QuoteChoices = {
+  clients: { id: number; name: string }[]
+  spools: { id: number; name: string }[]
+  printers: { id: number; model: string }[]
+}
+
+export const listQuoteChoices = Effect.gen(function* () {
+  const [clients, spools, printers] = yield* Effect.all([
+    listClients,
+    listSpools,
+    listQuotablePrinters
+  ])
+  const choices: QuoteChoices = {
+    clients: clients.map(({ id, name }) => ({ id, name })),
+    spools: spools.map(({ id, name }) => ({ id, name })),
+    printers
+  }
+  return choices
+})
 
 // A quote of the list, ready to show; amounts in cents.
 export type QuoteRow = {

@@ -13,6 +13,7 @@ import {
 } from "@/data/__tests__/settings-fixtures"
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
+import { addProduct, resetProductsFake } from "@/data/products.repository.fake"
 import { resetQuotesFake } from "@/data/quotes.repository.fake"
 import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
@@ -20,12 +21,16 @@ import {
   resetSlicedFilesFake
 } from "@/data/sliced-file.repository.fake"
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
+import { formatCents } from "@/lib/format"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import { getQuotePdf, type QuotePdf } from "@/services/quote-pdf.service"
 import {
+  createProductQuote,
   createQuote,
   getQuote,
+  listQuoteChoices,
+  type QuoteChoices,
   type QuoteView
 } from "@/services/quotes.service"
 
@@ -49,6 +54,10 @@ vi.mock(
 vi.mock(
   "@/data/clients.repository",
   () => import("@/data/clients.repository.fake")
+)
+vi.mock(
+  "@/data/products.repository",
+  () => import("@/data/products.repository.fake")
 )
 
 import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
@@ -144,13 +153,21 @@ async function calculatedQuote(): Promise<QuoteView> {
   return quote
 }
 
-// Saving the adjustments is tested in quote-adjustments.test.tsx.
-const adjustQuote = vi.fn()
+// Saving the adjustments is tested in quote-adjustments.test.tsx, editing
+// the quote and its line in quote-edit.test.tsx.
+const saving = {
+  adjustQuote: vi.fn(),
+  editQuote: vi.fn(),
+  editQuoteLine: vi.fn(),
+  setLineMinutes: vi.fn()
+}
 
 let quote: QuoteView
 let pdf: QuotePdf
+let choices: QuoteChoices
 beforeEach(async () => {
   quote = await calculatedQuote()
+  choices = await run(listQuoteChoices)
   pdf = (await run(getQuotePdf(quote.quoteNumber)))!
 })
 afterEach(cleanup)
@@ -161,10 +178,52 @@ const summary = () => within(screen.getByRole("complementary"))
 const costRow = (label: string) =>
   screen.getByText(label, { selector: "td" }).closest("tr")?.textContent
 
+// The same plate and settings, quoted from a product of the catalog: 40 % of
+// real margin, 12 min of finishing per piece.
+async function productQuote(): Promise<QuoteView> {
+  resetProductsFake()
+  const productId = await run(
+    addProduct({
+      name: "Silencieux",
+      slicedFileId: 1,
+      designMinutes: 0,
+      slicerMinutes: 10,
+      launchMinutes: 5,
+      removalMinutes: 3,
+      finishingMinutes: 12,
+      qualityMinutes: 2,
+      realMarginPercent: 40
+    })
+  )
+  const number = await run(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-09T09:00:00Z"))
+      return yield* Effect.orDie(
+        createProductQuote({
+          clientId: 1,
+          subject: "Silencieux",
+          productId,
+          spoolId: 1,
+          printerId: 1,
+          quantity: 10
+        })
+      )
+    }).pipe(Effect.provide(TestClock.layer()))
+  )
+  const quote = await run(getQuote(number))
+  if (!quote) throw new Error("The quote was not created")
+  return quote
+}
+
 describe("QuoteDetailScreen", () => {
   it("opens a calculated quote as a draft, with its client, subject and dates", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     expect(
@@ -186,7 +245,12 @@ describe("QuoteDetailScreen", () => {
 
   it("lists the piece with its spool, the filament counted and its plates", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     const piece = screen.getByRole("button", { name: /10 × phone-stand/ })
@@ -199,7 +263,12 @@ describe("QuoteDetailScreen", () => {
 
   it("details the cost price of the piece, item by item, and its sale price", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     expect(costRow("Filament")).toBe("Filament5,00 €")
@@ -222,7 +291,12 @@ describe("QuoteDetailScreen", () => {
 
   it("prefills the labor minutes of the one-off part, by unit, with their amount", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     const labor = within(
@@ -246,7 +320,12 @@ describe("QuoteDetailScreen", () => {
 
   it("sums the quote up: total, deposit, net profit, real margin, hourly earnings and time spent", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     const column = summary()
@@ -266,7 +345,12 @@ describe("QuoteDetailScreen", () => {
 
   it("shows the adjustments taken from the settings", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     const value = (label: string) =>
@@ -280,7 +364,12 @@ describe("QuoteDetailScreen", () => {
 
   it("sums the quote up in a bar with its main action, without warning", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
@@ -310,7 +399,12 @@ describe("QuoteDetailScreen", () => {
     const short = await run(getQuote(quote.quoteNumber))
     if (!short) throw new Error("No quote")
     await renderScreen(
-      <QuoteDetailScreen quote={short} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={short}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
     const warning =
       "Stock de PETG Prusament orange insuffisant : 200 g nécessaires, 150 g en bobine."
@@ -332,7 +426,8 @@ describe("QuoteDetailScreen", () => {
   it("writes the warning as the prototype, one per short reference", async () => {
     await renderScreen(
       <QuoteDetailScreen
-        adjustQuote={adjustQuote}
+        {...saving}
+        choices={choices}
         pdf={pdf}
         quote={{
           ...quote,
@@ -362,7 +457,12 @@ describe("QuoteDetailScreen", () => {
 
   it("opens the email to the client of the quote", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     fireEvent.click(
@@ -385,7 +485,12 @@ describe("QuoteDetailScreen", () => {
 
   it("previews the PDF with the price of each piece, without costs or margin", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
@@ -403,7 +508,12 @@ describe("QuoteDetailScreen", () => {
 
   it("previews the PDF prepared by the server: header of the settings, client, totals, terms and approval box", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
@@ -434,7 +544,12 @@ describe("QuoteDetailScreen", () => {
 
   it("downloads the PDF file of the quote from the preview", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} pdf={pdf} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen
+        quote={quote}
+        pdf={pdf}
+        choices={choices}
+        {...saving}
+      />
     )
 
     fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
@@ -442,5 +557,55 @@ describe("QuoteDetailScreen", () => {
     const download = dialog.getByRole("link", { name: "Télécharger le PDF" })
     expect(download.getAttribute("href")).toBe("/quotes/D-20261209-01/pdf")
     expect(download.getAttribute("download")).toBe("D-20261209-01.pdf")
+  })
+
+  it("previews the PDF of a product line with its name and price, without its costs or margin", async () => {
+    const fromProduct = await productQuote()
+    const productPdf = (await run(getQuotePdf(fromProduct.quoteNumber)))!
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={fromProduct}
+        pdf={productPdf}
+        choices={choices}
+        {...saving}
+      />
+    )
+
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const dialog = within(await screen.findByRole("dialog"))
+    const row = dialog.getByRole("cell", { name: "Silencieux" }).closest("tr")
+    const line = fromProduct.lines[0]!
+    expect(row?.textContent).toBe(
+      `Silencieux10${formatCents(line.unitPriceCents)}${formatCents(line.salePriceCents)}`
+    )
+    const text = dialog.getByRole("article").textContent ?? ""
+    expect(text).not.toMatch(/Produit du catalogue|Marge|Coût|Bénéfice/)
+  })
+
+  it("shows the minutes of a product line on a draft without letting them be typed", async () => {
+    const fromProduct = await productQuote()
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={fromProduct}
+        pdf={(await run(getQuotePdf(fromProduct.quoteNumber)))!}
+        choices={choices}
+        {...saving}
+      />
+    )
+
+    const piece = screen.getByRole("button", { name: /10 × Silencieux/ })
+    expect(piece.textContent).toContain("Produit du catalogue")
+    expect(piece.textContent).toContain("Marge réelle 40 %")
+    expect(screen.getByText("Brouillon")).toBeTruthy()
+    const labor = within(
+      screen.getByRole("region", { name: "Main-d’œuvre, par étape" })
+    )
+    expect(labor.queryAllByRole("textbox")).toEqual([])
+    // 12 min on each of the 10 pieces, at 30 €/h.
+    expect(labor.getByText("Finition")).toBeTruthy()
+    expect(labor.getByText(/^2 h à 30,00/)).toBeTruthy()
+    expect(
+      labor.getByText("Minutes du produit, à modifier dans Produits.")
+    ).toBeTruthy()
   })
 })

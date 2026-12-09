@@ -1,18 +1,21 @@
-import { Effect } from "effect"
+import { Cause, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
+import { resetPrintersFake } from "@/data/printers.repository.fake"
 import { resetProductsFake } from "@/data/products.repository.fake"
 import {
   addSlicedFile,
   resetSlicedFilesFake
 } from "@/data/sliced-file.repository.fake"
+import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
   addProduct,
   archiveProduct,
   listArchivedProducts,
   listProducts,
+  productSlicedFile,
   restoreProduct,
   updateProduct
 } from "@/services/products.service"
@@ -26,6 +29,11 @@ vi.mock(
   "@/data/sliced-file.repository",
   () => import("@/data/sliced-file.repository.fake")
 )
+vi.mock(
+  "@/data/printers.repository",
+  () => import("@/data/printers.repository.fake")
+)
+vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
 
 import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
 
@@ -195,5 +203,66 @@ describe("archiving a product", () => {
 
     expect(await names()).toEqual(["Support de téléphone"])
     expect(await run(listArchivedProducts)).toEqual([])
+  })
+})
+
+describe("productSlicedFile", () => {
+  beforeEach(() => {
+    resetPrintersFake(
+      [
+        {
+          model: "Voron 2.4 350",
+          purchasePriceCents: 160000,
+          upgradesCents: 0,
+          resaleValueCents: 0,
+          lifetimeMinutes: 8000 * 60,
+          powerWatts: 200,
+          preheatMinutes: 0
+        }
+      ],
+      []
+    )
+    resetSpoolsFake([
+      {
+        id: 1,
+        material: "PETG",
+        brand: "Prusament",
+        colorName: "orange",
+        color: "#f2701d",
+        netWeightGrams: 1000,
+        purchasePriceCents: 2500,
+        alertThresholdGrams: 150,
+        densityThousandths: null,
+        archivedAt: null
+      }
+    ])
+  })
+
+  it("reads the product's G-code, its spool and printer recognized", async () => {
+    const id = await addPhoneStand()
+
+    const view = await run(productSlicedFile(id))
+
+    expect(view).toMatchObject({
+      id: 1,
+      fileName: "phone-stand.gcode",
+      partName: "phone-stand",
+      copies: 2,
+      printer: { id: 1, model: "Voron 2.4 350" },
+      spool: {
+        status: "recognized",
+        spool: { id: 1, name: "PETG Prusament orange" }
+      }
+    })
+  })
+
+  it("dies on an archived product, no longer offered", async () => {
+    const id = await addPhoneStand()
+    await archiveAt(id, "2026-10-12T08:00:00Z")
+
+    const exit = await run(Effect.exit(productSlicedFile(id)))
+    expect(exit._tag).toBe("Failure")
+    if (exit._tag === "Failure")
+      expect(Cause.pretty(exit.cause)).toContain("No product")
   })
 })

@@ -20,9 +20,15 @@ import {
   resetClientsFake
 } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
+import {
+  addProduct,
+  archiveProduct,
+  resetProductsFake
+} from "@/data/products.repository.fake"
 import { resetQuotesFake } from "@/data/quotes.repository.fake"
 import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
+  addSlicedFile,
   fakeSlicedFileRows,
   resetSlicedFilesFake
 } from "@/data/sliced-file.repository.fake"
@@ -36,7 +42,8 @@ import {
   fileOfSize,
   gcodeFile,
   sampleGcode,
-  sampleThumbnail
+  sampleThumbnail,
+  sampleValues
 } from "@/services/__tests__/gcode-fixtures"
 import {
   addClient,
@@ -44,8 +51,17 @@ import {
   type ClientRow,
   type NewClient
 } from "@/services/clients.service"
-import { createQuote } from "@/services/quotes.service"
-import type { NewQuoteFields } from "@/services/quotes.validator"
+import {
+  listProducts,
+  productSlicedFile,
+  type ProductRow
+} from "@/services/products.service"
+import { defaultMinutes } from "@/services/products.validator"
+import { createProductQuote, createQuote } from "@/services/quotes.service"
+import type {
+  NewProductQuoteFields,
+  NewQuoteFields
+} from "@/services/quotes.validator"
 import {
   addSpoolFromSlicedFile,
   findSpool,
@@ -77,6 +93,10 @@ vi.mock(
 vi.mock(
   "@/data/settings.repository",
   () => import("@/data/settings.repository.fake")
+)
+vi.mock(
+  "@/data/products.repository",
+  () => import("@/data/products.repository.fake")
 )
 
 import { runOnFakes, runResultOnFakes } from "@/services/__tests__/run-on-fakes"
@@ -131,6 +151,12 @@ const createQuoteFn = vi.fn((input: NewQuoteFields) =>
   runResultOnFakes(createQuote(input))
 )
 const addClientFn = vi.fn((input: NewClient) => runOnFakes(addClient(input)))
+const productSlicedFileFn = vi.fn((productId: number) =>
+  runOnFakes(productSlicedFile(productId))
+)
+const createProductQuoteFn = vi.fn((input: NewProductQuoteFields) =>
+  runResultOnFakes(createProductQuote(input))
+)
 
 const thomas: NewClient = {
   company: null,
@@ -146,8 +172,11 @@ beforeEach(() => {
   resetSpoolsFake([orange])
   resetClientsFake()
   resetQuotesFake()
+  resetProductsFake()
   resetSettingsFake({ ...laborRatesExample, ...electricityExample })
   importGcode.mockClear()
+  productSlicedFileFn.mockClear()
+  createProductQuoteFn.mockClear()
   createSpool.mockClear()
   findSpoolFn.mockClear()
   createQuoteFn.mockClear()
@@ -161,15 +190,20 @@ afterEach(cleanup)
 // once a client is added (the route data is reloaded).
 function NewQuotePage({
   initialClients,
+  products,
   importGcode: read = importGcode
 }: {
   initialClients: ClientRow[]
+  products: ProductRow[]
   importGcode?: ImportGcode
 }) {
   const [clients, setClients] = useState(initialClients)
   return (
     <NewQuoteScreen
       clients={clients}
+      products={products}
+      productSlicedFile={productSlicedFileFn}
+      createProductQuote={createProductQuoteFn}
       importGcode={read}
       createSpool={createSpool}
       findSpool={findSpoolFn}
@@ -187,6 +221,7 @@ async function renderNewQuote(read?: ImportGcode) {
   return renderScreen(
     <NewQuotePage
       initialClients={await runOnFakes(listClients)}
+      products={await runOnFakes(listProducts)}
       importGcode={read}
     />
   )
@@ -674,8 +709,15 @@ describe("NewQuoteScreen", () => {
       screen.getByRole("button", { name: "Calculer le devis" })
     ).toBeTruthy()
     expect(
-      screen.queryByRole("button", { name: "Un produit du catalogue" })
-    ).toBeNull()
+      screen
+        .getByRole("button", { name: "Une pièce ponctuelle" })
+        .getAttribute("aria-pressed")
+    ).toBe("true")
+    expect(
+      screen
+        .getByRole("button", { name: "Un produit du catalogue" })
+        .getAttribute("aria-pressed")
+    ).toBe("false")
   })
 
   it("creates a client from the form and chooses it", async () => {
@@ -803,5 +845,177 @@ describe("NewQuoteScreen", () => {
     expect(await screen.findByText("Choisissez la bobine.")).toBeTruthy()
     expect(screen.getByText("Choisissez l’imprimante.")).toBeTruthy()
     expect(createQuoteFn).not.toHaveBeenCalled()
+  })
+})
+
+// Two products of the catalog on the sample G-code's plate (PETG Prusament
+// #F2701D, Voron 2.4 350); the second one archived.
+async function addProducts() {
+  const file = await runOnFakes(addSlicedFile(sampleValues))
+  const product = (name: string) =>
+    runOnFakes(
+      addProduct({
+        name,
+        slicedFileId: file.id,
+        ...defaultMinutes,
+        realMarginPercent: 40
+      })
+    )
+  const silencieux = await product("Silencieux")
+  const archived = await product("Canon court")
+  await runOnFakes(archiveProduct(archived, new Date("2026-12-01T09:00:00Z")))
+  return silencieux
+}
+
+// 2 parts of 5,67 g for 10 g in stock.
+const stockWarning =
+  "Attention : filament insuffisant, 11,34 g nécessaires pour 10 g en stock"
+
+async function chooseProductKind() {
+  fireEvent.click(
+    screen.getByRole("button", { name: "Un produit du catalogue" })
+  )
+  fireEvent.click(await screen.findByRole("combobox", { name: "Produit" }))
+}
+
+describe("NewQuoteScreen, a product of the catalog", () => {
+  it("offers the products of the catalog, never an archived one", async () => {
+    await addProducts()
+    await renderNewQuote()
+
+    await chooseProductKind()
+
+    expect(
+      screen
+        .getByRole("button", { name: "Un produit du catalogue" })
+        .getAttribute("aria-pressed")
+    ).toBe("true")
+    expect(
+      (await screen.findAllByRole("option")).map((option) => option.textContent)
+    ).toEqual(["Silencieux"])
+    expect(
+      screen.queryByText("Déposez le G-code exporté d’OrcaSlicer")
+    ).toBeNull()
+  })
+
+  it("shows the product's G-code with its spool and printer, the subject filled with its name", async () => {
+    await addProducts()
+    await renderNewQuote()
+
+    await chooseProductKind()
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Silencieux" }),
+      {
+        key: "Enter"
+      }
+    )
+
+    expect(await screen.findByText("phone-stand.gcode")).toBeTruthy()
+    expect(productSlicedFileFn).toHaveBeenCalledWith(1)
+    expect(summaryValue("Bobine")).toBe("PETG Prusament orange")
+    expect(summaryValue("Imprimante")).toBe("Voron 2.4 350")
+    expect((screen.getByLabelText("Objet") as HTMLInputElement).value).toBe(
+      "Silencieux"
+    )
+    // The designation and the real margin are the product's.
+    expect(screen.queryByLabelText("Désignation")).toBeNull()
+    expect(screen.queryByLabelText("Marge réelle")).toBeNull()
+  })
+
+  it("calculates the quote of the product with its spool and printer, then opens it", async () => {
+    await runOnFakes(insertClient(thomas))
+    const productId = await addProducts()
+    const { router } = await renderNewQuote()
+
+    await chooseProductKind()
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Silencieux" }),
+      {
+        key: "Enter"
+      }
+    )
+    await screen.findByText("phone-stand.gcode")
+    fireEvent.click(screen.getByRole("combobox", { name: "Client" }))
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Thomas Rey" }),
+      { key: "Enter" }
+    )
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "4" }
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Calculer le devis" }))
+
+    await waitFor(() =>
+      expect(createProductQuoteFn).toHaveBeenCalledWith({
+        clientId: 1,
+        subject: "Silencieux",
+        productId,
+        spoolId: 1,
+        printerId: 2,
+        quantity: 4
+      })
+    )
+    expect(createQuoteFn).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(/^\/quotes\/D-\d{8}-01$/)
+    )
+  })
+
+  it("checks the stock of the product's spool for each quantity typed", async () => {
+    // One part: 5,67 g; 10 g in stock.
+    resetSpoolsFake([{ ...orange, netWeightGrams: 10 }])
+    await addProducts()
+    await renderNewQuote()
+
+    await chooseProductKind()
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Silencieux" }),
+      { key: "Enter" }
+    )
+    await screen.findByText("phone-stand.gcode")
+    expect(screen.queryByLabelText(stockWarning)).toBeNull()
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "2" }
+    })
+
+    expect(await screen.findByLabelText(stockWarning)).toBeTruthy()
+    expect(findSpoolFn).toHaveBeenLastCalledWith(1, 2)
+  })
+
+  it("checks the stock of the product's spool for a quantity typed before choosing it", async () => {
+    resetSpoolsFake([{ ...orange, netWeightGrams: 10 }])
+    await addProducts()
+    await renderNewQuote()
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Un produit du catalogue" })
+    )
+    fireEvent.change(await screen.findByLabelText("Quantité"), {
+      target: { value: "2" }
+    })
+    fireEvent.click(screen.getByRole("combobox", { name: "Produit" }))
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Silencieux" }),
+      { key: "Enter" }
+    )
+
+    expect(await screen.findByLabelText(stockWarning)).toBeTruthy()
+    expect(findSpoolFn).toHaveBeenLastCalledWith(1, 2)
+  })
+
+  it("asks for the product before calculating, without sending", async () => {
+    await addProducts()
+    await renderNewQuote()
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Un produit du catalogue" })
+    )
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Calculer le devis" })
+    )
+
+    expect(await screen.findByText("Choisissez le produit.")).toBeTruthy()
+    expect(screen.getByText("Choisissez le client.")).toBeTruthy()
+    expect(createProductQuoteFn).not.toHaveBeenCalled()
   })
 })

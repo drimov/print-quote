@@ -2,35 +2,67 @@ import { createFileRoute, notFound } from "@tanstack/react-router"
 
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { getQuotePdfFn } from "@/services/quote-pdf.functions"
-import { adjustQuoteFn, getQuoteFn } from "@/services/quotes.functions"
-import type { QuoteAdjustmentsFields } from "@/services/quotes.validator"
+import {
+  adjustQuoteFn,
+  editQuoteFn,
+  editQuoteLineFn,
+  getQuoteFn,
+  listQuoteChoicesFn,
+  setLineMinutesFn
+} from "@/services/quotes.functions"
+import type {
+  LaborMinutesFields,
+  QuoteAdjustmentsFields,
+  QuoteDetailsFields,
+  QuoteLineChangesFields
+} from "@/services/quotes.validator"
 
 export const Route = createFileRoute("/quotes/$number")({
   loader: async ({ params }) => {
     // A number is 20 characters at most: a longer one is no quote.
     if (params.number.length > 20) throw notFound()
     const data = { number: params.number }
-    const [quote, pdf] = await Promise.all([
+    const [quote, pdf, choices] = await Promise.all([
       getQuoteFn({ data }),
-      getQuotePdfFn({ data })
+      getQuotePdfFn({ data }),
+      listQuoteChoicesFn()
     ])
     if (!quote || !pdf) throw notFound()
-    return { quote, pdf }
+    return { quote, pdf, choices }
   },
   component: QuoteDetail
 })
 
 function QuoteDetail() {
-  const { quote, pdf } = Route.useLoaderData()
+  const { quote, pdf, choices } = Route.useLoaderData()
   return (
     <QuoteDetailScreen
       key={quote.quoteNumber}
       quote={quote}
       pdf={pdf}
+      choices={choices}
       adjustQuote={adjustQuote}
+      editQuote={editQuote}
+      editQuoteLine={editQuoteLine}
+      setLineMinutes={setLineMinutes}
     />
   )
 }
 
 const adjustQuote = (number: string, adjustments: QuoteAdjustmentsFields) =>
   adjustQuoteFn({ data: { number, ...adjustments } })
+
+const editQuote = (number: string, details: QuoteDetailsFields) =>
+  editQuoteFn({ data: { number, ...details } })
+
+const editQuoteLine = (
+  number: string,
+  lineId: number,
+  changes: QuoteLineChangesFields
+) => editQuoteLineFn({ data: { number, lineId, ...changes } })
+
+const setLineMinutes = (
+  number: string,
+  lineId: number,
+  minutes: LaborMinutesFields
+) => setLineMinutesFn({ data: { number, lineId, ...minutes } })
