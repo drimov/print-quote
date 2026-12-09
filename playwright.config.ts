@@ -4,7 +4,9 @@ import { defineConfig, devices } from "@playwright/test"
 
 // The e2e tests write to the test database (TEST_DATABASE_URL), never to the development one.
 if (existsSync(".env.local")) process.loadEnvFile(".env.local")
-const testDatabase = { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "" }
+const testDatabaseUrl = process.env.TEST_DATABASE_URL
+if (!testDatabaseUrl) throw new Error("TEST_DATABASE_URL is required")
+const testDatabase = { DATABASE_URL: testDatabaseUrl }
 
 const baseURL = "http://localhost:3000"
 const prodURL = "http://localhost:4173"

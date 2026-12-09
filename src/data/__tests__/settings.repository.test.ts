@@ -28,7 +28,9 @@ const example = {
 // The test database (TEST_DATABASE_URL), migrated once and emptied before each test.
 let db: Db
 beforeAll(async () => {
-  db = openDatabase(process.env.TEST_DATABASE_URL ?? "")
+  const url = process.env.TEST_DATABASE_URL
+  if (!url) throw new Error("TEST_DATABASE_URL is required")
+  db = openDatabase(url)
   await migrate(db, { migrationsFolder: "drizzle" })
 })
 afterAll(() => db.$client.end())

@@ -9,5 +9,8 @@ export default defineConfig({
   dialect: "postgresql",
   schema: "./src/data/schema.ts",
   out: "./drizzle",
-  dbCredentials: { url: process.env.DATABASE_URL ?? "" }
+  // Without DATABASE_URL, drizzle-kit has no credentials and refuses to connect.
+  ...(process.env.DATABASE_URL
+    ? { dbCredentials: { url: process.env.DATABASE_URL } }
+    : {})
 })
