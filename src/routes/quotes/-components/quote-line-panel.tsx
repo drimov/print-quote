@@ -31,6 +31,7 @@ const swatch: Record<CostItem, string> = {
   filament: "bg-chart-1",
   electricity: "bg-chart-3",
   machineWear: "bg-chart-2",
+  failures: "bg-chart-3",
   consumables: "bg-chart-4",
   fixedCosts: "bg-chart-4",
   labor: "bg-chart-5",

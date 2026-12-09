@@ -33,6 +33,7 @@ export const clientQuoteLine = (): NewQuoteLine => ({
   filamentCents: 1000,
   electricityCents: 0,
   machineWearCents: 0,
+  failuresCents: 0,
   consumablesCents: 0,
   fixedCostsCents: 0,
   laborRateDesignCents: 3000,
