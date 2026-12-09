@@ -172,6 +172,7 @@ const renderQuote = async (quote: QuoteView) =>
       decideQuote={decideQuoteFn}
       reviseQuote={vi.fn()}
       deleteQuote={vi.fn()}
+      recalculateQuote={vi.fn()}
     />
   )
 
@@ -289,6 +290,7 @@ describe("QuoteDetailScreen, a sent quote whose validity has passed", () => {
         decideQuote={decideLater}
         reviseQuote={vi.fn()}
         deleteQuote={vi.fn()}
+        recalculateQuote={vi.fn()}
       />
     )
 

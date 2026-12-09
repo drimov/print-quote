@@ -231,3 +231,19 @@ export const deleteDraftQuote: typeof Real.deleteDraftQuote = (id) =>
     }
     return draft
   })
+
+export const repriceQuoteLines: typeof Real.repriceQuoteLines = (
+  quoteId,
+  lines
+) =>
+  Effect.sync(() => {
+    const draft = isDraft(quoteId)
+    if (draft)
+      lineRows = lineRows.map((row) => {
+        const repriced = lines.find((line) => line.id === row.id)
+        if (!repriced || row.quoteId !== quoteId) return row
+        const { id: _id, ...changes } = repriced
+        return { ...row, ...changes }
+      })
+    return draft
+  })

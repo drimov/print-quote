@@ -191,6 +191,7 @@ const renderQuote = async () =>
       decideQuote={vi.fn()}
       reviseQuote={vi.fn()}
       deleteQuote={vi.fn()}
+      recalculateQuote={vi.fn()}
       recordPrint={recordPrintFn}
     />
   )

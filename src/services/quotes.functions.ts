@@ -15,6 +15,7 @@ import {
   listClientQuotes,
   listQuoteChoices,
   listQuotes,
+  recalculateQuote,
   reviseQuote,
   setLineMinutes
 } from "@/services/quotes.service"
@@ -129,3 +130,9 @@ export const decideQuoteFn = createServerFn({ method: "POST" })
 export const deleteQuoteFn = createServerFn({ method: "POST" })
   .validator(quoteNumberValidator)
   .handler(({ data }) => run(toResult(deleteQuote(data.number))))
+
+// Recalculates a draft with the settings of the moment; gives back the tag of
+// a quote no longer a draft or of a line that can no longer be priced.
+export const recalculateQuoteFn = createServerFn({ method: "POST" })
+  .validator(quoteNumberValidator)
+  .handler(({ data }) => run(toResult(recalculateQuote(data.number))))

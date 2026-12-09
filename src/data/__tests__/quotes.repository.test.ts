@@ -796,5 +796,72 @@ describe.each(implementations)(
         replacedById: null
       })
     })
+
+    it("reprices the lines of a draft, in one go, and nothing else", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const draft = await run(repository.getQuote("2026-12-09", 1))
+      if (!draft) throw new Error("The quote was not added")
+      const secondId = await run(repository.addQuoteLine(draft.id, line()))
+      const [first] = draft.lines
+      if (!first || secondId === undefined)
+        throw new Error("The lines were not added")
+
+      expect(
+        await run(
+          repository.repriceQuoteLines(draft.id, [
+            { id: first.id, laborRateSlicerCents: 9000, filamentCents: 340 },
+            { id: secondId, electricityCents: 24 }
+          ])
+        )
+      ).toBe(true)
+
+      expect((await run(repository.getQuote("2026-12-09", 1)))?.lines).toEqual([
+        { ...first, laborRateSlicerCents: 9000, filamentCents: 340 },
+        { ...first, id: secondId, electricityCents: 24 }
+      ])
+      const other = await run(repository.getQuote("2026-12-09", 2))
+      expect(other?.lines).toEqual([
+        { id: expect.any(Number), quoteId: other?.id, ...line() }
+      ])
+    })
+
+    it("reprices the lines of a draft only, and says whether it did", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const draft = await run(repository.getQuote("2026-12-09", 1))
+      const other = await run(repository.getQuote("2026-12-09", 2))
+      const [draftLine] = draft?.lines ?? []
+      const [otherLine] = other?.lines ?? []
+      if (!draft || !other || !draftLine || !otherLine)
+        throw new Error("The lines were not added")
+
+      // A line of another quote is never changed.
+      expect(
+        await run(
+          repository.repriceQuoteLines(draft.id, [
+            { id: otherLine.id, filamentCents: 1 }
+          ])
+        )
+      ).toBe(true)
+      expect(
+        (await run(repository.getQuote("2026-12-09", 2)))?.lines[0]
+          ?.filamentCents
+      ).toBe(otherLine.filamentCents)
+
+      await send(draft.id)
+      expect(
+        await run(
+          repository.repriceQuoteLines(draft.id, [
+            { id: draftLine.id, filamentCents: 1 }
+          ])
+        )
+      ).toBe(false)
+      expect(
+        (await run(repository.getQuote("2026-12-09", 1)))?.lines[0]
+          ?.filamentCents
+      ).toBe(draftLine.filamentCents)
+      expect(await run(repository.repriceQuoteLines(9999, []))).toBe(false)
+    })
   }
 )
