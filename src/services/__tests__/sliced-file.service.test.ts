@@ -1,0 +1,343 @@
+import { Effect, Result } from "effect"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
+
+import {
+  archivePrinter,
+  resetPrintersFake
+} from "@/data/printers.repository.fake"
+import {
+  fakeSlicedFileRows,
+  resetSlicedFilesFake
+} from "@/data/sliced-file.repository.fake"
+import {
+  fileOfSize,
+  gcodeFile,
+  sampleGcode,
+  sampleValues
+} from "@/services/__tests__/gcode-fixtures"
+import {
+  GcodeTooLarge,
+  importSlicedFile,
+  readGcode,
+  UnreadableGcode
+} from "@/services/sliced-file.service"
+import { gcodeMaxBytes } from "@/services/sliced-file.validator"
+
+vi.mock(
+  "@/data/printers.repository",
+  () => import("@/data/printers.repository.fake")
+)
+vi.mock(
+  "@/data/sliced-file.repository",
+  () => import("@/data/sliced-file.repository.fake")
+)
+
+import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+
+const printer = (model: string) => ({
+  model,
+  purchasePriceCents: 165000,
+  upgradesCents: 0,
+  resaleValueCents: 0,
+  lifetimeMinutes: 8000 * 60,
+  powerWatts: 180,
+  preheatMinutes: 10
+})
+
+beforeEach(() => {
+  resetPrintersFake()
+  resetSlicedFilesFake()
+})
+
+const read = (text: string, fileName = "phone-stand.gcode") =>
+  Effect.runSync(Effect.result(readGcode(fileName, text)))
+
+function readValues(text: string, fileName?: string) {
+  const result = read(text, fileName)
+  if (Result.isFailure(result)) throw new Error("The G-code was not read")
+  return result.success
+}
+
+// The sample with one line replaced, or removed when `by` is empty.
+const replaceLine = (line: string, by: string) => {
+  expect(sampleGcode).toContain(line)
+  return sampleGcode.replace(`${line}\n`, by === "" ? "" : `${by}\n`)
+}
+
+const expectUnreadable = (text: string) => {
+  const result = read(text)
+  expect(Result.isFailure(result)).toBe(true)
+  if (Result.isFailure(result))
+    expect(result.failure).toBeInstanceOf(UnreadableGcode)
+}
+
+describe("readGcode", () => {
+  it("reads every value of an OrcaSlicer G-code and keeps its largest thumbnail", () => {
+    expect(readValues(sampleGcode)).toEqual(sampleValues)
+
+    // The largest is kept whatever the order of the thumbnails.
+    const small =
+      /; THUMBNAIL_BLOCK_START\n\n;\n; thumbnail begin 4x4[\s\S]*?; THUMBNAIL_BLOCK_END\n/
+    const block = small.exec(sampleGcode)?.[0] ?? ""
+    const largeFirst = sampleGcode
+      .replace(block, "")
+      .replace("EXCLUDE_OBJECT_DEFINE", `${block}\nEXCLUDE_OBJECT_DEFINE`)
+    expect(block).not.toBe("")
+    expect(readValues(largeFirst).thumbnail).toBe(sampleValues.thumbnail)
+  })
+
+  it("reads the supports and print settings shown as 0,20 mm · 25 % · 4 parois", () => {
+    const values = readValues(sampleGcode)
+
+    expect(values.supportsEnabled).toBe(true)
+    expect(values.supportType).toBe("tree(auto)")
+    expect(values.layerHeightMicrons).toBe(200)
+    expect(values.infillPercent).toBe(25)
+    expect(values.wallLoops).toBe(4)
+  })
+
+  it("reads supports turned off", () => {
+    const values = readValues(
+      replaceLine("; enable_support = 1", "; enable_support = 0")
+    )
+
+    expect(values.supportsEnabled).toBe(false)
+  })
+
+  it("counts each copy of the plate once and names the part after its STL without extension", () => {
+    const values = readValues(sampleGcode)
+
+    expect(values.copies).toBe(2)
+    expect(values.partName).toBe("phone-stand")
+  })
+
+  it("names the part after a 3MF object too", () => {
+    const values = readValues(
+      sampleGcode.replaceAll("phone-stand.stl", "Stand v2.3mf")
+    )
+
+    expect(values.partName).toBe("Stand v2")
+  })
+
+  it("counts one copy and names the part after the file without object labels", () => {
+    const text = sampleGcode
+      .split("\n")
+      .filter((line) => !line.includes("printing object"))
+      .join("\n")
+
+    const values = readValues(text, "bracket-left.gcode")
+
+    expect(values.copies).toBe(1)
+    expect(values.partName).toBe("bracket-left")
+    expect(values.fileName).toBe("bracket-left.gcode")
+  })
+
+  it("reads a print time of days, or of minutes only", () => {
+    const time = "; estimated printing time (normal mode) = 2h 5m 12s"
+
+    expect(
+      readValues(
+        replaceLine(
+          time,
+          "; estimated printing time (normal mode) = 1d 2h 3m 4s"
+        )
+      ).printSeconds
+    ).toBe(93784)
+    expect(
+      readValues(
+        replaceLine(time, "; estimated printing time (normal mode) = 12m 5s")
+      ).printSeconds
+    ).toBe(725)
+  })
+
+  it("keeps the first filament profile and adds up the filament of each one", () => {
+    let text = replaceLine(
+      "; filament_type = PETG",
+      "; filament_type = PETG;PLA"
+    )
+    text = text.replace(
+      "; filament_vendor = Prusament\n",
+      "; filament_vendor = Prusament;Generic\n"
+    )
+    text = text.replace(
+      "; filament_colour = #F2701D\n",
+      "; filament_colour = #F2701D;#FFFFFF\n"
+    )
+    text = text.replace(
+      "; filament used [g] = 11.34\n",
+      "; filament used [g] = 10.00, 2.05\n"
+    )
+    text = text.replace(
+      "; filament_density = 1.27\n",
+      "; filament_density = 1.2745;1.24\n"
+    )
+
+    const values = readValues(text)
+
+    expect(values.densityThousandths).toBe(1275)
+    expect(values.material).toBe("PETG")
+    expect(values.brand).toBe("Prusament")
+    expect(values.colorCode).toBe("#F2701D")
+    expect(values.filamentHundredthsGrams).toBe(1205)
+  })
+
+  it("has no thumbnail when the G-code has none", () => {
+    const text = sampleGcode.replace(
+      /; THUMBNAIL_BLOCK_START[\s\S]*; THUMBNAIL_BLOCK_END\n/,
+      ""
+    )
+
+    expect(readValues(text).thumbnail).toBeNull()
+    // A QOI thumbnail cannot be shown: it is not kept.
+    const qoiOnly = sampleGcode.replaceAll(
+      "; thumbnail begin",
+      "; thumbnail_QOI begin"
+    )
+    expect(readValues(qoiOnly).thumbnail).toBeNull()
+  })
+
+  it("keeps a JPG thumbnail as a JPEG image", () => {
+    const text = sampleGcode
+      .replaceAll("; thumbnail begin", "; thumbnail_JPG begin")
+      .replaceAll("; thumbnail end", "; thumbnail_JPG end")
+
+    expect(readValues(text).thumbnail).toMatch(/^data:image\/jpeg;base64,iVBOR/)
+  })
+
+  it("refuses a G-code that misses a value", () => {
+    expectUnreadable(replaceLine("; wall_loops = 4", ""))
+    expectUnreadable(replaceLine("; filament_diameter = 1.75", ""))
+    expectUnreadable(replaceLine("; filament used [g] = 11.34", ""))
+    expectUnreadable(
+      replaceLine("; estimated printing time (normal mode) = 2h 5m 12s", "")
+    )
+    expectUnreadable(
+      replaceLine(
+        "; generated by OrcaSlicer 2.4.2 on 2026-12-09 at 09:12:40",
+        ""
+      )
+    )
+  })
+
+  it("refuses a G-code with a value it cannot read", () => {
+    expectUnreadable(
+      replaceLine("; layer_height = 0.2", "; layer_height = thin")
+    )
+    expectUnreadable(
+      replaceLine(
+        "; filament used [g] = 11.34",
+        "; filament used [g] = 11.34, ?"
+      )
+    )
+    expectUnreadable(
+      replaceLine("; filament_colour = #F2701D", "; filament_colour = orange")
+    )
+    expectUnreadable(
+      replaceLine(
+        "; estimated printing time (normal mode) = 2h 5m 12s",
+        "; estimated printing time (normal mode) = soon"
+      )
+    )
+    expectUnreadable(
+      replaceLine(
+        "; sparse_infill_density = 25%",
+        "; sparse_infill_density = 1e3%"
+      )
+    )
+  })
+
+  it("refuses a file that is not a G-code", () => {
+    expectUnreadable("Shopping list\n- PETG\n")
+  })
+})
+
+describe("importSlicedFile", () => {
+  it("keeps the values read and recognizes the printer by its model", async () => {
+    resetPrintersFake([printer("Prusa MK4S"), printer("Voron 2.4 350")])
+
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    expect(fakeSlicedFileRows()).toEqual([{ id: view.id, ...sampleValues }])
+    expect(view).toMatchObject(sampleValues)
+    expect(view.printer).toEqual({ id: 2, model: "Voron 2.4 350" })
+    expect(view.printers).toEqual([
+      { id: 1, model: "Prusa MK4S" },
+      { id: 2, model: "Voron 2.4 350" }
+    ])
+  })
+
+  it("recognizes the model whatever its case and extra spaces", async () => {
+    resetPrintersFake([printer(" voron  2.4 350")])
+
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    expect(view.printer).toEqual({ id: 1, model: " voron  2.4 350" })
+  })
+
+  it("lets the printer be chosen when no model matches", async () => {
+    resetPrintersFake([printer("Prusa MK4S")])
+
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    expect(view.printer).toBeNull()
+    expect(view.printers).toEqual([{ id: 1, model: "Prusa MK4S" }])
+    expect(view.printerModel).toBe("Voron 2.4 350")
+  })
+
+  it("never recognizes nor offers an archived printer", async () => {
+    resetPrintersFake([printer("Voron 2.4 350"), printer("Prusa MK4S")])
+    await run(archivePrinter(1, new Date("2026-12-01T10:00:00Z")))
+
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    expect(view.printer).toBeNull()
+    expect(view.printers).toEqual([{ id: 2, model: "Prusa MK4S" }])
+  })
+
+  it("lets the printer be chosen when the G-code gives no model, empty or missing", async () => {
+    resetPrintersFake([printer("Prusa MK4S")])
+    const line = "; printer_model = Voron 2.4 350"
+    const empty = replaceLine(line, "; printer_model = ")
+    const missing = replaceLine(line, "")
+
+    for (const text of [empty, missing]) {
+      const view = await run(Effect.orDie(importSlicedFile(gcodeFile(text))))
+
+      expect(view.printerModel).toBe("")
+      expect(view.printer).toBeNull()
+      expect(view.printers).toEqual([{ id: 1, model: "Prusa MK4S" }])
+    }
+  })
+
+  it("refuses a file over 50 Mo and keeps nothing", async () => {
+    const error = await run(
+      importSlicedFile(fileOfSize(gcodeMaxBytes + 1)).pipe(
+        Effect.flip,
+        Effect.orDie
+      )
+    )
+
+    expect(error).toBeInstanceOf(GcodeTooLarge)
+    expect(fakeSlicedFileRows()).toEqual([])
+  })
+
+  it("accepts a file of 50 Mo exactly", async () => {
+    const view = await run(
+      Effect.orDie(importSlicedFile(fileOfSize(gcodeMaxBytes, "max.gcode")))
+    )
+
+    expect(view.fileName).toBe("max.gcode")
+  })
+
+  it("refuses a file it cannot read and keeps nothing", async () => {
+    const error = await run(
+      importSlicedFile(gcodeFile("hello", "notes.txt")).pipe(
+        Effect.flip,
+        Effect.orDie
+      )
+    )
+
+    expect(error).toBeInstanceOf(UnreadableGcode)
+    expect(fakeSlicedFileRows()).toEqual([])
+  })
+})
