@@ -30,20 +30,23 @@ export async function reseedDatabase(db: Db, seed = seedDatabase) {
   })
 }
 
+// Every spelling of this machine; the URL parser keeps the brackets of an
+// IPv6 host ("[::1]").
 const localHosts = new Set(["localhost", "127.0.0.1", "::1", "[::1]"])
+const local = "localhost"
 
-// Host, port and database of a connection string; "localhost" and 127.0.0.1
-// are the same machine.
+// Host, port and database of a connection string; every spelling of this
+// machine becomes "localhost", so they compare equal.
 function target(url: string) {
   const { hostname, port, pathname } = new URL(url)
-  const host = hostname === "localhost" ? "127.0.0.1" : hostname
+  const host = localHosts.has(hostname) ? local : hostname
   return { host, port: port || "5432", database: pathname }
 }
 
 // The reset only runs on a local database that is not the tests' one.
 export function assertResettable(url: string, testUrl?: string) {
   const { host, port, database } = target(url)
-  if (!localHosts.has(host))
+  if (host !== local)
     throw new Error(
       `DATABASE_URL is not a local database (${host}): reset refused`
     )

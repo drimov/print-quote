@@ -79,13 +79,15 @@ const config = defineConfig({
           paths: [
             {
               name: "@tanstack/react-start",
-              importNames: [
-                "createServerFn",
-                "createMiddleware",
-                "createServerOnlyFn"
-              ],
+              importNames: ["createServerFn", "createServerOnlyFn"],
               message:
-                "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                "Server functions only in *.functions.ts (.claude/rules/business.md)."
+            },
+            {
+              name: "@tanstack/react-start",
+              importNames: ["createMiddleware"],
+              message:
+                "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
             },
             {
               name: "effect",
@@ -127,13 +129,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -215,13 +219,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -295,13 +301,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -344,6 +352,62 @@ const config = defineConfig({
             "error",
             {
               paths: [
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
+                },
+                {
+                  name: "effect",
+                  importNames: ["Schema"],
+                  message:
+                    "Schema only in *.validator.ts (.claude/rules/validation.md)."
+                },
+                {
+                  name: "@/data/database",
+                  message:
+                    "The database only in the data layer and src/services/runtime.ts (.claude/rules/data.md)."
+                }
+              ],
+              patterns: [
+                {
+                  group: ["drizzle-orm", "drizzle-orm/*"],
+                  message:
+                    "Drizzle only in the data layer (.claude/rules/data.md)."
+                },
+                {
+                  group: ["**/*.repository.fake"],
+                  message: "Fakes only in tests (.claude/rules/testing.md)."
+                },
+                {
+                  group: ["**/*.seed"],
+                  message:
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
+                },
+                {
+                  group: ["@/components/**", "@/routes/**"],
+                  message:
+                    "The business layer never imports the UI (.claude/rules/business.md)."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        files: ["src/services/*.middleware.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              paths: [
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createServerFn", "createServerOnlyFn"],
+                  message:
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
                 {
                   name: "effect",
                   importNames: ["Schema"],
@@ -390,13 +454,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "@/data/database",
@@ -442,13 +508,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -483,13 +551,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -527,13 +597,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -572,13 +644,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
