@@ -3,6 +3,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { parseCents, parseMinutes, parseWholeNumber } from "@/lib/format"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   FormDialog,
   FormField,
@@ -93,7 +94,7 @@ const optional = (text: string) => (text.trim() === "" ? "0" : text)
 // Reads the typed texts: a text that is not an amount, a duration or a number
 // is refused here; the values are then checked against the schema shared with
 // the server.
-function readForm(texts: Texts) {
+function readForm(texts: Texts, currency: string) {
   const errors: Errors = {}
   const read = (
     name: Field,
@@ -108,17 +109,17 @@ function readForm(texts: Texts) {
     model: texts.model.trim(),
     purchasePriceCents: read(
       "purchasePriceCents",
-      parseCents(texts.purchasePriceCents),
+      parseCents(texts.purchasePriceCents, currency),
       amount
     ),
     upgradesCents: read(
       "upgradesCents",
-      parseCents(optional(texts.upgradesCents)),
+      parseCents(optional(texts.upgradesCents), currency),
       amount
     ),
     resaleValueCents: read(
       "resaleValueCents",
-      parseCents(optional(texts.resaleValueCents)),
+      parseCents(optional(texts.resaleValueCents), currency),
       amount
     ),
     lifetimeMinutes: read(
@@ -160,10 +161,13 @@ export function PrintersScreen({
   deleteWearPart: (input: { id: number }) => Promise<void>
 }) {
   const router = useRouter()
+  const currency = useCurrency()
   const [formOpen, setFormOpen] = useState(false)
   const [texts, setTexts] = useState(emptyTexts)
   const [errors, setErrors] = useState<Errors>({})
-  const [usualParts, setUsualParts] = useState(initialUsualParts)
+  const [usualParts, setUsualParts] = useState(() =>
+    initialUsualParts(currency)
+  )
   const [saving, setSaving] = useState(false)
   const [partDialog, setPartDialog] = useState<PartDialog | null>(null)
   // Remounts the wear part form each time it opens, with its own values.
@@ -186,13 +190,13 @@ export function PrintersScreen({
   function openForm() {
     setTexts(emptyTexts)
     setErrors({})
-    setUsualParts(initialUsualParts())
+    setUsualParts(initialUsualParts(currency))
     setFormOpen(true)
   }
 
   async function save() {
-    const result = readForm(texts)
-    const parts = readUsualParts(usualParts)
+    const result = readForm(texts, currency)
+    const parts = readUsualParts(usualParts, currency)
     setErrors(result.ok ? {} : result.errors)
     if (!parts.ok) setUsualParts(parts.rows)
     if (!result.ok || !parts.ok) return

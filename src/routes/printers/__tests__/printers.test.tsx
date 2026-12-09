@@ -8,6 +8,7 @@ import {
   fakeWearPartRows,
   resetPrintersFake
 } from "@/data/printers.repository.fake"
+import { CurrencyProvider } from "@/routes/-components/currency"
 import { PrintersScreen } from "@/routes/printers/-components/printers-screen"
 import {
   addPrinter,
@@ -60,16 +61,19 @@ const addPart = vi.fn((input: WearPartInput) => run(addWearPart(input)))
 const updatePart = vi.fn((input: WearPartUpdate) => run(updateWearPart(input)))
 const removePart = vi.fn((input: { id: number }) => run(deleteWearPart(input)))
 
-async function renderPrinters() {
+// The screen as the app shows it, under the currency of the settings.
+async function renderPrinters(currency = "EUR") {
   const printers = await run(listPrinters)
   return renderScreen(
-    <PrintersScreen
-      printers={printers}
-      addPrinter={save}
-      addWearPart={addPart}
-      updateWearPart={updatePart}
-      deleteWearPart={removePart}
-    />
+    <CurrencyProvider currency={currency}>
+      <PrintersScreen
+        printers={printers}
+        addPrinter={save}
+        addWearPart={addPart}
+        updateWearPart={updatePart}
+        deleteWearPart={removePart}
+      />
+    </CurrencyProvider>
   )
 }
 
@@ -196,6 +200,20 @@ describe("PrintersScreen", () => {
         .getAllByRole("status")
         .map((alert) => alert.textContent)
     ).toEqual(["Buse à changer : 520 h sur 500 h, durée de vie dépassée."])
+  })
+
+  it("shows the amounts in the currency of the settings", async () => {
+    await renderPrinters("CHF")
+
+    const voronCard = card("Voron 2.4 350")
+    expect(
+      (voronCard.getByLabelText("Prix d’achat") as HTMLInputElement).value
+    ).toBe("1 650,00 CHF")
+    expect(voronCard.getAllByRole("cell")[1]?.textContent).toBe("12,00 CHF")
+    expect(voronCard.getByText("0,28 CHF/h")).toBeTruthy()
+    expect(
+      voronCard.getByText(/: amortissement 0,19 CHF\/h \+ usure 0,09 CHF\/h$/)
+    ).toBeTruthy()
   })
 
   it("invites to add a printer when there is none", async () => {

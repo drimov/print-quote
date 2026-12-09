@@ -43,6 +43,30 @@ const wearFactorColumns = [
   "wearFactorGlowHundredths"
 ] as const satisfies Column[]
 const printTimeColumns = ["roundPrintTimeUp"] as const satisfies Column[]
+const quoteHeaderColumns = [
+  "companyName",
+  "companyAddress",
+  "companySiret",
+  "senderEmail",
+  "companyPhone",
+  "companyLogo"
+] as const satisfies Column[]
+const quoteDefaultColumns = [
+  "minimumPriceCents",
+  "depositPercent",
+  "validityDays",
+  "leadTimeBusinessDays",
+  "legalNotice"
+] as const satisfies Column[]
+const currencyAndTimeZoneColumns = [
+  "currency",
+  "timeZone"
+] as const satisfies Column[]
+const quoteSettingsColumns = [
+  ...quoteHeaderColumns,
+  ...quoteDefaultColumns,
+  ...currencyAndTimeZoneColumns
+]
 const productionColumns = [
   ...laborRateColumns,
   ...electricityColumns,
@@ -62,11 +86,29 @@ export type Electricity = Saved<typeof electricityColumns>
 export type FailureRates = Saved<typeof failureRateColumns>
 export type WearFactors = Saved<typeof wearFactorColumns>
 export type PrintTimeRounding = Saved<typeof printTimeColumns>
+// Every field of the header is optional: an empty one stays null.
+export type QuoteHeader = Pick<
+  SettingsColumns,
+  (typeof quoteHeaderColumns)[number]
+>
+// The legal notices are optional; the other defaults are required.
+export type QuoteDefaults = Saved<
+  Exclude<(typeof quoteDefaultColumns)[number], "legalNotice">[]
+> &
+  Pick<SettingsColumns, "legalNotice">
+export type CurrencyAndTimeZone = Saved<typeof currencyAndTimeZoneColumns>
 
 // The production cost columns as stored: null while their group is not saved.
 export type ProductionCosts = Pick<
   SettingsColumns,
   (typeof productionColumns)[number]
+>
+
+// The header, defaults, currency and time zone columns as stored: null while
+// their group is not saved.
+export type QuoteSettings = Pick<
+  SettingsColumns,
+  (typeof quoteSettingsColumns)[number]
 >
 
 // The settings are one row, always id 1.
@@ -105,9 +147,18 @@ export const getProductionCosts: Effect.Effect<
   Database
 > = readColumns(productionColumns)
 
+export const getQuoteSettings: Effect.Effect<
+  QuoteSettings | undefined,
+  never,
+  Database
+> = readColumns(quoteSettingsColumns)
+
 // Writes only the columns of one group: the other groups of the row keep their
 // values. The first save of any group creates the row.
-const saveGroup = <C extends Column>(names: readonly C[], values: Saved<C[]>) =>
+const saveGroup = <C extends Column>(
+  names: readonly C[],
+  values: Pick<SettingsColumns, C>
+) =>
   Effect.gen(function* () {
     const db = yield* Database
     const set = Object.fromEntries(
@@ -149,3 +200,17 @@ export const saveWearFactors = (
 export const savePrintTimeRounding = (
   rounding: PrintTimeRounding
 ): Effect.Effect<void, never, Database> => saveGroup(printTimeColumns, rounding)
+
+export const saveQuoteHeader = (
+  header: QuoteHeader
+): Effect.Effect<void, never, Database> => saveGroup(quoteHeaderColumns, header)
+
+export const saveQuoteDefaults = (
+  defaults: QuoteDefaults
+): Effect.Effect<void, never, Database> =>
+  saveGroup(quoteDefaultColumns, defaults)
+
+export const saveCurrencyAndTimeZone = (
+  currencyAndTimeZone: CurrencyAndTimeZone
+): Effect.Effect<void, never, Database> =>
+  saveGroup(currencyAndTimeZoneColumns, currencyAndTimeZone)

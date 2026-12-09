@@ -2,6 +2,7 @@ import { createUpdateSchema } from "drizzle-orm/effect-schema"
 import { Schema } from "effect"
 
 import { settings } from "@/data/schema"
+import { emailMaxLength, emailPattern } from "@/services/clients.validator"
 
 const atLeastZero = (message: string) => (schema: Schema.Number) =>
   schema.check(Schema.isGreaterThanOrEqualTo(0, { message }))
@@ -16,6 +17,38 @@ const failureRate = (schema: Schema.Number) =>
     )
   )
 const wearFactor = atLeastZero("Un coefficient d’usure vaut 0 ou plus.")
+// The integer columns already refuse a number with decimals.
+const between =
+  (minimum: number, maximum: number, message: string) =>
+  (schema: Schema.Number) =>
+    schema.check(Schema.isBetween({ minimum, maximum }, { message }))
+const atMost = (maximum: number, message: string) => (schema: Schema.String) =>
+  schema.check(Schema.isMaxLength(maximum, { message }))
+const inList =
+  (list: readonly string[], message: string) => (schema: Schema.String) =>
+    schema.check(
+      Schema.makeFilter((value: string) => list.includes(value), { message })
+    )
+
+// The header has no criterion in INTENT.md: lengths taken from the client's
+// fields or from the standards (plan-story-3, decision 5).
+const nameMaxLength = 100
+const addressMaxLength = 200
+const phoneMaxLength = 20
+const logoMaxLength = 200
+// A SIRET is 14 digits, typed in one block or grouped as 3 3 3 5.
+const siretPattern = /^(\d{14}|\d{3} \d{3} \d{3} \d{5})$/
+export const legalNoticeMaxLength = 2000
+
+// The maximum length of each field of the header, for its input.
+export const quoteHeaderMaxLengths = {
+  companyName: nameMaxLength,
+  companyAddress: addressMaxLength,
+  companySiret: "000 000 000 00000".length,
+  senderEmail: emailMaxLength,
+  companyPhone: phoneMaxLength,
+  companyLogo: logoMaxLength
+}
 
 // Every group of the settings refined from its table (INTENT.md, Réglages).
 // The columns are nullable, as a group is saved on its own.
@@ -48,7 +81,58 @@ const columns = createUpdateSchema(settings, {
   wearFactorNormalHundredths: wearFactor,
   wearFactorTpuHundredths: wearFactor,
   wearFactorAbrasiveHundredths: wearFactor,
-  wearFactorGlowHundredths: wearFactor
+  wearFactorGlowHundredths: wearFactor,
+  companyName: atMost(
+    nameMaxLength,
+    `Le nom fait ${nameMaxLength} caractères au plus.`
+  ),
+  companyAddress: atMost(
+    addressMaxLength,
+    `L’adresse fait ${addressMaxLength} caractères au plus.`
+  ),
+  companySiret: (schema) =>
+    schema.check(
+      Schema.isPattern(siretPattern, {
+        message: "Le SIRET compte 14 chiffres."
+      })
+    ),
+  senderEmail: (schema) =>
+    schema.check(
+      Schema.isMaxLength(emailMaxLength, {
+        message: `L’email fait ${emailMaxLength} caractères au plus.`
+      }),
+      Schema.isPattern(emailPattern, {
+        message: "Email invalide, par exemple contact@exemple.fr."
+      })
+    ),
+  companyPhone: atMost(
+    phoneMaxLength,
+    `Le téléphone fait ${phoneMaxLength} caractères au plus.`
+  ),
+  companyLogo: atMost(
+    logoMaxLength,
+    `Le logo fait ${logoMaxLength} caractères au plus.`
+  ),
+  minimumPriceCents: atLeastZero("Le prix minimum vaut 0 ou plus."),
+  depositPercent: between(0, 100, "L’acompte va de 0 à 100 %."),
+  validityDays: between(1, 365, "La validité va de 1 à 365 jours."),
+  leadTimeBusinessDays: between(
+    0,
+    365,
+    "Le délai de réalisation va de 0 à 365 jours ouvrés."
+  ),
+  legalNotice: atMost(
+    legalNoticeMaxLength,
+    "Les mentions légales font 2 000 caractères au plus."
+  ),
+  currency: inList(
+    Intl.supportedValuesOf("currency"),
+    "Choisissez une devise de la liste."
+  ),
+  timeZone: inList(
+    Intl.supportedValuesOf("timeZone"),
+    "Choisissez un fuseau horaire de la liste."
+  )
 }).fields
 
 // A field of the group being saved is required: drops the optional and null
@@ -108,6 +192,40 @@ export const printTimeRoundingSchema = Schema.Struct({
   roundPrintTimeUp: filled(columns.roundPrintTimeUp)
 })
 
+// An optional field of the group being saved: always sent, its value or null.
+function optional<S extends Schema.Top>(
+  field: Schema.optional<Schema.UndefinedOr<Schema.NullOr<S>>>
+) {
+  return Schema.NullOr(filled(field))
+}
+
+// The quote PDF header: every field optional, an empty one is null.
+export const quoteHeaderSchema = Schema.Struct({
+  companyName: optional(columns.companyName),
+  companyAddress: optional(columns.companyAddress),
+  companySiret: optional(columns.companySiret),
+  senderEmail: optional(columns.senderEmail),
+  companyPhone: optional(columns.companyPhone),
+  companyLogo: optional(columns.companyLogo)
+})
+
+// Defaults of a new quote: minimum price 0 or more, deposit from 0 to 100 %,
+// validity from 1 to 365 days, lead time from 0 to 365 business days, legal
+// notices optional, of 2 000 characters at most.
+export const quoteDefaultsSchema = Schema.Struct({
+  minimumPriceCents: filled(columns.minimumPriceCents),
+  depositPercent: filled(columns.depositPercent),
+  validityDays: filled(columns.validityDays),
+  leadTimeBusinessDays: filled(columns.leadTimeBusinessDays),
+  legalNotice: optional(columns.legalNotice)
+})
+
+// Currency and time zone: each picked in its full list.
+export const currencyAndTimeZoneSchema = Schema.Struct({
+  currency: filled(columns.currency),
+  timeZone: filled(columns.timeZone)
+})
+
 export type FixedCostsFields = typeof fixedCostsSchema.Type
 
 export const fixedCostsValidator = Schema.toStandardSchemaV1(fixedCostsSchema)
@@ -118,6 +236,12 @@ export const failureRatesValidator =
 export const wearFactorsValidator = Schema.toStandardSchemaV1(wearFactorsSchema)
 export const printTimeRoundingValidator = Schema.toStandardSchemaV1(
   printTimeRoundingSchema
+)
+export const quoteHeaderValidator = Schema.toStandardSchemaV1(quoteHeaderSchema)
+export const quoteDefaultsValidator =
+  Schema.toStandardSchemaV1(quoteDefaultsSchema)
+export const currencyAndTimeZoneValidator = Schema.toStandardSchemaV1(
+  currencyAndTimeZoneSchema
 )
 
 export type CheckResult<A> =
@@ -151,3 +275,9 @@ export const checkFailureRates = (input: unknown) =>
   check(failureRatesValidator, input)
 export const checkWearFactors = (input: unknown) =>
   check(wearFactorsValidator, input)
+export const checkQuoteHeader = (input: unknown) =>
+  check(quoteHeaderValidator, input)
+export const checkQuoteDefaults = (input: unknown) =>
+  check(quoteDefaultsValidator, input)
+export const checkCurrencyAndTimeZone = (input: unknown) =>
+  check(currencyAndTimeZoneValidator, input)
