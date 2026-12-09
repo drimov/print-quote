@@ -18,6 +18,7 @@ import {
   TableRow
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { labels } from "@/lib/labels"
 import type { QuoteDetail } from "@/routes/quotes/-components/quote-detail.fixtures"
 import {
   FieldInput,
@@ -209,7 +210,7 @@ export function PrintDialog({ quote, open, onClose }: DialogProps) {
             aria-pressed={succeeded}
             onClick={() => setSucceeded(true)}
           >
-            Réussie
+            {labels.printOutcome.success}
           </Button>
           <Button
             size="lg"
@@ -217,7 +218,7 @@ export function PrintDialog({ quote, open, onClose }: DialogProps) {
             aria-pressed={!succeeded}
             onClick={() => setSucceeded(false)}
           >
-            Ratée
+            {labels.printOutcome.failure}
           </Button>
         </div>
         <div className="flex justify-end gap-2">

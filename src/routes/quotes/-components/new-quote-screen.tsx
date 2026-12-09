@@ -13,6 +13,7 @@ import {
   SelectValue
 } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
+import { labels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 import type {
   NewQuoteData,
@@ -125,8 +126,8 @@ function QuoteForm({
 }) {
   const [kind, setKind] = useState<"product" | "oneOffPart">("oneOffPart")
   const kinds = [
-    ["product", "Un produit du catalogue"],
-    ["oneOffPart", "Une pièce ponctuelle"]
+    ["product", labels.lineKind.product],
+    ["oneOffPart", labels.lineKind.oneOffPart]
   ] as const
 
   return (

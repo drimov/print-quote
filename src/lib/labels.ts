@@ -9,6 +9,13 @@ export const labels = {
     declined: { label: "Refusé", variant: "declined" },
     cancelled: { label: "Annulé", variant: "cancelled" }
   },
+  // What a quote line is made of.
+  lineKind: {
+    product: "Un produit du catalogue",
+    oneOffPart: "Une pièce ponctuelle"
+  },
+  // Outcome of a print.
+  printOutcome: { success: "Réussie", failure: "Ratée" },
   // Shown as a badge and as a toast in the design-system demo page.
   success: "Succès"
 } as const
