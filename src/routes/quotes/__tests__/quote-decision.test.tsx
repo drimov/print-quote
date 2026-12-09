@@ -63,9 +63,14 @@ vi.mock(
 )
 
 import {
+  freezeFakesClock,
   runOnFakes as run,
   runResultOnFakes
 } from "@/services/__tests__/run-on-fakes"
+
+// Read on 12 December 2026, before the end of validity of the quotes sent
+// here: they stay sent (story 28).
+freezeFakesClock("2026-12-12T15:00:00Z")
 
 const number = "D-20261209-01"
 
@@ -231,5 +236,66 @@ describe("QuoteDetailScreen, marking a sent quote", () => {
       expect(toast.error).toHaveBeenCalledWith(labels.errors.QuoteNotSent)
     )
     expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe("QuoteDetailScreen, a sent quote whose validity has passed", () => {
+  // Valid 60 days from 9 December 2026: until 7 February 2027.
+  const lastDay = "2027-02-07T11:00:00Z"
+  const dayAfter = "2027-02-08T11:00:00Z"
+  const openedAt = async (moment: string) => {
+    const quote = await run(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(moment))
+        return yield* getQuote(number)
+      }).pipe(Effect.provide(TestClock.layer()))
+    )
+    if (!quote) throw new Error("The quote was not created")
+    return quote
+  }
+
+  it("is cancelled when opened, and can no longer be marked accepted nor declined", async () => {
+    await renderQuote(await openedAt(lastDay))
+    expect(header().getByText("Envoyé")).toBeTruthy()
+    cleanup()
+
+    await renderQuote(await openedAt(dayAfter))
+
+    expect(header().getByText("Annulé")).toBeTruthy()
+    for (const name of ["Marquer accepté", "Marquer refusé"])
+      expect(screen.queryByRole("button", { name })).toBe(null)
+  })
+
+  it("refuses the acceptance from a page left open since its last day", async () => {
+    const decideLater = vi.fn((quoteNumber: string, decision: QuoteDecision) =>
+      runResultOnFakes(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(Date.parse(dayAfter))
+          return yield* decideQuote(quoteNumber, decision)
+        }).pipe(Effect.provide(TestClock.layer()))
+      )
+    )
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={await openedAt(lastDay)}
+        pdf={(await run(getQuotePdf(number)))!}
+        choices={await run(listQuoteChoices)}
+        adjustQuote={vi.fn()}
+        editQuote={vi.fn()}
+        editQuoteLine={vi.fn()}
+        setLineMinutes={vi.fn()}
+        sendQuote={vi.fn()}
+        decideQuote={decideLater}
+        reviseQuote={vi.fn()}
+      />
+    )
+
+    click("Marquer accepté")
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(labels.errors.QuoteNotSent)
+    )
+    expect(toast.success).not.toHaveBeenCalled()
+    expect((await openedAt(dayAfter)).status).toBe("cancelled")
   })
 })

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { addQuote, resetQuotesFake } from "@/data/quotes.repository.fake"
+import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
   clientQuote,
   clientQuoteLine
@@ -18,6 +19,10 @@ import {
 vi.mock(
   "@/data/quotes.repository",
   () => import("@/data/quotes.repository.fake")
+)
+vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
 )
 vi.mock(
   "@/data/clients.repository",
@@ -41,6 +46,7 @@ let laura: number
 
 beforeEach(async () => {
   resetQuotesFake()
+  resetSettingsFake()
   resetClientsFake()
   garage = await run(
     addClient({
