@@ -27,7 +27,10 @@ Son but est d'aider l'imprimeur à :
 - Le prix du filament saisi dans le slicer n'est pas utilisé : le prix au kg vient de la bobine.
 - Le poids donné par le slicer comprend déjà supports, bordure et purge : les supports ne sont pas comptés à part.
 - Si la bobine choisie a une autre densité que le profil du slicer, le poids est recalculé : volume (cm³) × densité.
-- L'outil reconnaît la bobine en comparant le matériau et la marque du G-code à ceux des bobines, puis le code couleur à leur teinte quand il est identique. Une seule bobine correspond : elle est choisie. Plusieurs : l'imprimeur choisit parmi elles. Aucune : l'outil propose de créer la bobine, préremplie avec le matériau, la marque et la teinte du G-code ; les fichiers suivants avec ce profil la retrouvent.
+- Le G-code donne le matériau et la marque en lettres, la couleur seulement en code (#26A69A). L'outil reconnaît la bobine ainsi :
+  1. même matériau, même marque et même code couleur que sa teinte : la bobine est choisie ;
+  2. même matériau et même marque, mais un autre code couleur : l'imprimeur choisit parmi ces bobines, ou crée la bobine ;
+  3. aucune bobine de ce matériau et de cette marque : l'outil propose de créer la bobine, préremplie avec le matériau, la marque et le code couleur du G-code comme teinte ; seul le nom de la couleur reste à saisir. Les fichiers suivants avec ce code la retrouvent.
 - L'imprimante est reconnue par son modèle ; sinon l'imprimeur la choisit.
 - La bobine s'affiche par sa pastille de teinte et son nom ; si son stock ne suffit pas pour la quantité, une icône d'avertissement l'indique, avec le détail au survol ou au toucher.
 
@@ -236,8 +239,8 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - Importer un G-code d'OrcaSlicer remplit le filament (g), le temps d'impression, le matériau, l'imprimante, le nombre de copies et la miniature.
 - Un fichier de plus de 50 Mo est refusé avec un message.
 - Avec une bobine de densité différente de celle du profil, le poids est recalculé depuis le volume.
-- La bobine est reconnue par matériau, marque et code couleur ; l'imprimante par modèle.
-- Sans bobine correspondante, « Créer la bobine » ouvre une fiche préremplie avec le matériau, la marque et la teinte du G-code ; un nouveau G-code du même profil la retrouve.
+- La bobine est choisie seule quand matériau, marque et code couleur correspondent ; avec seulement le matériau et la marque, l'imprimeur choisit parmi ces bobines ou crée la bobine ; l'imprimante est reconnue par modèle.
+- Sans bobine correspondante, « Créer la bobine » ouvre une fiche préremplie avec le matériau, la marque et le code couleur du G-code ; un nouveau G-code avec le même matériau, la même marque et le même code couleur la retrouve.
 - Une bobine dont le stock ne suffit pas pour la quantité affiche une icône d'avertissement, dont le détail s'affiche au survol ou au toucher.
 - La désignation et l'objet d'un nouveau devis sont préremplis avec le nom de la pièce lu dans le G-code.
 - Les supports et les réglages d'impression (hauteur de couche, remplissage, parois) lus dans le G-code s'affichent.
