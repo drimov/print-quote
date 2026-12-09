@@ -39,6 +39,7 @@ import {
   type EditQuoteLine,
   type SetLineMinutes
 } from "@/routes/quotes/-components/quote-line-panel"
+import type { QuotePdf } from "@/services/quote-pdf.service"
 import type {
   QuoteChoices,
   QuoteView,
@@ -90,6 +91,7 @@ function shortageText({
 export function QuoteDetailScreen({
   quote,
   selectedLineId,
+  pdf,
   choices,
   adjustQuote,
   editQuote,
@@ -99,6 +101,8 @@ export function QuoteDetailScreen({
   quote: QuoteView
   // The line to open first, the one just added; the first line otherwise.
   selectedLineId?: number
+  // What the PDF shows, prepared by the server without any cost.
+  pdf: QuotePdf
   choices: QuoteChoices
   adjustQuote: AdjustQuote
   editQuote: EditQuote
@@ -269,7 +273,7 @@ export function QuoteDetailScreen({
 
         {line && (
           <QuoteLinePanel
-            key={`${line.id} ${line.spoolId} ${line.printerId} ${line.otherCostsCents}`}
+            key={line.id}
             quoteNumber={quote.quoteNumber}
             line={line}
             editable={quote.status === "draft"}
@@ -373,7 +377,12 @@ export function QuoteDetailScreen({
       )}
 
       <EmailDialog quote={quote} open={dialog === "email"} onClose={close} />
-      <PdfDialog quote={quote} open={dialog === "pdf"} onClose={close} />
+      <PdfDialog
+        quoteNumber={quote.quoteNumber}
+        pdf={pdf}
+        open={dialog === "pdf"}
+        onClose={close}
+      />
     </>
   )
 }

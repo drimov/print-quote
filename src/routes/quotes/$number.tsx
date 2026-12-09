@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router"
 
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
+import { getQuotePdfFn } from "@/services/quote-pdf.functions"
 import {
   adjustQuoteFn,
   editQuoteFn,
@@ -23,24 +24,27 @@ export const Route = createFileRoute("/quotes/$number")({
   loader: async ({ params }) => {
     // A number is 20 characters at most: a longer one is no quote.
     if (params.number.length > 20) throw notFound()
-    const [quote, choices] = await Promise.all([
-      getQuoteFn({ data: { number: params.number } }),
+    const data = { number: params.number }
+    const [quote, pdf, choices] = await Promise.all([
+      getQuoteFn({ data }),
+      getQuotePdfFn({ data }),
       listQuoteChoicesFn()
     ])
-    if (!quote) throw notFound()
-    return { quote, choices }
+    if (!quote || !pdf) throw notFound()
+    return { quote, pdf, choices }
   },
   component: QuoteDetail
 })
 
 function QuoteDetail() {
-  const { quote, choices } = Route.useLoaderData()
+  const { quote, pdf, choices } = Route.useLoaderData()
   const { line } = Route.useSearch()
   return (
     <QuoteDetailScreen
       key={quote.quoteNumber}
       quote={quote}
       selectedLineId={line}
+      pdf={pdf}
       choices={choices}
       adjustQuote={adjustQuote}
       editQuote={editQuote}

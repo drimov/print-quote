@@ -1514,6 +1514,19 @@ describe("editQuoteLine", () => {
     expect(await cost("filament")).toBe(1500)
   })
 
+  it("fails with a typed error when the spool or the printer chosen is archived", async () => {
+    resetSpoolsFake([spool, { ...otherSpool, archivedAt: new Date() }])
+    expect(
+      await runResult(editQuoteLine(number, 1, { ...unchanged, spoolId: 2 }))
+    ).toEqual({ ok: false, error: "ArchivedSpool" })
+
+    resetSpoolsFake([spool, otherSpool])
+    await run(archivePrinter(2, new Date()))
+    expect(
+      await runResult(editQuoteLine(number, 1, { ...unchanged, printerId: 2 }))
+    ).toEqual({ ok: false, error: "ArchivedPrinter" })
+  })
+
   it("warns about the stock of the spool chosen instead", async () => {
     // 200 g counted, 150 g on the PLA spool.
     resetSpoolsFake([spool, { ...otherSpool, netWeightGrams: 150 }])

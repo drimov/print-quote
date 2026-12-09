@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Dialog,
   DialogClose,
@@ -16,14 +16,9 @@ import {
   TableRow
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  formatBusinessDays,
-  formatCents,
-  formatDay,
-  formatPercent
-} from "@/lib/format"
-import { useCurrency } from "@/routes/-components/currency"
+import { formatDay } from "@/lib/format"
 import { FieldInput, QuoteField } from "@/routes/quotes/-components/quote-field"
+import type { QuotePdf } from "@/services/quote-pdf.service"
 import type { QuoteView } from "@/services/quotes.service"
 
 type DialogProps = {
@@ -84,19 +79,19 @@ export function EmailDialog({ quote, open, onClose }: DialogProps) {
   )
 }
 
-// White company document: what the client receives, without costs or margin.
-// The company header and the real PDF come with story 24.
-export function PdfDialog({ quote, open, onClose }: DialogProps) {
-  const currency = useCurrency()
-  const money = (cents: number) => formatCents(cents, currency)
-  const totals = [
-    { label: "Total HT", value: money(quote.totalCents) },
-    {
-      label: `Acompte à la commande (${formatPercent(quote.depositPercent)})`,
-      value: money(quote.depositCents)
-    },
-    { label: "Solde à la livraison", value: money(quote.balanceCents) }
-  ]
+// White company document: what the client receives, prepared by the server
+// without any cost, margin or profit.
+export function PdfDialog({
+  quoteNumber,
+  pdf,
+  open,
+  onClose
+}: {
+  quoteNumber: string
+  pdf: QuotePdf
+  open: boolean
+  onClose: () => void
+}) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
@@ -105,29 +100,30 @@ export function PdfDialog({ quote, open, onClose }: DialogProps) {
       >
         <article className="flex flex-col gap-3 bg-paper p-6.5 text-[12.5px] leading-[1.45] text-paper-foreground">
           <div className="flex flex-wrap justify-between gap-4">
-            <p>
-              <b className="text-[15px]">[Nom de votre atelier]</b>
-              <br />
-              [Adresse]
-              <br />
-              SIRET [000 000 000 00000]
-              <br />
-              [email], [téléphone]
+            <p className="min-w-0 break-words">
+              {pdf.company.name ? (
+                <b className="text-[15px]">{pdf.company.name}</b>
+              ) : null}
+              {pdf.company.lines.map((line, index) => (
+                <span key={`${index}-${line}`} className="block">
+                  {line}
+                </span>
+              ))}
             </p>
-            <p className="text-right">
-              <b>{quote.clientName}</b>
-              <br />
-              {quote.clientAddress}
+            <p className="min-w-0 text-right break-words">
+              <b>{pdf.client.name}</b>
+              {pdf.client.lines.map((line, index) => (
+                <span key={`${index}-${line}`} className="block">
+                  {line}
+                </span>
+              ))}
             </p>
           </div>
           <div>
             <DialogTitle className="text-xl font-bold tabular-nums">
-              Devis {quote.quoteNumber}
+              {pdf.title}
             </DialogTitle>
-            <p>
-              Émis le {formatDay(quote.issuedOn)}, valable jusqu’au{" "}
-              {formatDay(quote.validUntil)}. Objet : {quote.subject}.
-            </p>
+            <p>{pdf.intro}</p>
           </div>
           <Table className="text-[12.5px] tabular-nums">
             <TableHeader>
@@ -147,7 +143,7 @@ export function PdfDialog({ quote, open, onClose }: DialogProps) {
               </TableRow>
             </TableHeader>
             <TableBody className="[&_tr:last-child]:border-b">
-              {quote.lines.map((line) => (
+              {pdf.lines.map((line) => (
                 <TableRow
                   key={line.id}
                   className="border-b border-paper-foreground/20 hover:bg-transparent"
@@ -159,37 +155,38 @@ export function PdfDialog({ quote, open, onClose }: DialogProps) {
                     {line.quantity}
                   </TableCell>
                   <TableCell className="py-1.25 text-right">
-                    {money(line.unitPriceCents)}
+                    {line.unitPrice}
                   </TableCell>
                   <TableCell className="py-1.25 pr-0 text-right">
-                    {money(line.salePriceCents)}
+                    {line.total}
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-          {totals.map((total) => (
+          {pdf.totals.map((total) => (
             <p key={total.label} className="text-right tabular-nums">
               {total.label} <b className="whitespace-nowrap">{total.value}</b>
             </p>
           ))}
-          <p>
-            Délai de réalisation :{" "}
-            {formatBusinessDays(quote.leadTimeBusinessDays)}. Conditions de
-            paiement : acompte à la commande, solde à la livraison. [Mentions
-            légales de votre atelier]
+          <p className="break-words whitespace-pre-line">
+            {pdf.terms.join(" ")}
           </p>
           <div className="h-17.5 w-55 max-w-full self-end border border-paper-foreground p-1.5">
-            Bon pour accord, date et signature :
+            {pdf.approval}
           </div>
         </article>
         <div className="flex justify-end gap-2">
           <DialogClose render={<Button variant="outline" size="lg" />}>
             Fermer
           </DialogClose>
-          <Button size="lg" onClick={onClose}>
+          <a
+            href={`/quotes/${quoteNumber}/pdf`}
+            download={pdf.fileName}
+            className={buttonVariants({ size: "lg" })}
+          >
             Télécharger le PDF
-          </Button>
+          </a>
         </div>
       </DialogContent>
     </Dialog>
