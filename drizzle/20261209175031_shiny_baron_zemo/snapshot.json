@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "65ba16c4-daa1-4f23-91e2-789b6508fdfd",
+  "prevIds": [
+    "bc9c924a-303a-4fd1-9bff-a63a977346d3"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "quotes",
+        "decidedAt"
+      ],
+      "writes": [
+        "s|col|public.quotes.decidedAt",
+        "n|col|public.quotes.decidedAt",
+        "e|col|public.quotes.decidedAt"
+      ],
+      "reads": [
+        "n|tbl|public.quotes",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quotes",
+        "name": "decidedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

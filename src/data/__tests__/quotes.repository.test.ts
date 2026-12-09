@@ -191,6 +191,7 @@ describe.each(implementations)(
         sentAt: null,
         cancelledAt: null,
         replacedById: null,
+        decidedAt: null,
         lines: [
           { id: expect.any(Number), quoteId: expect.any(Number), ...line() }
         ]
@@ -415,6 +416,54 @@ describe.each(implementations)(
       expect((await run(repository.getQuote("2026-12-09", 1)))?.sentAt).toEqual(
         sentAt
       )
+    })
+
+    it("marks a sent quote accepted or declined at its moment, a sent one only, and says whether it did", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const first = await run(repository.getQuote("2026-12-09", 1))
+      const second = await run(repository.getQuote("2026-12-09", 2))
+      if (!first || !second) throw new Error("The quotes were not added")
+      const decidedAt = new Date("2026-12-12T15:00:00Z")
+
+      expect(
+        await run(repository.markQuoteDecided(first.id, "accepted", decidedAt))
+      ).toBe(false)
+      expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
+        status: "draft",
+        decidedAt: null
+      })
+
+      await send(first.id)
+      await send(second.id)
+      expect(
+        await run(repository.markQuoteDecided(first.id, "accepted", decidedAt))
+      ).toBe(true)
+      expect(
+        await run(repository.markQuoteDecided(second.id, "declined", decidedAt))
+      ).toBe(true)
+      expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
+        status: "accepted",
+        decidedAt
+      })
+      expect(await run(repository.getQuote("2026-12-09", 2))).toMatchObject({
+        status: "declined",
+        decidedAt
+      })
+
+      expect(
+        await run(
+          repository.markQuoteDecided(
+            first.id,
+            "declined",
+            new Date("2026-12-13T15:00:00Z")
+          )
+        )
+      ).toBe(false)
+      expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
+        status: "accepted",
+        decidedAt
+      })
     })
 
     it("adds a line to a draft, after its lines, and gives back its id", async () => {

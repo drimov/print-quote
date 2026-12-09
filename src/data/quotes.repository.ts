@@ -6,10 +6,16 @@ import { quoteDayCounters, quoteLines, quotes } from "@/data/schema"
 
 export type Quote = typeof quotes.$inferSelect
 // A new quote: its rank of the day is given when it is added, its status is a
-// draft, never sent, cancelled or replaced.
+// draft, never sent, decided, cancelled or replaced.
 export type NewQuote = Omit<
   Quote,
-  "id" | "dayNumber" | "status" | "sentAt" | "cancelledAt" | "replacedById"
+  | "id"
+  | "dayNumber"
+  | "status"
+  | "sentAt"
+  | "decidedAt"
+  | "cancelledAt"
+  | "replacedById"
 >
 export type QuoteLine = typeof quoteLines.$inferSelect
 // A new line, without the quote it is added to.
@@ -329,4 +335,26 @@ export const getQuoteDay = (
         .where(eq(quotes.id, id))
     )
     return found
+  })
+
+// What the client answered to a sent quote (INTENT.md, Cycle de vie).
+export type QuoteDecision = "accepted" | "declined"
+
+// Marks a sent quote accepted or declined at this time, in one statement;
+// says whether a quote was updated: a quote that is no longer sent is kept.
+export const markQuoteDecided = (
+  id: number,
+  decision: QuoteDecision,
+  decidedAt: Date
+): Effect.Effect<boolean, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const updated = yield* Effect.promise(() =>
+      db
+        .update(quotes)
+        .set({ status: decision, decidedAt })
+        .where(and(eq(quotes.id, id), eq(quotes.status, "sent")))
+        .returning({ id: quotes.id })
+    )
+    return updated.length > 0
   })

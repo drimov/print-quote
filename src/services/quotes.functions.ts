@@ -7,6 +7,7 @@ import {
   adjustQuote,
   createProductQuote,
   createQuote,
+  decideQuote,
   editQuote,
   editQuoteLine,
   getQuote,
@@ -20,6 +21,7 @@ import {
   addProductQuoteLineValidator,
   addQuoteLineValidator,
   adjustQuoteValidator,
+  decideQuoteValidator,
   editQuoteLineValidator,
   editQuoteValidator,
   newProductQuoteValidator,
@@ -113,3 +115,10 @@ export const listClientQuotesFn = createServerFn({ method: "GET" })
 export const reviseQuoteFn = createServerFn({ method: "POST" })
   .validator(quoteNumberValidator)
   .handler(({ data }) => run(toResult(reviseQuote(data.number))))
+// Marks a sent quote accepted or declined; gives back the month of the
+// decision, or the tag of a quote no longer sent.
+export const decideQuoteFn = createServerFn({ method: "POST" })
+  .validator(decideQuoteValidator)
+  .handler(({ data: { number, decision } }) =>
+    run(toResult(decideQuote(number, decision)))
+  )

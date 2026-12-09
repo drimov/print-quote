@@ -2,8 +2,7 @@ import { expect, test } from "@playwright/test"
 
 import { openPage } from "./helpers"
 import { attachmentOf, findMail } from "./mailpit"
-import { createDraftQuote } from "./quotes"
-import { saveSender } from "./sent-quotes"
+import { createDraftQuote, saveSender } from "./quotes"
 
 // The tests run one after the other. Only the email of this run's subject is
 // read from Mailpit.

@@ -31,7 +31,8 @@ export const addQuote: typeof Real.addQuote = (quote, line) =>
       status: "draft",
       sentAt: null,
       cancelledAt: null,
-      replacedById: null
+      replacedById: null,
+      decidedAt: null
     })
     lineRows.push({ id: lineRows.length + 1, quoteId: id, ...line })
     return dayNumber
@@ -174,4 +175,18 @@ export const getQuoteDay: typeof Real.getQuoteDay = (id) =>
   Effect.sync(() => {
     const quote = quoteRows.find((row) => row.id === id)
     return quote && { issuedOn: quote.issuedOn, dayNumber: quote.dayNumber }
+  })
+
+export const markQuoteDecided: typeof Real.markQuoteDecided = (
+  id,
+  decision,
+  decidedAt
+) =>
+  Effect.sync(() => {
+    const sent = quoteRows.some((row) => row.id === id && row.status === "sent")
+    if (sent)
+      quoteRows = quoteRows.map((row) =>
+        row.id === id ? { ...row, status: decision, decidedAt } : row
+      )
+    return sent
   })

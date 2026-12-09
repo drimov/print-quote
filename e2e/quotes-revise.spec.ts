@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import { openPage } from "./helpers"
-import { createDraftQuote } from "./quotes"
-import { sendDraftQuote } from "./sent-quotes"
+import { createDraftQuote, ensureSender, sendDraftQuote } from "./quotes"
 
 // The tests run one after the other, on a quote of this run: the second opens
 // the quote the first cancelled.
@@ -16,7 +15,8 @@ test("« Modifier » cancels a sent quote and opens its draft copy, with a new n
   page
 }) => {
   original = await createDraftQuote(page, run)
-  await sendDraftQuote(page, original, run)
+  await ensureSender(page, `devis-${run}@atelier.test`)
+  await sendDraftQuote(page, original)
 
   await page
     .getByRole("complementary")

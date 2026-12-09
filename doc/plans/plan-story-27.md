@@ -42,7 +42,7 @@ Issue #90. Branche `story-27`, depuis `dev`.
 
 Libellé : `QuoteNotSent` (unitaire, `labels.test.ts`).
 
-e2e : `e2e/quotes-revise.spec.ts`, en série, noms uniques par exécution (`Date.now()`) : crée le brouillon avec `createDraftQuote`, l’envoie par l’écran (module partagé `e2e/sent-quotes.ts`, repris de `quotes-send.spec.ts`), clique « Modifier », vérifie le brouillon ouvert avec un nouveau numéro et la même pièce, puis revient sur l’original : badge « Annulé », note et lien vers la copie.
+e2e : `e2e/quotes-revise.spec.ts`, en série, noms uniques par exécution (`Date.now()`) : crée le brouillon avec `createDraftQuote`, l’envoie par l’écran (`ensureSender` et `sendDraftQuote` de `e2e/quotes.ts`), clique « Modifier », vérifie le brouillon ouvert avec un nouveau numéro et la même pièce, puis revient sur l’original : badge « Annulé », note et lien vers la copie.
 
 ## Décisions
 
@@ -52,7 +52,7 @@ Points mineurs tranchés par l’agent (validation déléguée), à partir de `I
 2. **Numéro** : celui du jour de la modification, dans le fuseau des réglages, au rang suivant de `quote_day_counters` (jamais réutilisé). La date d’émission de la copie est ce jour : sa fin de validité repart de là, avec la même validité en jours.
 3. **Une transaction dans le repository** : la copie, ses lignes et l’annulation de l’original ensemble, sur le devis verrouillé et revérifié envoyé ; un devis qui change de statut entre-temps (accepté dans un autre onglet, déjà modifié) est gardé tel quel.
 4. **Lien** : `quotes.replacedById` sur l’original (la story demande l’original qui indique sa nouvelle version), et `quotes.cancelledAt` pour la date de la note, comme le prototype (« Annulé le 1 déc. : remplacé par D-20261201-01. »). La note ne s’affiche que pour un devis remplacé : celle d’un devis expiré revient à la story 28.
-5. **Erreur** : `QuoteNotSent`, « Ce devis n’est plus envoyé : il ne se modifie plus. Rechargez la page. ». Le libellé de `QuoteNotDraft` ne convient pas (le devis n’a jamais été un brouillon à modifier ici) ; il reste inchangé.
+5. **Erreur** : `QuoteNotSent`, partagée avec « Marquer accepté / refusé » (story 26), avec un seul libellé : « Ce devis n’est plus envoyé : rechargez la page. ». Le libellé de `QuoteNotDraft` reste inchangé.
 6. **Après « Modifier »** : le toast du prototype, puis l’écran ouvre le brouillon copié, que l’imprimeur vient modifier (le prototype restait sur l’original ; ouvrir la copie évite un clic, le lien de la note y mène aussi).
 7. **Note** : un `output` en bordure pointillée `status-cancelled`, comme le badge annulé du prototype, au-dessus des avertissements de stock ; le numéro est un lien vers la copie.
-8. **e2e** : `saveSender` passe de `quotes-send.spec.ts` au module partagé `e2e/sent-quotes.ts`, avec `sendDraftQuote`. Celui-ci garde l’adresse d’envoi des réglages et n’en enregistre une que s’il n’y en a aucune : les réglages sont une seule ligne, et changer l’adresse pendant que `quotes-send.spec.ts` tourne en parallèle ferait échouer sa vérification de l’expéditeur.
+8. **e2e** : `ensureSender` dans `e2e/quotes.ts`, à côté de `saveSender` et `sendDraftQuote` (story 26). Il garde l’adresse d’envoi des réglages et n’en enregistre une que s’il n’y en a aucune : les réglages sont une seule ligne, et changer l’adresse pendant que `quotes-send.spec.ts` tourne en parallèle ferait échouer sa vérification de l’expéditeur.

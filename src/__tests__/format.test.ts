@@ -12,6 +12,7 @@ import {
   formatKwhPrice,
   formatLayerHeight,
   formatMinutes,
+  formatMonth,
   formatPercent,
   formatPlates,
   formatPrintSettings,
@@ -273,5 +274,13 @@ describe("formatPlates", () => {
     expect(formatPlates(1, 73)).toBe("1 plateau de 1 h 13")
     expect(formatPlates(3, 120)).toBe("3 plateaux de 2 h")
     expect(formatPlates(2, 36)).toBe("2 plateaux de 36 min")
+  })
+})
+
+describe("months", () => {
+  it("names the month of a calendar month, in French", () => {
+    expect(formatMonth("2026-12")).toBe("décembre")
+    expect(formatMonth("2027-01")).toBe("janvier")
+    expect(formatMonth("2027-08")).toBe("août")
   })
 })

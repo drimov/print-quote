@@ -16,6 +16,7 @@ import {
   formatDay,
   formatGrams,
   formatMinutes,
+  formatMonth,
   formatPercent,
   formatPlates,
   formatRate,
@@ -45,6 +46,7 @@ import {
 import type { QuotePdf } from "@/services/quote-pdf.service"
 import type {
   QuoteChoices,
+  QuoteDecision,
   QuoteView,
   StockShortage
 } from "@/services/quotes.service"
@@ -56,6 +58,8 @@ type Action = {
   label: string
   variant: "default" | "outline" | "ghost"
   dialog?: DialogName
+  // The answer of the client it marks.
+  decision?: QuoteDecision
   // Modifies the sent quote into a new draft.
   revise?: true
 }
@@ -66,6 +70,13 @@ export type ReviseQuote = (
   number: string
 ) => Promise<Result<string, keyof typeof labels.errors>>
 
+// Marks a sent quote accepted or declined (decideQuoteFn): the month of the
+// decision ("2026-12"), or the tag of its error.
+export type DecideQuote = (
+  number: string,
+  decision: QuoteDecision
+) => Promise<Result<{ month: string }, keyof typeof labels.errors>>
+
 // The actions of each status; recording a print comes with story 31.
 const actionsByStatus: Record<QuoteView["status"], Action[]> = {
   draft: [
@@ -73,8 +84,8 @@ const actionsByStatus: Record<QuoteView["status"], Action[]> = {
     { label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }
   ],
   sent: [
-    { label: "Marquer accepté", variant: "default" },
-    { label: "Marquer refusé", variant: "outline" },
+    { label: "Marquer accepté", variant: "default", decision: "accepted" },
+    { label: "Marquer refusé", variant: "outline", decision: "declined" },
     { label: "Modifier", variant: "ghost", revise: true },
     { label: "Renvoyer par email", variant: "ghost", dialog: "email" }
   ],
@@ -100,6 +111,16 @@ function shortageText({
   return `Stock ${of}${spoolName} insuffisant : ${formatGrams(neededGrams)} nécessaires, ${formatGrams(remainingGrams)} en bobine.`
 }
 
+// The toast of a decision (prototype): "D-20261209-01 accepté : il compte
+// dans le chiffre d’affaires de décembre.", "d’" before a vowel (avril, août,
+// octobre); "D-20261209-01 refusé."
+function decisionText(number: string, decision: QuoteDecision, month: string) {
+  if (decision === "declined") return `${number} refusé.`
+  const name = formatMonth(month)
+  const of = /^[aeiou]/.test(name) ? "d’" : "de "
+  return `${number} accepté : il compte dans le chiffre d’affaires ${of}${name}.`
+}
+
 export function QuoteDetailScreen({
   quote,
   selectedLineId,
@@ -110,6 +131,7 @@ export function QuoteDetailScreen({
   editQuoteLine,
   setLineMinutes,
   sendQuote,
+  decideQuote,
   reviseQuote
 }: {
   quote: QuoteView
@@ -123,10 +145,11 @@ export function QuoteDetailScreen({
   editQuoteLine: EditQuoteLine
   setLineMinutes: SetLineMinutes
   sendQuote: SendQuote
+  decideQuote: DecideQuote
   reviseQuote: ReviseQuote
 }) {
-  const router = useRouter()
   const currency = useCurrency()
+  const router = useRouter()
   const money = (cents: number) => formatCents(cents, currency)
   const [selected, setSelected] = useState(selectedLineId)
   // The address leads: when ?line= changes (browser back and forward), the
@@ -137,15 +160,33 @@ export function QuoteDetailScreen({
     setSelected(selectedLineId)
   }
   const [dialog, setDialog] = useState<DialogName | null>(null)
-  const [revising, setRevising] = useState(false)
   const line =
     quote.lines.find((each) => each.id === selected) ?? quote.lines[0]
   const status = labels.status[quote.status]
   const close = () => setDialog(null)
+  // An answer being marked, or the quote being modified.
+  const [running, setRunning] = useState(false)
+
+  async function decide(decision: QuoteDecision) {
+    setRunning(true)
+    try {
+      const decided = await decideQuote(quote.quoteNumber, decision)
+      if (decided.ok)
+        toast.success(
+          decisionText(quote.quoteNumber, decision, decided.value.month)
+        )
+      else toast.error(labels.errors[decided.error])
+      await router.invalidate()
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setRunning(false)
+    }
+  }
 
   // « Modifier » on a sent quote: it is cancelled, and its draft copy opens.
   async function revise() {
-    setRevising(true)
+    setRunning(true)
     try {
       const revised = await reviseQuote(quote.quoteNumber)
       if (revised.ok) {
@@ -161,12 +202,15 @@ export function QuoteDetailScreen({
     } catch {
       toast.error(unexpectedError)
     } finally {
-      setRevising(false)
+      setRunning(false)
     }
   }
 
-  const onAction = (action: Action) => {
+  // Opens the dialog of an action, marks the answer of the client, or
+  // modifies the sent quote.
+  const runAction = (action: Action) => {
     if (action.dialog) setDialog(action.dialog)
+    else if (action.decision) void decide(action.decision)
     else if (action.revise) void revise()
   }
   const primaryAction = actionsByStatus[quote.status][0]
@@ -405,8 +449,8 @@ export function QuoteDetailScreen({
             <ActionButton
               key={action.label}
               action={action}
-              onAction={onAction}
-              disabled={revising}
+              onRun={runAction}
+              disabled={running}
             />
           ))}
         </aside>
@@ -437,8 +481,8 @@ export function QuoteDetailScreen({
           <div className="flex min-w-0 justify-center">
             <ActionButton
               action={primaryAction}
-              onAction={onAction}
-              disabled={revising}
+              onRun={runAction}
+              disabled={running}
               className="w-full md:max-w-70"
             />
           </div>
@@ -466,12 +510,12 @@ export function QuoteDetailScreen({
 // One status action; the summary column and the bottom bar share it.
 function ActionButton({
   action,
-  onAction,
+  onRun,
   disabled,
   className
 }: {
   action: Action
-  onAction: (action: Action) => void
+  onRun: (action: Action) => void
   disabled: boolean
   className?: string
 }) {
@@ -484,8 +528,10 @@ function ActionButton({
         action.variant === "outline" && "bg-card",
         className
       )}
-      disabled={disabled}
-      onClick={() => onAction(action)}
+      disabled={
+        disabled && (action.decision !== undefined || action.revise === true)
+      }
+      onClick={() => onRun(action)}
     >
       {action.label}
     </Button>
