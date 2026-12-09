@@ -35,8 +35,20 @@ export default defineConfig({
     },
     {
       name: "chromium",
-      testIgnore: ["**/production.spec.ts", "**/clients.spec.ts"],
+      testIgnore: [
+        "**/production.spec.ts",
+        "**/clients.spec.ts",
+        "**/dashboard.spec.ts"
+      ],
       dependencies: ["empty-tables"],
+      use: { ...devices["Desktop Chrome"] }
+    },
+    {
+      // The revenue of the month moves with every quote accepted by the other
+      // specs: the dashboard is checked once they are done.
+      name: "dashboard",
+      testMatch: "**/dashboard.spec.ts",
+      dependencies: ["chromium"],
       use: { ...devices["Desktop Chrome"] }
     },
     {
