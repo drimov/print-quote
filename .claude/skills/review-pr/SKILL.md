@@ -32,13 +32,14 @@ Argument: the PR number ($ARGUMENTS).
 
 ## 5. After a merge into dev
 
-- The merged PR had minor findings: open one `review` issue listing them all as checkboxes (`create-issue` skill, "Minor findings of #<PR>"), fixed by the `fix-issue` task. Not when the merged PR closes a "Minor findings of #<PR>" issue (`Closes #N` in its body): its own minor findings stay listed in its comment.
+- The merged PR had minor findings: open one `review` issue listing them all as checkboxes (`create-issue` skill, "Minor findings of #<PR>"), fixed by the `fix-issue` task. Not when an issue with that title already exists, open or closed (`gh issue list --state all`); not when the merged PR closes a "Minor findings of #<PR>" issue (`Closes #N` in its body): its own minor findings stay listed in its comment.
 
 Then, for each open PR to `dev` in conflict (read `mergeable` from `gh api`; if it is null, wait a minute and read again):
 
 - a Dependabot PR whose commits are all Dependabot's: comment `@dependabot rebase`;
+- its changes are already in `dev`: say so on the PR and propose closing it;
 - any other PR: merge `dev` into its branch, resolve a `pnpm-lock.yaml` conflict by running `pnpm install`, push;
-- a conflict outside the lockfile that needs a judgment call: comment the PR and open a `bug` issue.
+- a conflict outside the lockfile that needs a judgment call: comment the PR and open a `bug` issue, or comment the open issue that already reports this PR's conflict.
 
 ## Verify
 
