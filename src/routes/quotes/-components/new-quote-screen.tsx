@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router"
 import { Layers, TriangleAlert } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { toast } from "sonner"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,16 +19,32 @@ import {
   SelectValue
 } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
+import {
+  formatDuration,
+  formatHundredths,
+  formatLayerHeight,
+  formatPercent
+} from "@/lib/format"
 import { labels } from "@/lib/labels"
+import { unexpectedError } from "@/lib/messages"
 import { cn } from "@/lib/utils"
 import { SpoolFormDialog } from "@/routes/-components/spool-form-dialog"
 import type { Swatch } from "@/routes/-components/spool-form-dialog"
 import type {
   GcodeSpool,
   NewQuoteData,
-  NewQuoteForm,
-  SlicedFile
+  NewQuoteForm
 } from "@/routes/quotes/-components/new-quote.fixtures"
+import type { Result } from "@/services/result"
+import type {
+  PrinterChoice,
+  SlicedFileView
+} from "@/services/sliced-file.service"
+import { gcodeField, isGcodeTooLarge } from "@/services/sliced-file.validator"
+
+export type ImportGcode = (
+  form: FormData
+) => Promise<Result<SlicedFileView, keyof typeof labels.errors>>
 
 const panel = "rounded-lg border border-border bg-card"
 // Label on the left, control on the right (prototype .field).
@@ -41,78 +58,177 @@ const clientField =
 const fieldLabel = "font-normal leading-[1.45] text-muted-foreground"
 
 export function NewQuoteScreen({
-  slicedFile,
+  spool,
   form,
   swatches,
-  draftQuoteNumber
-}: NewQuoteData) {
-  const [fileRead, setFileRead] = useState(false)
+  draftQuoteNumber,
+  importGcode
+}: NewQuoteData & { importGcode: ImportGcode }) {
+  const [slicedFile, setSlicedFile] = useState<SlicedFileView | null>(null)
 
   return (
     <>
       <h1 className="text-[30px] leading-[1.45] font-bold">Nouveau devis</h1>
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-        {fileRead ? (
+        {slicedFile ? (
           <>
-            <FileSummary slicedFile={slicedFile} swatches={swatches} />
-            <QuoteForm form={form} draftQuoteNumber={draftQuoteNumber} />
+            <FileSummary
+              slicedFile={slicedFile}
+              spool={spool}
+              swatches={swatches}
+            />
+            <QuoteForm
+              form={form}
+              partName={slicedFile.partName}
+              draftQuoteNumber={draftQuoteNumber}
+            />
           </>
         ) : (
-          <div className="flex flex-col items-center gap-2.5 rounded-lg border-2 border-dashed border-input px-5 py-9 text-center">
-            <p className="font-heading text-lg font-bold">
-              Déposez le G-code exporté d’OrcaSlicer
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Un fichier par plateau. Le poids, le temps, le filament et
-              l’imprimante sont lus dans le fichier.
-            </p>
-            <Button
-              variant="outline"
-              className="h-9 bg-card px-3.5 font-semibold"
-              onClick={() => setFileRead(true)}
-            >
-              Choisir un fichier
-            </Button>
-          </div>
+          <GcodeDropZone importGcode={importGcode} onRead={setSlicedFile} />
         )}
       </div>
     </>
   )
 }
 
+// Where the G-code is chosen or dropped. A file over 50 Mo is refused before
+// sending; the server checks it again.
+function GcodeDropZone({
+  importGcode,
+  onRead
+}: {
+  importGcode: ImportGcode
+  onRead: (slicedFile: SlicedFileView) => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState(false)
+
+  async function read(file: File | undefined) {
+    if (!file) return
+    if (isGcodeTooLarge(file.size)) {
+      toast.error(labels.errors.GcodeTooLarge)
+      return
+    }
+    const form = new FormData()
+    form.set(gcodeField, file)
+    setReading(true)
+    try {
+      const result = await importGcode(form)
+      if (result.ok) onRead(result.value)
+      else toast.error(labels.errors[result.error])
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setReading(false)
+    }
+  }
+
+  return (
+    <div
+      className="flex flex-col items-center gap-2.5 rounded-lg border-2 border-dashed border-input px-5 py-9 text-center"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault()
+        void read(event.dataTransfer.files[0])
+      }}
+    >
+      <p className="font-heading text-lg font-bold">
+        Déposez le G-code exporté d’OrcaSlicer
+      </p>
+      <p className="text-sm text-muted-foreground">
+        Un fichier par plateau. Le poids, le temps, le filament et l’imprimante
+        sont lus dans le fichier.
+      </p>
+      <Input
+        ref={input}
+        type="file"
+        accept=".gcode"
+        aria-label="Fichier G-code"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ""
+          void read(file)
+        }}
+      />
+      <Button
+        variant="outline"
+        className="h-9 bg-card px-3.5 font-semibold"
+        disabled={reading}
+        onClick={() => input.current?.click()}
+      >
+        {reading ? "Lecture du fichier…" : "Choisir un fichier"}
+      </Button>
+    </div>
+  )
+}
+
+// "Oui, arborescents (auto)", "Non".
+function supportsText({ supportsEnabled, supportType }: SlicedFileView) {
+  if (!supportsEnabled) return "Non"
+  const types: Partial<Record<string, string>> = labels.supportType
+  const type = types[supportType]
+  return type ? `Oui, ${type}` : "Oui"
+}
+
 function FileSummary({
   slicedFile,
+  spool,
   swatches
 }: {
-  slicedFile: SlicedFile
+  slicedFile: SlicedFileView
+  spool: GcodeSpool
   swatches: Swatch[]
 }) {
-  const { spool } = slicedFile
   const values = [
-    ["Filament", slicedFile.filament],
-    ["Supports", slicedFile.supports],
-    ["Temps d’impression", slicedFile.printTime],
+    [
+      "Filament",
+      `${formatHundredths(slicedFile.filamentHundredthsGrams, "g")} · ${slicedFile.material}`
+    ],
+    ["Supports", supportsText(slicedFile)],
+    ["Temps d’impression", formatDuration(slicedFile.printSeconds)],
     ["Bobine", <SpoolValue key="spool" spool={spool} />],
-    ["Imprimante", slicedFile.printer],
-    ["Pièces sur le plateau", slicedFile.copiesPerPlate],
-    ["Réglages d’impression", slicedFile.printSettings]
+    [
+      "Imprimante",
+      slicedFile.printer ? (
+        slicedFile.printer.model
+      ) : (
+        <PrinterChoiceSelect key="printer" printers={slicedFile.printers} />
+      )
+    ],
+    ["Pièces sur le plateau", String(slicedFile.copies)],
+    [
+      "Réglages d’impression",
+      `${formatLayerHeight(slicedFile.layerHeightMicrons)} · ${formatPercent(slicedFile.infillPercent)} · ${slicedFile.wallLoops} parois`
+    ]
   ] as const
 
   return (
     <div className={cn(panel, "flex min-w-0 flex-col gap-2.5 p-4")}>
       <div className="flex items-center gap-3">
-        <span
-          aria-hidden
-          className="grid size-16 flex-none place-items-center rounded-lg pei-plate"
-        >
-          <Layers className="size-8.5" strokeWidth={1.6} />
-        </span>
+        {slicedFile.thumbnail ? (
+          <img
+            src={slicedFile.thumbnail}
+            alt={`Miniature de ${slicedFile.fileName}`}
+            className="size-16 flex-none rounded-lg object-contain pei-plate"
+          />
+        ) : (
+          <span
+            aria-hidden
+            className="grid size-16 flex-none place-items-center rounded-lg pei-plate"
+          >
+            <Layers className="size-8.5" strokeWidth={1.6} />
+          </span>
+        )}
         <div className="min-w-0">
           <p className="font-bold [overflow-wrap:anywhere]">
             {slicedFile.fileName}
           </p>
           <p className="text-[13px] text-muted-foreground">
-            {slicedFile.slicer}
+            {slicedFile.thumbnail
+              ? `${slicedFile.slicer}, miniature lue`
+              : slicedFile.slicer}
           </p>
         </div>
       </div>
@@ -133,15 +249,48 @@ function FileSummary({
           ))}
         </TableBody>
       </Table>
+      {slicedFile.printer ? null : (
+        <p className="text-[13px] text-muted-foreground">
+          {slicedFile.printerModel === ""
+            ? "Imprimante non indiquée dans le G-code. Choisissez l’imprimante."
+            : `Modèle du G-code : ${slicedFile.printerModel}, non reconnu. Choisissez l’imprimante.`}
+        </p>
+      )}
       {spool.status === "unknown" ? (
         <UnknownSpool spool={spool} swatches={swatches} />
-      ) : (
+      ) : slicedFile.printer ? (
         <p className="text-[13px] text-muted-foreground">
           Bobine et imprimante reconnues d’après le G-code (matériau, marque,
           couleur ; modèle).
         </p>
-      )}
+      ) : null}
     </div>
+  )
+}
+
+// The printer to choose when its model is not recognized. The choice belongs to
+// the quote line (story 15): it stays on the screen.
+function PrinterChoiceSelect({ printers }: { printers: PrinterChoice[] }) {
+  const items = printers.map((printer) => ({
+    value: String(printer.id),
+    label: printer.model
+  }))
+  return (
+    <Select items={items}>
+      <SelectTrigger
+        aria-label="Imprimante"
+        className="ml-auto w-full max-w-56 min-w-0 bg-card"
+      >
+        <SelectValue placeholder="Choisir" />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -237,11 +386,15 @@ function SpoolDot({ color, className }: { color: string; className?: string }) {
   )
 }
 
+// The quote form, on fixtures until story 15, except the designation: the part
+// name read in the G-code.
 function QuoteForm({
   form,
+  partName,
   draftQuoteNumber
 }: {
   form: NewQuoteForm
+  partName: string
   draftQuoteNumber: string
 }) {
   const [kind, setKind] = useState<"product" | "oneOffPart">("oneOffPart")
@@ -304,11 +457,7 @@ function QuoteForm({
             <Label htmlFor="n-name" className={fieldLabel}>
               Désignation
             </Label>
-            <Input
-              id="n-name"
-              defaultValue={form.oneOffPartName}
-              maxLength={80}
-            />
+            <Input id="n-name" defaultValue={partName} maxLength={80} />
             <span className="text-xs text-muted-foreground">
               Repris du nom du fichier STL, à corriger au besoin.
             </span>

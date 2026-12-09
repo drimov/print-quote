@@ -4,9 +4,12 @@ import {
   formatBusinessDays,
   formatCents,
   formatDays,
+  formatDuration,
   formatFactor,
   formatGrams,
+  formatHundredths,
   formatKwhPrice,
+  formatLayerHeight,
   formatMinutes,
   formatPercent,
   formatRate,
@@ -164,6 +167,29 @@ describe("factors", () => {
     expect(parseFactor("x 4")).toBe(400)
     expect(parseFactor("-1")).toBe(-100)
     expect(parseFactor("1,234")).toBeUndefined()
+  })
+})
+
+describe("values read in a G-code", () => {
+  it("formats a value kept in hundredths with its two decimals", () => {
+    expect(formatHundredths(1665, "g")).toBe("16,65 g")
+    expect(formatHundredths(120000, "g")).toBe("1 200,00 g")
+    expect(formatHundredths(5, "g")).toBe("0,05 g")
+  })
+
+  it("formats a print time in hours, minutes and seconds", () => {
+    expect(formatDuration(4375)).toBe("1 h 12 min 55 s")
+    expect(formatDuration(725)).toBe("12 min 5 s")
+    expect(formatDuration(3600)).toBe("1 h")
+    expect(formatDuration(3605)).toBe("1 h 5 s")
+    expect(formatDuration(93784)).toBe("26 h 3 min 4 s")
+    expect(formatDuration(0)).toBe("0 s")
+  })
+
+  it("formats a layer height kept in micrometers", () => {
+    expect(formatLayerHeight(200)).toBe("0,20 mm")
+    expect(formatLayerHeight(80)).toBe("0,08 mm")
+    expect(formatLayerHeight(75)).toBe("0,075 mm")
   })
 })
 

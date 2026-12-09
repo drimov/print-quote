@@ -21,7 +21,18 @@ export const labels = {
     MissingLifetime:
       "La durée de vie de l'imprimante est nulle : renseignez-la pour calculer l'amortissement.",
     MissingWearPartLifetime:
-      "Une pièce d'usure n'a pas de durée de vie : renseignez-la pour calculer l'usure horaire."
+      "Une pièce d'usure n'a pas de durée de vie : renseignez-la pour calculer l'usure horaire.",
+    GcodeTooLarge:
+      "Ce fichier dépasse 50 Mo : importez un G-code de 50 Mo au plus.",
+    UnreadableGcode:
+      "Ce fichier n’est pas un G-code d’OrcaSlicer lisible : exportez-le à nouveau depuis OrcaSlicer."
+  },
+  // Support types of OrcaSlicer (support_type), shown after « Oui, ».
+  supportType: {
+    "normal(auto)": "normaux (auto)",
+    "normal(manual)": "normaux (manuels)",
+    "tree(auto)": "arborescents (auto)",
+    "tree(manual)": "arborescents (manuels)"
   },
   // Shown as a badge and as a toast in the design-system demo page.
   success: "Succès"

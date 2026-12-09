@@ -12,6 +12,26 @@ describe("labels", () => {
     }
   })
 
+  it("has a label for each error of a G-code import", () => {
+    const errors: Record<string, string> = labels.errors
+    expect(errors["GcodeTooLarge"]).toBe(
+      "Ce fichier dépasse 50 Mo : importez un G-code de 50 Mo au plus."
+    )
+    expect(errors["UnreadableGcode"]).toBe(
+      "Ce fichier n’est pas un G-code d’OrcaSlicer lisible : exportez-le à nouveau depuis OrcaSlicer."
+    )
+  })
+
+  it("has a label for each support type of OrcaSlicer", () => {
+    const supportTypes: Record<string, string> = labels.supportType
+    expect(supportTypes).toEqual({
+      "normal(auto)": "normaux (auto)",
+      "normal(manual)": "normaux (manuels)",
+      "tree(auto)": "arborescents (auto)",
+      "tree(manual)": "arborescents (manuels)"
+    })
+  })
+
   it("has a single success label shared by badge and toast", () => {
     expect(labels.success).toBe("Succès")
   })
