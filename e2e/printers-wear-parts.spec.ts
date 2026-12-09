@@ -48,7 +48,7 @@ test("a part with 444 h done out of 480 h shows its usage and an end-of-life ale
   const form = page.getByRole("dialog")
   await form.getByLabel("Pièce").fill("Buse acier trempé")
   await form.getByLabel("Prix", { exact: true }).fill("25")
-  await form.getByLabel("Durée de vie").fill("480 h")
+  await form.getByLabel("Durée de vie", { exact: true }).fill("480 h")
   await form.getByLabel("Heures déjà faites").fill("444 h")
   await form.getByRole("button", { name: "Enregistrer" }).click()
 

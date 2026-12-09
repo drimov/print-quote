@@ -46,7 +46,8 @@ const implementations = [
   {
     name: "real",
     repository: Real,
-    reset: () => db.execute(sql`truncate table spools restart identity`)
+    reset: () =>
+      db.execute(sql`truncate table weighings, spools restart identity`)
   },
   {
     name: "fake",
@@ -77,6 +78,56 @@ describe.each(implementations)(
       const second = await run(repository.insertSpool(pla))
       expect(second.id).toBeGreaterThan(first.id)
       expect(await run(repository.listSpools)).toEqual([first, second])
+    })
+
+    it("has no weighing before the first one is made", async () => {
+      expect(await run(repository.listLastWeighings)).toEqual([])
+    })
+
+    it("returns the added weighing with its id and time", async () => {
+      const spool = await run(repository.insertSpool(petg))
+      const weighing = {
+        spoolId: spool.id,
+        weighedGrams: 620,
+        emptySpoolGrams: 210
+      }
+      const added = await run(repository.insertWeighing(weighing))
+      expect(added).toEqual({
+        id: expect.any(Number),
+        ...weighing,
+        weighedAt: expect.any(Date)
+      })
+    })
+
+    it("lists the last weighing of each weighed spool, by spool", async () => {
+      const a = await run(repository.insertSpool(petg))
+      const b = await run(repository.insertSpool(pla))
+      await run(repository.insertSpool({ ...pla, colorName: "noir" }))
+      await run(
+        repository.insertWeighing({
+          spoolId: a.id,
+          weighedGrams: 900,
+          emptySpoolGrams: 210
+        })
+      )
+      const lastOfB = await run(
+        repository.insertWeighing({
+          spoolId: b.id,
+          weighedGrams: 700,
+          emptySpoolGrams: 180
+        })
+      )
+      const lastOfA = await run(
+        repository.insertWeighing({
+          spoolId: a.id,
+          weighedGrams: 620,
+          emptySpoolGrams: 200
+        })
+      )
+      expect(await run(repository.listLastWeighings)).toEqual([
+        lastOfA,
+        lastOfB
+      ])
     })
   }
 )

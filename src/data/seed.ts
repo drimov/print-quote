@@ -4,17 +4,18 @@ import { clientsSeed } from "./clients.seed.ts"
 import { openDatabase } from "./database.ts"
 import { printersSeed, wearPartsSeed } from "./printers.seed.ts"
 import { clients, printers, settings, spools, wearParts } from "./schema.ts"
-import { fixedCostsSeed } from "./settings.seed.ts"
+import { fixedCostsSeed, productionCostsSeed } from "./settings.seed.ts"
 import { spoolsSeed } from "./spool.seed.ts"
 
 const url = process.env.DATABASE_URL
 if (!url) throw new Error("DATABASE_URL is required")
 
+const settingsSeed = { ...fixedCostsSeed, ...productionCostsSeed }
 const db = openDatabase(url)
 await db
   .insert(settings)
-  .values({ id: 1, ...fixedCostsSeed })
-  .onConflictDoUpdate({ target: settings.id, set: fixedCostsSeed })
+  .values({ id: 1, ...settingsSeed })
+  .onConflictDoUpdate({ target: settings.id, set: settingsSeed })
 // The clients only into an empty table: a second run adds no duplicate.
 if ((await db.$count(clients)) === 0)
   await db.insert(clients).values(clientsSeed)

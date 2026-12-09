@@ -16,8 +16,22 @@ export function fakeClientRows() {
 }
 
 export const listClients: typeof Real.listClients = Effect.sync(() =>
-  fakeClientRows()
+  fakeClientRows().filter((row) => row.archivedAt === null)
 )
+
+export const listArchivedClients: typeof Real.listArchivedClients = Effect.sync(
+  () =>
+    fakeClientRows()
+      .flatMap((row) =>
+        row.archivedAt ? [{ ...row, archivedAt: row.archivedAt }] : []
+      )
+      .sort(
+        (a, b) => b.archivedAt.getTime() - a.archivedAt.getTime() || b.id - a.id
+      )
+)
+
+export const getClient: typeof Real.getClient = (id) =>
+  Effect.sync(() => fakeClientRows().find((row) => row.id === id))
 
 export const addClient: typeof Real.addClient = (client) =>
   Effect.sync(() => {
@@ -28,7 +42,29 @@ export const addClient: typeof Real.addClient = (client) =>
       contactLastName: client.contactLastName ?? null,
       contactFirstName: client.contactFirstName ?? null,
       email: client.email,
-      address: client.address ?? null
+      address: client.address ?? null,
+      archivedAt: client.archivedAt ?? null
     })
     return lastId
   })
+
+function change(id: number, changes: Partial<Real.Client>) {
+  rows = rows.map((row) => (row.id === id ? { ...row, ...changes } : row))
+}
+
+export const updateClient: typeof Real.updateClient = (id, fields) =>
+  Effect.sync(() =>
+    change(id, {
+      company: fields.company ?? null,
+      contactLastName: fields.contactLastName ?? null,
+      contactFirstName: fields.contactFirstName ?? null,
+      email: fields.email,
+      address: fields.address ?? null
+    })
+  )
+
+export const archiveClient: typeof Real.archiveClient = (id, at) =>
+  Effect.sync(() => change(id, { archivedAt: at }))
+
+export const restoreClient: typeof Real.restoreClient = (id) =>
+  Effect.sync(() => change(id, { archivedAt: null }))

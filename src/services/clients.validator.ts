@@ -1,5 +1,5 @@
 import { createInsertSchema } from "drizzle-orm/effect-schema"
-import { Schema } from "effect"
+import { Option, Schema, Struct } from "effect"
 
 import { clients } from "@/data/schema"
 
@@ -21,7 +21,8 @@ const contactName = (label: string) => (schema: Schema.String) =>
 
 // A new client, from its table (INTENT.md, Client): company up to 100
 // characters, contact names of 2 to 20, a required email in the email format,
-// and at least the company or the contact's last name.
+// and at least the company or the contact's last name. The archiving time is
+// left out: no form archives a client.
 export const newClientSchema = createInsertSchema(clients, {
   company: (schema) =>
     schema.check(
@@ -50,20 +51,47 @@ export const newClientSchema = createInsertSchema(clients, {
         message: `L’adresse fait ${addressMaxLength} caractères au plus.`
       })
     )
-}).check(
-  Schema.makeFilter((client) =>
-    client.company || client.contactLastName
-      ? undefined
-      : {
-          path: ["company"],
-          issue: "Renseignez la société ou le nom du contact."
-        }
+})
+  .mapFields(Struct.omit(["archivedAt"]))
+  .check(
+    Schema.makeFilter((client) =>
+      client.company || client.contactLastName
+        ? undefined
+        : {
+            path: ["company"],
+            issue: "Renseignez la société ou le nom du contact."
+          }
+    )
   )
-)
 
 export type NewClientFields = typeof newClientSchema.Type
 
 export const newClientValidator = Schema.toStandardSchemaV1(newClientSchema)
+
+// A client id: a whole number of the integer column (1 to 2 147 483 647).
+const clientIdChecks = [
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: 2_147_483_647 })
+] as const
+export const clientIdSchema = Schema.Number.check(...clientIdChecks)
+
+export const clientIdValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({ id: clientIdSchema })
+)
+
+// An edited client: its id and the fields of the client form.
+export const updateClientValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({ id: clientIdSchema, client: newClientSchema })
+)
+
+const decodeClientIdParam = Schema.decodeUnknownOption(
+  Schema.NumberFromString.check(...clientIdChecks)
+)
+
+// The client id of a URL parameter; undefined when it is not one.
+export function parseClientId(param: string): number | undefined {
+  return Option.getOrUndefined(decodeClientIdParam(param))
+}
 
 export type CheckResult<A> =
   | { ok: true; value: A }

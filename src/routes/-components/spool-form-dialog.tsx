@@ -17,6 +17,7 @@ import {
   checkSpool,
   defaultAlertThresholdGrams,
   defaultNetWeightGrams,
+  paletteColorName,
   type SpoolFields
 } from "@/services/spool.validator"
 
@@ -100,9 +101,7 @@ function readForm(form: FormData, color: string, picked: Swatch | undefined) {
   const input = {
     material: text(fieldIds.material),
     brand: text(fieldIds.brand),
-    colorName: picked
-      ? picked.label.toLocaleLowerCase("fr-FR")
-      : text(colorNameId),
+    colorName: picked ? paletteColorName(picked.label) : text(colorNameId),
     color,
     ...(netWeightGrams === undefined ? {} : { netWeightGrams }),
     purchasePriceCents,

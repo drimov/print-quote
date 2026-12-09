@@ -1,11 +1,23 @@
 import { Option } from "effect"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
+import {
+  electricityExample,
+  failureRatesExample,
+  laborRatesExample,
+  wearFactorsExample
+} from "@/data/__tests__/settings-fixtures"
 import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
   fixedCostPerHourCents,
   getFixedCosts,
-  saveFixedCosts
+  getProductionCosts,
+  saveElectricity,
+  saveFailureRates,
+  saveFixedCosts,
+  saveLaborRates,
+  savePrintTimeRounding,
+  saveWearFactors
 } from "@/services/settings.service"
 
 vi.mock(
@@ -56,6 +68,56 @@ describe("settings service", () => {
       values: example,
       totalCents: 28050,
       perHourCents: 140
+    })
+  })
+})
+
+describe("production costs", () => {
+  it("has empty groups, factors of 1 and the exact time before any save", async () => {
+    expect(await run(getProductionCosts)).toEqual({
+      laborRates: null,
+      electricity: null,
+      failureRates: null,
+      wearFactors: {
+        wearFactorNormalHundredths: 100,
+        wearFactorTpuHundredths: 100,
+        wearFactorAbrasiveHundredths: 100,
+        wearFactorGlowHundredths: 100
+      },
+      roundPrintTimeUp: false
+    })
+  })
+
+  it("gives a factor of 1 to a material without a factor entered", async () => {
+    resetSettingsFake({ wearFactorAbrasiveHundredths: 500 })
+    expect((await run(getProductionCosts)).wearFactors).toEqual({
+      wearFactorNormalHundredths: 100,
+      wearFactorTpuHundredths: 100,
+      wearFactorAbrasiveHundredths: 500,
+      wearFactorGlowHundredths: 100
+    })
+  })
+
+  it("treats a group with a missing value as not saved", async () => {
+    resetSettingsFake({
+      ...electricityExample,
+      consumablesCentsPerHour: null
+    })
+    expect((await run(getProductionCosts)).electricity).toBeNull()
+  })
+
+  it("returns every saved group", async () => {
+    await run(saveLaborRates(laborRatesExample))
+    await run(saveElectricity(electricityExample))
+    await run(saveFailureRates(failureRatesExample))
+    await run(saveWearFactors(wearFactorsExample))
+    await run(savePrintTimeRounding({ roundPrintTimeUp: true }))
+    expect(await run(getProductionCosts)).toEqual({
+      laborRates: laborRatesExample,
+      electricity: electricityExample,
+      failureRates: failureRatesExample,
+      wearFactors: wearFactorsExample,
+      roundPrintTimeUp: true
     })
   })
 })

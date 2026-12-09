@@ -1,8 +1,17 @@
 import { Option } from "effect"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
-import { fakeSpoolRows, resetSpoolsFake } from "@/data/spool.repository.fake"
-import { addSpool, listSpools, pricePerKgCents } from "@/services/spool.service"
+import {
+  fakeSpoolRows,
+  fakeWeighingRows,
+  resetSpoolsFake
+} from "@/data/spool.repository.fake"
+import {
+  addSpool,
+  listSpools,
+  pricePerKgCents,
+  weighSpool
+} from "@/services/spool.service"
 
 vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
 
@@ -69,7 +78,8 @@ describe("listSpools", () => {
         remainingGrams: 1000,
         remainingPercent: 100,
         pricePerKgCents: 2999,
-        belowThreshold: false
+        belowThreshold: false,
+        emptySpoolGrams: null
       }
     ])
   })
@@ -101,5 +111,81 @@ describe("listSpools", () => {
     resetSpoolsFake([{ id: 7, ...petg, netWeightGrams: 0 }])
     const [spool] = await run(listSpools)
     expect(spool).toMatchObject({ pricePerKgCents: null, remainingPercent: 0 })
+  })
+})
+
+describe("weighSpool", () => {
+  it("keeps the weighing of the spool, with its empty spool weight", async () => {
+    await run(addSpool(petg))
+    await run(
+      weighSpool({ spoolId: 1, weighedGrams: 620, emptySpoolGrams: 210 })
+    )
+    expect(fakeWeighingRows()).toEqual([
+      {
+        id: 1,
+        spoolId: 1,
+        weighedGrams: 620,
+        emptySpoolGrams: 210,
+        weighedAt: expect.any(Date)
+      }
+    ])
+  })
+})
+
+describe("listSpools after a weighing", () => {
+  it("leaves 410 g after weighing 620 g with an empty spool of 210 g", async () => {
+    await run(addSpool(petg))
+    await run(
+      weighSpool({ spoolId: 1, weighedGrams: 620, emptySpoolGrams: 210 })
+    )
+    const [spool] = await run(listSpools)
+    expect(spool).toMatchObject({
+      remainingGrams: 410,
+      remainingPercent: 41,
+      belowThreshold: false
+    })
+  })
+
+  it("asks the empty spool weight before the first weighing of a spool", async () => {
+    await run(addSpool(petg))
+    await run(addSpool({ ...petg, material: "PLA" }))
+    await run(
+      weighSpool({ spoolId: 1, weighedGrams: 620, emptySpoolGrams: 210 })
+    )
+    const spools = await run(listSpools)
+    expect(spools.map((spool) => [spool.id, spool.emptySpoolGrams])).toEqual([
+      [1, 210],
+      [2, null]
+    ])
+  })
+
+  it("takes the last weighing of the spool and keeps its empty spool weight", async () => {
+    await run(addSpool(petg))
+    await run(
+      weighSpool({ spoolId: 1, weighedGrams: 800, emptySpoolGrams: 210 })
+    )
+    await run(
+      weighSpool({ spoolId: 1, weighedGrams: 620, emptySpoolGrams: 200 })
+    )
+    const [spool] = await run(listSpools)
+    expect(spool).toMatchObject({ remainingGrams: 420, emptySpoolGrams: 200 })
+  })
+
+  it("flags a spool under its alert threshold after a weighing", async () => {
+    await run(addSpool(petg))
+    await run(
+      weighSpool({ spoolId: 1, weighedGrams: 300, emptySpoolGrams: 210 })
+    )
+    const [spool] = await run(listSpools)
+    expect(spool).toMatchObject({ remainingGrams: 90, belowThreshold: true })
+  })
+
+  it("keeps a remaining weight above the net weight, its share capped at 100 %", async () => {
+    await run(addSpool(petg))
+    await run(
+      weighSpool({ spoolId: 1, weighedGrams: 1300, emptySpoolGrams: 210 })
+    )
+    const [spool] = await run(listSpools)
+    expect(spool).toMatchObject({ remainingGrams: 1090, remainingPercent: 100 })
   })
 })

@@ -13,7 +13,7 @@ test("an added printer shows in the list with its hourly depreciation", async ({
   const form = page.getByRole("dialog")
   await form.getByLabel("Modèle").fill("Voron 2.4 350 e2e")
   await form.getByLabel("Prix d’achat").fill("1 650")
-  await form.getByLabel("Durée de vie").fill("8 000 h")
+  await form.getByLabel("Durée de vie", { exact: true }).fill("8 000 h")
   await form.getByLabel("Puissance moyenne").fill("180 W")
   await form.getByLabel("Améliorations").fill("250")
   await form.getByLabel("Valeur de revente").fill("400")
