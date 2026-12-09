@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { checkPrint, recordPrintValidator } from "@/services/prints.validator"
+import {
+  checkPrint,
+  deletePrintValidator,
+  recordPrintValidator
+} from "@/services/prints.validator"
 
 const valid = {
   quoteLineId: 1,
@@ -73,5 +77,26 @@ describe("recordPrintValidator", () => {
   it("refuses a quote number of more than 20 characters", () => {
     const result = validate({ number: "D".repeat(21), ...valid })
     expect("issues" in result && result.issues?.length).toBeTruthy()
+  })
+})
+
+describe("deletePrintValidator", () => {
+  const validate = (input: unknown) =>
+    deletePrintValidator["~standard"].validate(input)
+  const refused = (input: unknown) => {
+    const result = validate(input)
+    return "issues" in result && Boolean(result.issues?.length)
+  }
+
+  it("takes the quote number and the id of the print", () => {
+    expect(validate({ number: "D-20261209-01", printId: 3 })).toEqual({
+      value: { number: "D-20261209-01", printId: 3 }
+    })
+  })
+
+  it("refuses a print id that is not an id, or a quote number of more than 20 characters", () => {
+    expect(refused({ number: "D-20261209-01", printId: 0 })).toBe(true)
+    expect(refused({ number: "D-20261209-01", printId: 1.5 })).toBe(true)
+    expect(refused({ number: "D".repeat(21), printId: 3 })).toBe(true)
   })
 })

@@ -15,7 +15,11 @@ export type NewWearPart = Omit<WearPart, "id">
 export type WearPartFields = Omit<NewWearPart, "printerId">
 
 export type WearPartReplacement = typeof wearPartReplacements.$inferSelect
-export type NewWearPartReplacement = Omit<WearPartReplacement, "id">
+// A replacement to add: its moment defaults to now.
+export type NewWearPartReplacement = Omit<
+  typeof wearPartReplacements.$inferInsert,
+  "id"
+>
 // What the printer notes: the day and the price paid.
 export type ReplacementFields = Pick<
   WearPartReplacement,

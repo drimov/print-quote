@@ -28,6 +28,7 @@ import { useCurrency } from "@/routes/-components/currency"
 import {
   PrintDialog,
   RecordedPrints,
+  type DeletePrint,
   type RecordPrint
 } from "@/routes/quotes/-components/print-dialog"
 import {
@@ -160,6 +161,7 @@ export function QuoteDetailScreen({
   deleteQuote,
   prints,
   recordPrint,
+  deletePrint,
   recalculateQuote
 }: {
   quote: QuoteView
@@ -180,6 +182,8 @@ export function QuoteDetailScreen({
   // The prints of the quote and what its print dialog offers (story 31).
   prints?: QuotePrints
   recordPrint?: RecordPrint
+  // Deletes a print recorded by mistake (story 32).
+  deletePrint?: DeletePrint
 }) {
   const currency = useCurrency()
   const router = useRouter()
@@ -544,7 +548,13 @@ export function QuoteDetailScreen({
               disabled={running}
             />
           ))}
-          {prints ? <RecordedPrints prints={prints.prints} /> : null}
+          {prints ? (
+            <RecordedPrints
+              quoteNumber={quote.quoteNumber}
+              prints={prints.prints}
+              deletePrint={deletePrint}
+            />
+          ) : null}
         </aside>
       </div>
 

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7c285839-683c-467b-b7da-77f7d038074f",
+  "prevIds": [
+    "f5c795cc-e2bf-4bf9-bf17-06e73d0057ad"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "wear_part_replacements",
+        "recordedAt"
+      ],
+      "writes": [
+        "s|col|public.wear_part_replacements.recordedAt",
+        "n|col|public.wear_part_replacements.recordedAt",
+        "e|col|public.wear_part_replacements.recordedAt"
+      ],
+      "reads": [
+        "n|tbl|public.wear_part_replacements",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_part_replacements",
+        "name": "recordedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

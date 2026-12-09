@@ -164,7 +164,7 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   await db.execute(
-    sql`truncate table prints, quote_lines, quotes, quote_day_counters, wear_parts, printers, weighings, spools, sliced_files, clients restart identity cascade`
+    sql`truncate table prints, quote_lines, quotes, quote_day_counters, wear_part_replacements, wear_parts, printers, weighings, spools, sliced_files, clients restart identity cascade`
   )
   await db.$client.end()
 })
@@ -176,7 +176,9 @@ const implementations = [
     printers: PrintersReal,
     spools: SpoolReal,
     reset: async () => {
-      await db.execute(sql`truncate table prints restart identity`)
+      await db.execute(
+        sql`truncate table prints, wear_part_replacements restart identity`
+      )
       await db
         .update(wearParts)
         .set({ usedMinutes: nozzle.usedMinutes })
@@ -341,6 +343,157 @@ describe.each(implementations)(
           recordedAt: new Date("2026-12-11T10:00:00Z")
         }
       ])
+    })
+
+    describe("deletePrint", () => {
+      const replacements = async () =>
+        (await run(printerRepository.listWearPartReplacements)).map(
+          (replacement) => [replacement.replacedOn, replacement.usedMinutes]
+        )
+
+      it("removes the print and gives it back", async () => {
+        const kept = await run(repository.addPrint(print(), ids.printers[0]))
+        const added = await run(
+          repository.addPrint(print({ grams: 40 }), ids.printers[0])
+        )
+
+        expect(
+          await run(repository.deletePrint(added.id, ids.printers[0]))
+        ).toEqual(added)
+        expect(await run(repository.listLinePrints(ids.lines))).toEqual([kept])
+        expect(await run(spoolRepository.listPrintedWeights)).toEqual([
+          {
+            spoolId: kept.spoolId,
+            grams: kept.grams,
+            recordedAt: kept.recordedAt
+          }
+        ])
+      })
+
+      it("gives back nothing for a print that does not exist, and changes nothing", async () => {
+        const added = await run(repository.addPrint(print(), ids.printers[0]))
+
+        expect(
+          await run(repository.deletePrint(added.id + 1, ids.printers[0]))
+        ).toBe(undefined)
+        expect(await run(repository.listLinePrints(ids.lines))).toEqual([added])
+        expect(await usedMinutes(ids.printers[0])).toEqual([
+          ["Buse", 100 * 60 + 125],
+          ["Plateau PEI", 125]
+        ])
+      })
+
+      it("takes the print's minutes off every wear part of the printer, and off no other", async () => {
+        const added = await run(repository.addPrint(print(), ids.printers[0]))
+        await run(repository.addPrint(print({ minutes: 30 }), ids.printers[0]))
+        await run(repository.addPrint(print(), ids.printers[1]))
+
+        await run(repository.deletePrint(added.id, ids.printers[0]))
+
+        expect(await usedMinutes(ids.printers[0])).toEqual([
+          ["Buse", 100 * 60 + 30],
+          ["Plateau PEI", 30]
+        ])
+        expect(await usedMinutes(ids.printers[1])).toEqual([
+          ["Buse", 100 * 60 + 125]
+        ])
+      })
+
+      it("never takes a counter below 0", async () => {
+        const added = await run(repository.addPrint(print(), ids.printers[0]))
+        const [nozzlePart, bedPart] = (
+          await run(printerRepository.listWearParts)
+        ).filter((part) => part.printerId === ids.printers[0])
+        if (!nozzlePart || !bedPart) throw new Error("No wear part")
+        await run(
+          printerRepository.updateWearPart(bedPart.id, {
+            name: bed.name,
+            priceCents: bed.priceCents,
+            lifetimeMinutes: bed.lifetimeMinutes,
+            usedMinutes: 60
+          })
+        )
+
+        await run(repository.deletePrint(added.id, ids.printers[0]))
+
+        expect(await usedMinutes(ids.printers[0])).toEqual([
+          ["Buse", 100 * 60],
+          ["Plateau PEI", 0]
+        ])
+      })
+
+      // A replacement is recorded now, by the database or the fake: a print
+      // recorded an hour before or after it.
+      const hourBefore = () => new Date(Date.now() - 3600 * 1000)
+      const hourAfter = () => new Date(Date.now() + 3600 * 1000)
+
+      const printerParts = async () => {
+        const [nozzlePart, bedPart] = (
+          await run(printerRepository.listWearParts)
+        ).filter((part) => part.printerId === ids.printers[0])
+        if (!nozzlePart || !bedPart) throw new Error("No wear part")
+        return { nozzlePart, bedPart }
+      }
+
+      it("takes the minutes of a print recorded before a replacement of the same day off the counter its first later replacement kept, not off the new part", async () => {
+        const added = await run(
+          repository.addPrint(
+            print({ printedOn: "2026-12-10", recordedAt: hourBefore() }),
+            ids.printers[0]
+          )
+        )
+        const { nozzlePart } = await printerParts()
+        // The nozzle is replaced twice after the print was recorded, on the
+        // day of the print; the bed is not.
+        for (const priceCents of [1200, 1300])
+          await run(
+            printerRepository.replaceWearPart(nozzlePart.id, {
+              replacedOn: "2026-12-10",
+              priceCents
+            })
+          )
+        await run(
+          repository.addPrint(
+            print({ minutes: 30, recordedAt: hourAfter() }),
+            ids.printers[0]
+          )
+        )
+
+        await run(repository.deletePrint(added.id, ids.printers[0]))
+
+        expect(await usedMinutes(ids.printers[0])).toEqual([
+          ["Buse", 30],
+          ["Plateau PEI", 30]
+        ])
+        expect(await replacements()).toEqual([
+          ["2026-12-10", 100 * 60],
+          ["2026-12-10", 0]
+        ])
+      })
+
+      it("takes the minutes of a backdated print recorded after a replacement off the new part", async () => {
+        const { nozzlePart } = await printerParts()
+        await run(
+          printerRepository.replaceWearPart(nozzlePart.id, {
+            replacedOn: "2026-12-10",
+            priceCents: 1200
+          })
+        )
+        const added = await run(
+          repository.addPrint(
+            print({ printedOn: "2026-12-01", recordedAt: hourAfter() }),
+            ids.printers[0]
+          )
+        )
+
+        await run(repository.deletePrint(added.id, ids.printers[0]))
+
+        expect(await usedMinutes(ids.printers[0])).toEqual([
+          ["Buse", 0],
+          ["Plateau PEI", 0]
+        ])
+        expect(await replacements()).toEqual([["2026-12-10", 100 * 60]])
+      })
     })
   }
 )

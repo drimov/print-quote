@@ -27,6 +27,7 @@ import {
   QuoteField
 } from "@/routes/quotes/-components/quote-field"
 import type {
+  DeletedPrint,
   PrintRow,
   QuotePrints,
   RecordedPrint
@@ -261,10 +262,49 @@ export function PrintDialog({
   )
 }
 
-// The prints recorded on the quote, under its actions; nothing before the
-// first one.
-export function RecordedPrints({ prints }: { prints: PrintRow[] }) {
+// Deletes a print recorded by mistake (deletePrintFn): the spool and the
+// grams given back to it.
+export type DeletePrint = (
+  number: string,
+  printId: number
+) => Promise<DeletedPrint>
+
+// The toast of a deleted print (prototype): the weight given back, or the
+// last weighing the spool keeps.
+function deletedText(deleted: DeletedPrint) {
+  return deleted.returnedGrams > 0
+    ? `Impression supprimée : ${formatGrams(deleted.returnedGrams)} rendus à la bobine ${deleted.spoolName}.`
+    : `Impression supprimée : la bobine ${deleted.spoolName} garde le poids de sa dernière pesée.`
+}
+
+// The prints recorded on the quote, under its actions, each with its
+// « Supprimer » (prototype, no confirmation); nothing before the first one.
+export function RecordedPrints({
+  quoteNumber,
+  prints,
+  deletePrint
+}: {
+  quoteNumber: string
+  prints: PrintRow[]
+  deletePrint?: DeletePrint
+}) {
+  const router = useRouter()
+  const [deleting, setDeleting] = useState(false)
   if (prints.length === 0) return null
+
+  async function remove(printId: number) {
+    if (!deletePrint) return
+    setDeleting(true)
+    try {
+      toast.success(deletedText(await deletePrint(quoteNumber, printId)))
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setDeleting(false)
+    }
+    await router.invalidate()
+  }
+
   return (
     <section
       aria-labelledby="recorded-prints"
@@ -275,8 +315,22 @@ export function RecordedPrints({ prints }: { prints: PrintRow[] }) {
       </h2>
       <ul className="flex flex-col gap-1">
         {prints.map((print) => (
-          <li key={print.id} className="min-w-0 break-words">
-            {printText(print)}
+          <li
+            key={print.id}
+            className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5"
+          >
+            <span className="min-w-0 break-words">{printText(print)}</span>
+            {deletePrint ? (
+              <Button
+                variant="ghost"
+                size="xs"
+                className="px-1.5 text-[13px] text-destructive underline"
+                disabled={deleting}
+                onClick={() => void remove(print.id)}
+              >
+                Supprimer
+              </Button>
+            ) : null}
           </li>
         ))}
       </ul>

@@ -1,7 +1,14 @@
 import { createServerFn } from "@tanstack/react-start"
 
-import { getQuotePrints, recordPrint } from "@/services/prints.service"
-import { recordPrintValidator } from "@/services/prints.validator"
+import {
+  deletePrint,
+  getQuotePrints,
+  recordPrint
+} from "@/services/prints.service"
+import {
+  deletePrintValidator,
+  recordPrintValidator
+} from "@/services/prints.validator"
 import { quoteNumberValidator } from "@/services/quotes.validator"
 import { toResult } from "@/services/result"
 import { run } from "@/services/runtime"
@@ -20,3 +27,9 @@ export const recordPrintFn = createServerFn({ method: "POST" })
   .handler(({ data: { number, ...input } }) =>
     run(toResult(recordPrint(number, input)))
   )
+
+// Deletes a print recorded by mistake; gives back its spool and the grams
+// given back to it.
+export const deletePrintFn = createServerFn({ method: "POST" })
+  .validator(deletePrintValidator)
+  .handler(({ data }) => run(deletePrint(data.number, data.printId)))

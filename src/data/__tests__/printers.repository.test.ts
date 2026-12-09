@@ -168,7 +168,9 @@ describe.each(implementations)(
           wearPartId: first!.id,
           replacedOn: "2026-12-09",
           priceCents: 1200,
-          usedMinutes: nozzle.usedMinutes
+          usedMinutes: nozzle.usedMinutes,
+          // The moment it was recorded (story 32).
+          recordedAt: expect.any(Date)
         }
       ])
       expect(await run(repository.listWearParts)).toEqual([

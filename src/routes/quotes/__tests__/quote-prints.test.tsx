@@ -30,9 +30,11 @@ import {
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { formatCents } from "@/lib/format"
 import { labels } from "@/lib/labels"
+import { unexpectedError } from "@/lib/messages"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
+  deletePrint,
   getQuotePrints,
   recordPrint,
   type QuotePrints
@@ -176,6 +178,11 @@ const recordPrintFn = vi.fn((quoteNumber: string, fields: PrintFields) =>
   runResultOnFakes(atNow(recordPrint(quoteNumber, fields)))
 )
 
+// The server function that deletes a print, run on the fakes.
+const deletePrintFn = vi.fn((quoteNumber: string, printId: number) =>
+  run(deletePrint(quoteNumber, printId))
+)
+
 const renderQuote = async () =>
   renderScreen(
     <QuoteDetailScreen
@@ -193,6 +200,7 @@ const renderQuote = async () =>
       deleteQuote={vi.fn()}
       recalculateQuote={vi.fn()}
       recordPrint={recordPrintFn}
+      deletePrint={deletePrintFn}
     />
   )
 
@@ -219,6 +227,7 @@ const save = () =>
 
 beforeEach(async () => {
   recordPrintFn.mockClear()
+  deletePrintFn.mockClear()
   vi.spyOn(toast, "success").mockClear()
   vi.spyOn(toast, "error").mockClear()
   await createAcceptedQuote()
@@ -379,7 +388,10 @@ describe("QuoteDetailScreen, recorded prints", () => {
       screen.getByRole("region", { name: "Impressions enregistrées" })
     )
     expect(
-      list.getAllByRole("listitem").map((item) => item.textContent)
+      // The text of each print, before its « Supprimer ».
+      list
+        .getAllByRole("listitem")
+        .map((item) => item.firstElementChild?.textContent)
     ).toEqual([
       "10 déc. : phone-stand, 95 g de PETG, réussie",
       "11 déc. : phone-stand, 40 g d’ASA, ratée"
@@ -392,5 +404,107 @@ describe("QuoteDetailScreen, recorded prints", () => {
     expect(
       screen.queryByRole("region", { name: "Impressions enregistrées" })
     ).toBe(null)
+  })
+})
+
+describe("QuoteDetailScreen, deleting a print", () => {
+  const recordOne = (changes: Partial<PrintFields> = {}) =>
+    runResultOnFakes(
+      atNow(
+        recordPrint(number, {
+          quoteLineId: 1,
+          spoolId: 1,
+          printedOn: "2026-12-10",
+          grams: 95,
+          failed: false,
+          ...changes
+        })
+      )
+    )
+
+  const items = () =>
+    within(
+      screen.getByRole("region", { name: "Impressions enregistrées" })
+    ).getAllByRole("listitem")
+
+  const deleteButton = (index: number) => {
+    const item = items()[index]
+    if (!item) throw new Error("No print")
+    return within(item).getByRole("button", { name: "Supprimer" })
+  }
+
+  it("offers « Supprimer » on each recorded print", async () => {
+    await recordOne()
+    await recordOne({ grams: 40, failed: true, printedOn: "2026-12-11" })
+    await renderQuote()
+
+    expect(items().map((_, index) => deleteButton(index))).toHaveLength(2)
+  })
+
+  it("deletes the print and says its weight went back to the spool", async () => {
+    await recordOne()
+    await recordOne({ spoolId: 2, grams: 40, printedOn: "2026-12-11" })
+    await renderQuote()
+
+    fireEvent.click(deleteButton(1))
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Impression supprimée : 40 g rendus à la bobine ASA Polymaker noir."
+      )
+    )
+    expect(deletePrintFn).toHaveBeenCalledWith(number, 2)
+    expect(fakePrintRows().map((print) => print.id)).toEqual([1])
+  })
+
+  it("says the spool keeps the weight of its last weighing, weighed after the print", async () => {
+    await recordOne()
+    await renderQuote()
+    resetSpoolsFake(
+      [
+        {
+          id: 1,
+          material: "PETG",
+          brand: "Prusament",
+          colorName: "orange",
+          color: "#f2701d",
+          netWeightGrams: 1000,
+          purchasePriceCents: 2500,
+          alertThresholdGrams: 150,
+          densityThousandths: null,
+          archivedAt: null
+        }
+      ],
+      [
+        {
+          id: 1,
+          spoolId: 1,
+          weighedGrams: 1100,
+          emptySpoolGrams: 250,
+          weighedAt: new Date("2026-12-10T18:00:00Z")
+        }
+      ]
+    )
+
+    fireEvent.click(deleteButton(0))
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Impression supprimée : la bobine PETG Prusament orange garde le poids de sa dernière pesée."
+      )
+    )
+  })
+
+  it("shows the generic message when the deletion fails", async () => {
+    await recordOne()
+    await renderQuote()
+    deletePrintFn.mockRejectedValueOnce(new Error("Network"))
+
+    fireEvent.click(deleteButton(0))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(unexpectedError)
+    )
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })

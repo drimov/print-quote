@@ -106,7 +106,7 @@ test("a failed print counts in the workshop of the month, brings its spool under
     page.getByText(new RegExp(`^${quoteNumber} accepté`))
   ).toBeVisible()
   // 900 g of the new 1 000 g spool: 100 g left, under its 150 g threshold.
-  await recordQuotePrint(page, quoteNumber, "900", true)
+  await recordQuotePrint(page, { quoteNumber, weight: "900", failed: true })
 
   const after = await workshop(page)
   // One plate of the sample G-code: 2 h 05.

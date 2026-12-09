@@ -111,20 +111,46 @@ export async function sendDraftQuote(page: Page, quoteNumber: string) {
   ).toBeVisible()
 }
 
-// Records a print of an accepted quote's piece from its screen: its weight,
-// failed or not; the day, the piece and the spool stay as prefilled.
+// Marks a sent quote accepted from its screen (story 26).
+export async function acceptSentQuote(page: Page, quoteNumber: string) {
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: "Marquer accepté" })
+    .click()
+  await expect(
+    page
+      .locator("header")
+      .filter({ hasText: quoteNumber })
+      .getByText("Accepté", { exact: true })
+  ).toBeVisible()
+}
+
+// Records a print of an accepted quote's piece from its dialog (story 31):
+// its weight, failed or not; the day, the piece and the spool stay as
+// prefilled, the spool checked to be this one when named. Opens the quote
+// when its number is given.
 export async function recordQuotePrint(
   page: Page,
-  quoteNumber: string,
-  weight: string,
-  failed: boolean
+  {
+    quoteNumber,
+    spoolName,
+    weight,
+    failed
+  }: {
+    quoteNumber?: string
+    spoolName?: string
+    weight: string
+    failed: boolean
+  }
 ) {
-  await openPage(page, `/quotes/${quoteNumber}`)
+  if (quoteNumber) await openPage(page, `/quotes/${quoteNumber}`)
   await page
     .getByRole("complementary")
     .getByRole("button", { name: "Enregistrer une impression" })
     .click()
   const dialog = page.getByRole("dialog")
+  if (spoolName)
+    await expect(dialog.getByLabel("Bobine utilisée")).toContainText(spoolName)
   await dialog.getByLabel("Filament utilisé").fill(weight)
   if (failed) await dialog.getByRole("button", { name: "Ratée" }).click()
   await dialog.getByRole("button", { name: "Enregistrer et déduire" }).click()

@@ -24,7 +24,8 @@ export function resetPrintersFake(
   nextPartId = partRows.length + 1
   replacementRows = initialReplacements.map((replacement, index) => ({
     id: index + 1,
-    ...replacement
+    ...replacement,
+    recordedAt: replacement.recordedAt ?? new Date()
   }))
   nextReplacementId = replacementRows.length + 1
 }
@@ -113,7 +114,8 @@ export const replaceWearPart: typeof Real.replaceWearPart = (
       wearPartId,
       replacedOn: fields.replacedOn,
       priceCents: fields.priceCents,
-      usedMinutes: part.usedMinutes
+      usedMinutes: part.usedMinutes,
+      recordedAt: new Date()
     })
     partRows = partRows.map((row) =>
       row.id === wearPartId ? { ...row, usedMinutes: 0 } : row
@@ -131,4 +133,27 @@ export function addFakeWearMinutes(printerId: number, minutes: number) {
       ? { ...row, usedMinutes: row.usedMinutes + minutes }
       : row
   )
+}
+
+// Takes these minutes back off every wear part of a printer, as a deleted
+// print does (prints.repository.fake.ts), never below 0: off the counter kept
+// by the first replacement of a part recorded after the print, otherwise off
+// the part's own counter.
+export function takeFakeWearMinutes(
+  printerId: number,
+  minutes: number,
+  recordedAt: Date
+) {
+  const less = (used: number) => Math.max(used - minutes, 0)
+  for (const part of partRows.filter((row) => row.printerId === printerId)) {
+    const [replacement] = replacementRows
+      .filter(
+        (row) => row.wearPartId === part.id && row.recordedAt > recordedAt
+      )
+      .sort(
+        (a, b) => a.recordedAt.getTime() - b.recordedAt.getTime() || a.id - b.id
+      )
+    if (replacement) replacement.usedMinutes = less(replacement.usedMinutes)
+    else part.usedMinutes = less(part.usedMinutes)
+  }
 }

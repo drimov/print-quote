@@ -11,6 +11,7 @@ import {
   fakeWearPartRows,
   resetPrintersFake
 } from "@/data/printers.repository.fake"
+import { deletePrint as deletePrintRow } from "@/data/prints.repository"
 import { fakePrintRows, resetPrintsFake } from "@/data/prints.repository.fake"
 import {
   resetQuotesFake,
@@ -25,6 +26,7 @@ import {
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
+  deletePrint,
   getQuotePrints,
   monthFailedPrintsCostCents,
   recordPrint,
@@ -33,10 +35,11 @@ import {
 import { createQuote, getQuote } from "@/services/quotes.service"
 import { archiveSpool, listSpools } from "@/services/spool.service"
 
-vi.mock(
-  "@/data/prints.repository",
-  () => import("@/data/prints.repository.fake")
-)
+// The fake, whose deletion a test can make find nothing.
+vi.mock("@/data/prints.repository", async () => {
+  const fake = await import("@/data/prints.repository.fake")
+  return { ...fake, deletePrint: vi.fn(fake.deletePrint) }
+})
 vi.mock(
   "@/data/quotes.repository",
   () => import("@/data/quotes.repository.fake")
@@ -436,5 +439,141 @@ describe("getQuotePrints", () => {
     expect(await run(atTime(recordedAt, getQuotePrints("D-2026")))).toBe(
       undefined
     )
+  })
+})
+
+describe("deletePrint", () => {
+  const remove = (printId: number, quoteNumber = number) =>
+    run(deletePrint(quoteNumber, printId))
+
+  const wearMinutes = () =>
+    fakeWearPartRows().map((part) => [
+      part.printerId,
+      part.name,
+      part.usedMinutes
+    ])
+
+  it("gives the print's weight back to its spool, and says so", async () => {
+    await record({ grams: 95 })
+    await record({ grams: 40, failed: true })
+    expect(await remaining(1)).toBe(865)
+
+    expect(await remove(1)).toEqual({
+      spoolName: "PETG Prusament orange",
+      returnedGrams: 95
+    })
+    expect(await remaining(1)).toBe(960)
+    expect(await remaining(2)).toBe(1000)
+  })
+
+  it("removes the print from the quote's prints", async () => {
+    await record({ grams: 95 })
+    await record({ grams: 40, printedOn: "2026-12-11" })
+
+    await remove(1)
+
+    expect((await readPrints()).prints).toEqual([
+      {
+        id: 2,
+        printedOn: "2026-12-11",
+        lineName: "phone-stand",
+        material: "PETG",
+        grams: 40,
+        failed: false
+      }
+    ])
+    expect(fakePrintRows().map((print) => print.id)).toEqual([2])
+  })
+
+  it("gives nothing back after a later weighing of the spool, which set the stock", async () => {
+    await record({ grams: 95 })
+    resetSpoolsFake(
+      [spool],
+      [
+        {
+          id: 1,
+          spoolId: 1,
+          weighedGrams: 1100,
+          emptySpoolGrams: 250,
+          weighedAt: new Date("2026-12-10T18:00:00Z")
+        }
+      ]
+    )
+    expect(await remaining(1)).toBe(850)
+
+    expect(await remove(1)).toEqual({
+      spoolName: "PETG Prusament orange",
+      returnedGrams: 0
+    })
+    expect(await remaining(1)).toBe(850)
+  })
+
+  it("gives the weight back after an earlier weighing", async () => {
+    resetSpoolsFake(
+      [spool],
+      [
+        {
+          id: 1,
+          spoolId: 1,
+          weighedGrams: 1100,
+          emptySpoolGrams: 250,
+          weighedAt: new Date("2026-12-10T08:00:00Z")
+        }
+      ]
+    )
+    await record({ grams: 95 })
+    expect(await remaining(1)).toBe(755)
+
+    expect(await remove(1)).toMatchObject({ returnedGrams: 95 })
+    expect(await remaining(1)).toBe(850)
+  })
+
+  it("names a spool archived since the print", async () => {
+    await record({ spoolId: 2, grams: 40 })
+    await run(archiveSpool(2))
+
+    expect(await remove(1)).toEqual({
+      spoolName: "PLA Sunlu blanc",
+      returnedGrams: 40
+    })
+  })
+
+  it("takes the print's hours off the wear parts of the line's printer, and no other", async () => {
+    await record()
+    await record({ quoteLineId: 2 }, { quoteNumber: otherNumber })
+    expect(wearMinutes()).toEqual([
+      [1, "Buse", 10 * 60 + 120],
+      [1, "Plateau PEI", 120],
+      [2, "Buse", 120]
+    ])
+
+    await remove(1)
+
+    expect(wearMinutes()).toEqual([
+      [1, "Buse", 10 * 60],
+      [1, "Plateau PEI", 0],
+      [2, "Buse", 120]
+    ])
+  })
+
+  it("stops on a quote or a print that does not exist, or a print of another quote", async () => {
+    await record()
+    await record({ quoteLineId: 2 }, { quoteNumber: otherNumber })
+
+    await expect(remove(1, "D-20261209-09")).rejects.toThrow("No quote")
+    await expect(remove(1, "D-2026")).rejects.toThrow("No quote")
+    await expect(remove(9)).rejects.toThrow("No print")
+    await expect(remove(2)).rejects.toThrow("No print")
+    expect(fakePrintRows()).toHaveLength(2)
+  })
+})
+
+describe("deletePrint, a print already deleted", () => {
+  it("stops when the print is gone by the time it is deleted, from another tab", async () => {
+    await record()
+    // Another tab deletes it between the read and the deletion.
+    vi.mocked(deletePrintRow).mockReturnValueOnce(Effect.succeed(undefined))
+
+    await expect(run(deletePrint(number, 1))).rejects.toThrow("No print")
   })
 })
