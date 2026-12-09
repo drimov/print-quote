@@ -1,68 +1,189 @@
-import { Pencil, RefreshCw, Trash2 } from "lucide-react"
+import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
+import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from "@/components/ui/table"
+  formatCents,
+  formatMinutes,
+  formatWholeNumber,
+  parseCents,
+  parseMinutes,
+  parseWholeNumber
+} from "@/lib/format"
 import {
-  DialogNote,
   FormDialog,
   FormField,
-  InlineField
+  InlineField,
+  type FormFieldData
 } from "@/routes/-components/form-dialog"
 import {
   EmptyPanel,
   ListPageHeader
 } from "@/routes/-components/list-page-header"
-import type {
-  Printer,
-  PrintersData,
-  WearPart
-} from "@/routes/printers/-components/printers.fixtures"
+import type { PrinterInput, PrinterView } from "@/services/printers.service"
+import { checkPrinter } from "@/services/printers.validator"
 
-type OpenDialog = "part" | "replacement" | "printer" | null
+type Field = keyof PrinterInput
+
+// The four fields of the prototype, then the optional ones (0 when left empty).
+const formFields: (FormFieldData & { name: Field })[] = [
+  {
+    id: "f-prname",
+    name: "model",
+    label: "Modèle",
+    maxLength: 80,
+    placeholder: "Voron Trident 300"
+  },
+  {
+    id: "f-buy",
+    name: "purchasePriceCents",
+    label: "Prix d’achat",
+    placeholder: "1 200 €"
+  },
+  {
+    id: "f-life",
+    name: "lifetimeMinutes",
+    label: "Durée de vie",
+    placeholder: "8 000 h"
+  },
+  {
+    id: "f-watt",
+    name: "powerWatts",
+    label: "Puissance moyenne",
+    placeholder: "150 W"
+  },
+  {
+    id: "f-up",
+    name: "upgradesCents",
+    label: "Améliorations",
+    placeholder: "0 €"
+  },
+  {
+    id: "f-resale",
+    name: "resaleValueCents",
+    label: "Valeur de revente",
+    placeholder: "0 €"
+  },
+  {
+    id: "f-pre",
+    name: "preheatMinutes",
+    label: "Préchauffage",
+    placeholder: "0 min"
+  }
+]
+
+type Texts = Record<Field, string>
+type Errors = Partial<Record<Field, string>>
+
+const emptyTexts = Object.fromEntries(
+  formFields.map((field) => [field.name, ""])
+) as Texts
+
+const optional = (text: string) => (text.trim() === "" ? "0" : text)
+
+// Reads the typed texts: a text that is not an amount, a duration or a number
+// is refused here; the values are then checked against the schema shared with
+// the server.
+function readForm(texts: Texts) {
+  const errors: Errors = {}
+  const read = (
+    name: Field,
+    value: number | undefined,
+    message: string
+  ): number => {
+    if (value === undefined) errors[name] = message
+    return value ?? 0
+  }
+  const amount = "Montant invalide, par exemple 1 200 €."
+  const values = {
+    model: texts.model.trim(),
+    purchasePriceCents: read(
+      "purchasePriceCents",
+      parseCents(texts.purchasePriceCents),
+      amount
+    ),
+    upgradesCents: read(
+      "upgradesCents",
+      parseCents(optional(texts.upgradesCents)),
+      amount
+    ),
+    resaleValueCents: read(
+      "resaleValueCents",
+      parseCents(optional(texts.resaleValueCents)),
+      amount
+    ),
+    lifetimeMinutes: read(
+      "lifetimeMinutes",
+      parseMinutes(texts.lifetimeMinutes),
+      "Durée invalide, par exemple 8 000 h."
+    ),
+    powerWatts: read(
+      "powerWatts",
+      parseWholeNumber(texts.powerWatts, "W"),
+      "Puissance invalide, par exemple 150 W."
+    ),
+    preheatMinutes: read(
+      "preheatMinutes",
+      parseWholeNumber(optional(texts.preheatMinutes), "min"),
+      "Durée invalide, par exemple 10 min."
+    )
+  }
+  if (Object.keys(errors).length > 0) return { ok: false as const, errors }
+  return checkPrinter(values)
+}
 
 export function PrintersScreen({
   printers,
-  archived,
-  printerForm,
-  replacementDate
-}: PrintersData) {
-  const [dialog, setDialog] = useState<OpenDialog>(null)
-  const [part, setPart] = useState<WearPart | null>(null)
+  addPrinter
+}: {
+  printers: PrinterView[]
+  addPrinter: (input: PrinterInput) => Promise<void>
+}) {
+  const router = useRouter()
+  const [formOpen, setFormOpen] = useState(false)
+  const [texts, setTexts] = useState(emptyTexts)
+  const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
-  function open(kind: OpenDialog, wearPart: WearPart | null = null) {
-    setPart(wearPart)
-    setDialog(kind)
+  function openForm() {
+    setTexts(emptyTexts)
+    setErrors({})
+    setFormOpen(true)
   }
-  const onOpenChange = (isOpen: boolean) => {
-    if (!isOpen) setDialog(null)
+
+  async function save() {
+    const result = readForm(texts)
+    if (!result.ok) {
+      setErrors(result.errors)
+      return
+    }
+    setErrors({})
+    setSaving(true)
+    try {
+      await addPrinter(result.value)
+      toast.success("Imprimante ajoutée.")
+      setFormOpen(false)
+      await router.invalidate()
+    } catch {
+      toast.error("Une erreur inattendue est survenue.")
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
     <>
+      {/* Archiving comes with story 5: the archives stay empty until then. */}
       <ListPageHeader
         title="Imprimantes"
-        archived={archived}
+        archived={[]}
         addLabel="Ajouter une imprimante"
-        onAdd={() => open("printer")}
+        onAdd={openForm}
       />
       {printers.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           {printers.map((printer) => (
-            <PrinterCard
-              key={printer.id}
-              printer={printer}
-              onAddPart={() => open("part")}
-              onEditPart={(wearPart) => open("part", wearPart)}
-              onReplacePart={(wearPart) => open("replacement", wearPart)}
-            />
+            <PrinterCard key={printer.id} printer={printer} />
           ))}
         </div>
       ) : (
@@ -72,179 +193,59 @@ export function PrintersScreen({
         </EmptyPanel>
       )}
       <FormDialog
-        open={dialog === "part"}
-        onOpenChange={onOpenChange}
-        title={part ? `Modifier : ${part.name}` : "Nouvelle pièce d’usure"}
-      >
-        <FormField
-          field={{
-            id: "f-part",
-            label: "Pièce",
-            value: part?.name,
-            placeholder: "Buse acier trempé"
-          }}
-        />
-        <FormField
-          field={{
-            id: "f-partprice",
-            label: "Prix",
-            value: part?.price,
-            placeholder: "25 €"
-          }}
-        />
-        <FormField
-          field={{
-            id: "f-partlife",
-            label: "Durée de vie",
-            value: part?.lifetime,
-            placeholder: "2 000 h"
-          }}
-        />
-        <FormField
-          field={{
-            id: "f-partused",
-            label: "Heures déjà faites",
-            value: part?.usedHours,
-            placeholder: "0 h, pièce neuve"
-          }}
-        />
-        <DialogNote>
-          Pour une pièce déjà usée : saisissez les heures qu’elle a déjà faites
-          (par exemple 444 h sur 480 h). L’alerte de remplacement part de là.
-        </DialogNote>
-      </FormDialog>
-      <FormDialog
-        open={dialog === "replacement"}
-        onOpenChange={onOpenChange}
-        title={`Remplacement : ${part?.name ?? "pièce"}`}
-      >
-        <FormField
-          field={{ id: "f-rdate", label: "Date", value: replacementDate }}
-        />
-        <FormField
-          field={{ id: "f-rprice", label: "Prix payé", value: part?.price }}
-        />
-        <DialogNote>
-          Le compteur de la pièce repart de 0 h. Sa durée de vie réelle est
-          recalculée avec les heures imprimées depuis le remplacement précédent.
-        </DialogNote>
-      </FormDialog>
-      <FormDialog
-        open={dialog === "printer"}
-        onOpenChange={onOpenChange}
+        open={formOpen}
+        onOpenChange={setFormOpen}
         title="Nouvelle imprimante"
+        onSave={() => void save()}
+        saving={saving}
       >
-        {printerForm.map((field) => (
-          <FormField key={field.id} field={field} />
+        {formFields.map((field) => (
+          <FormField
+            key={field.id}
+            field={field}
+            text={texts[field.name]}
+            onChange={(text) => setTexts({ ...texts, [field.name]: text })}
+            error={errors[field.name]}
+          />
         ))}
       </FormDialog>
     </>
   )
 }
 
-function PrinterCard({
-  printer,
-  onAddPart,
-  onEditPart,
-  onReplacePart
-}: {
-  printer: Printer
-  onAddPart: () => void
-  onEditPart: (part: WearPart) => void
-  onReplacePart: (part: WearPart) => void
-}) {
+// The saved values, shown read-only until editing comes (story 5). The wear
+// parts come with story 6: until then the hourly cost is the depreciation.
+function PrinterCard({ printer }: { printer: PrinterView }) {
+  const id = `p${printer.id}`
+  const fields: FormFieldData[] = [
+    ["buy", "Prix d’achat", formatCents(printer.purchasePriceCents)],
+    ["up", "Améliorations", formatCents(printer.upgradesCents)],
+    ["resale", "Valeur de revente", formatCents(printer.resaleValueCents)],
+    ["life", "Durée de vie", formatMinutes(printer.lifetimeMinutes)],
+    ["w", "Puissance moyenne", formatWholeNumber(printer.powerWatts, "W")],
+    ["pre", "Préchauffage", formatWholeNumber(printer.preheatMinutes, "min")]
+  ].map(([key, label, value]) => ({
+    id: `${id}-${key}`,
+    label: label ?? "",
+    value,
+    readOnly: true
+  }))
+  const depreciation =
+    printer.hourlyDepreciationCents === null
+      ? "—"
+      : `${formatCents(printer.hourlyDepreciationCents)}/h`
+
   return (
     <article className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-4 corner-cut">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="min-w-0 font-heading text-lg font-bold break-words">
-          {printer.name}
-        </h2>
-        <Button variant="ghost" className="h-9 px-3.5 font-semibold">
-          Archiver
-        </Button>
-      </div>
-      {printer.fields.map((field) => (
+      <h2 className="min-w-0 font-heading text-lg font-bold break-words">
+        {printer.model}
+      </h2>
+      {fields.map((field) => (
         <InlineField key={field.id} field={field} />
       ))}
-      {printer.alert && (
-        <output className="block rounded-lg border border-status-declined px-2.5 py-2 text-[13px] font-semibold text-status-declined">
-          {printer.alert}
-        </output>
-      )}
-      <Table className="text-[13px] tabular-nums">
-        <TableHeader>
-          <TableRow className="border-0 hover:bg-transparent">
-            <TableHead className="h-auto bg-muted px-2 py-2 text-xs font-semibold text-muted-foreground">
-              Pièce d’usure
-            </TableHead>
-            <TableHead className="hidden h-auto bg-muted px-2 py-2 text-right text-xs font-semibold text-muted-foreground md:table-cell">
-              Prix
-            </TableHead>
-            <TableHead className="h-auto bg-muted px-2 py-2 text-right text-xs font-semibold text-muted-foreground">
-              Usage
-            </TableHead>
-            <TableHead className="h-auto bg-muted px-2 py-2 text-right text-xs font-semibold text-muted-foreground">
-              <span className="hidden md:inline">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {printer.wearParts.map((part) => (
-            <TableRow
-              key={part.name}
-              className="border-t border-b-0 hover:bg-transparent"
-            >
-              <TableCell className="px-2 py-2 whitespace-normal">
-                {part.name}
-              </TableCell>
-              <TableCell className="hidden px-2 py-2 text-right md:table-cell">
-                {part.price}
-              </TableCell>
-              <TableCell className="px-2 py-2 text-right">
-                {part.usage}
-              </TableCell>
-              <TableCell className="px-2 py-2 text-right">
-                <Button
-                  variant="ghost"
-                  className="h-6.5 w-7 p-0"
-                  aria-label={`Modifier ${part.name}`}
-                  title="Modifier"
-                  onClick={() => onEditPart(part)}
-                >
-                  <Pencil className="size-3.75" aria-hidden />
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="h-6.5 w-7 p-0"
-                  aria-label={`Noter le remplacement de ${part.name}`}
-                  title="Noter un remplacement"
-                  onClick={() => onReplacePart(part)}
-                >
-                  <RefreshCw className="size-3.75" aria-hidden />
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="h-6.5 w-7 p-0 text-destructive hover:text-destructive"
-                  aria-label={`Supprimer ${part.name}`}
-                  title="Supprimer"
-                >
-                  <Trash2 className="size-3.75" aria-hidden />
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <Button
-        variant="outline"
-        className="h-9 self-start bg-card px-3.5 font-semibold"
-        onClick={onAddPart}
-      >
-        Ajouter une pièce d’usure
-      </Button>
       <p className="rounded-lg px-3 py-2.5 text-sm pei-plate">
-        <b className="whitespace-nowrap tabular-nums">{printer.hourlyCost}</b> :
-        amortissement {printer.hourlyDepreciation} + usure {printer.hourlyWear}
+        <b className="whitespace-nowrap tabular-nums">{depreciation}</b> :
+        amortissement {depreciation}
       </p>
     </article>
   )

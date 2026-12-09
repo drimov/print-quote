@@ -2,9 +2,9 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "8f86c279-505f-455e-877d-30bd7be9a8af",
+  "id": "59635b6a-0094-4571-98cf-4a372d109b00",
   "prevIds": [
-    "7722dd7a-72bb-42eb-9ede-e9e663ba7bfa"
+    "b46ee7e3-0858-42c9-b844-83c8dd077aae"
   ],
   "footprints": [
     {
@@ -12,15 +12,15 @@
       "statementTarget": [
         "table",
         "public",
-        "spools"
+        "printers"
       ],
       "writes": [
-        "s|tbl|public.spools",
-        "n|tbl|public.spools",
-        "e|tbl|public.spools",
-        "n|rel|public.spools",
-        "n|type|public.spools",
-        "n|rel|public.spools_pkey"
+        "s|tbl|public.printers",
+        "n|tbl|public.printers",
+        "e|tbl|public.printers",
+        "n|rel|public.printers",
+        "n|type|public.printers",
+        "n|rel|public.printers_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -32,7 +32,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "name": "spools",
+        "name": "printers",
         "isRlsEnabled": false,
         "entityType": "tables"
       }
@@ -41,7 +41,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "spools",
+        "table": "printers",
         "name": "id",
         "type": "integer",
         "typeSchema": null,
@@ -51,7 +51,7 @@
         "generated": null,
         "identity": {
           "type": "always",
-          "name": "spools_id_seq",
+          "name": "printers_id_seq",
           "increment": "1",
           "startWith": "1",
           "minValue": "1",
@@ -66,8 +66,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "spools",
-        "name": "material",
+        "table": "printers",
+        "name": "model",
         "type": "text",
         "typeSchema": null,
         "notNull": true,
@@ -82,71 +82,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "spools",
-        "name": "brand",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "spools",
-        "name": "colorName",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "spools",
-        "name": "color",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "spools",
-        "name": "netWeightGrams",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "1000",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "spools",
+        "table": "printers",
         "name": "purchasePriceCents",
         "type": "integer",
         "typeSchema": null,
@@ -162,13 +98,13 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "spools",
-        "name": "alertThresholdGrams",
+        "table": "printers",
+        "name": "upgradesCents",
         "type": "integer",
         "typeSchema": null,
         "notNull": true,
         "dimensions": 0,
-        "default": "150",
+        "default": null,
         "generated": null,
         "identity": null,
         "entityType": "columns"
@@ -178,8 +114,72 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "spools",
-        "name": "spools_pkey",
+        "table": "printers",
+        "name": "resaleValueCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "printers",
+        "name": "lifetimeMinutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "printers",
+        "name": "powerWatts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "printers",
+        "name": "preheatMinutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "printers",
+        "name": "printers_pkey",
         "columns": [
           "id"
         ],

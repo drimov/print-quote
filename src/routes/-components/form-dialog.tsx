@@ -16,16 +16,20 @@ export type FormFieldData = {
   placeholder?: string
   // Longest accepted text, from INTENT.md.
   maxLength?: number
+  // Shown, not edited (a value whose editing comes in a later story).
+  readOnly?: boolean
 }
 
-// Record form in a dialog. Without onSubmit, saving changes nothing yet: both
-// buttons close it. With it, "Enregistrer" submits the form and the caller
-// closes the dialog once saved.
+// Record form in a dialog. With `onSubmit`, "Enregistrer" submits the fields as
+// FormData; with `onSave`, it calls it (controlled fields). Either way the caller
+// closes the dialog once saved. Without both (screens still on fixtures), both
+// buttons close it.
 export function FormDialog({
   open,
   onOpenChange,
   title,
   onSubmit,
+  onSave,
   saving = false,
   children
 }: {
@@ -33,12 +37,19 @@ export function FormDialog({
   onOpenChange: (open: boolean) => void
   title: string
   onSubmit?: (form: FormData) => void
+  onSave?: () => void
   saving?: boolean
   children: React.ReactNode
 }) {
   const cancel = (
     <DialogClose
-      render={<Button variant="ghost" className="h-9 font-semibold" />}
+      render={
+        <Button
+          variant="ghost"
+          className="h-9 font-semibold"
+          disabled={saving}
+        />
+      }
     >
       Annuler
     </DialogClose>
@@ -79,11 +90,21 @@ export function FormDialog({
             {children}
             <div className="flex justify-end gap-2 pt-1.5">
               {cancel}
-              <DialogClose
-                render={<Button className="h-9 px-3.5 font-semibold" />}
-              >
-                Enregistrer
-              </DialogClose>
+              {onSave ? (
+                <Button
+                  className="h-9 px-3.5 font-semibold"
+                  disabled={saving}
+                  onClick={onSave}
+                >
+                  Enregistrer
+                </Button>
+              ) : (
+                <DialogClose
+                  render={<Button className="h-9 px-3.5 font-semibold" />}
+                >
+                  Enregistrer
+                </DialogClose>
+              )}
             </div>
           </>
         )}
@@ -93,14 +114,22 @@ export function FormDialog({
 }
 
 // Label on the left, input on the right; stacked on a phone. The input is
-// named after its id; its error, if any, shows below it.
+// named after its id (for a FormData submit). With `onChange`, it is controlled
+// by `text` (or `field.value`); `error` shows under it.
 export function FormField({
   field,
+  type,
+  text,
+  onChange,
   error
 }: {
   field: FormFieldData
+  type?: React.HTMLInputTypeAttribute
+  text?: string
+  onChange?: (value: string) => void
   error?: string
 }) {
+  const errorId = `${field.id}-error`
   return (
     <div className="grid gap-1 text-sm md:grid-cols-[minmax(0,1fr)_190px] md:items-center md:gap-2">
       <Label
@@ -112,17 +141,21 @@ export function FormField({
       <Input
         id={field.id}
         name={field.id}
-        defaultValue={field.value}
+        type={type}
         placeholder={field.placeholder}
         maxLength={field.maxLength}
+        {...(onChange
+          ? {
+              value: text ?? field.value ?? "",
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                onChange(event.target.value)
+            }
+          : { defaultValue: field.value })}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${field.id}-error` : undefined}
+        aria-describedby={error ? errorId : undefined}
       />
       {error && (
-        <p
-          id={`${field.id}-error`}
-          className="text-[13px] text-destructive md:col-span-2"
-        >
+        <p id={errorId} className="text-[13px] text-destructive md:col-start-2">
           {error}
         </p>
       )}
@@ -159,6 +192,7 @@ export function InlineField({
         id={field.id}
         defaultValue={field.value}
         maxLength={field.maxLength}
+        readOnly={field.readOnly}
         className="tabular-nums"
       />
     </div>
