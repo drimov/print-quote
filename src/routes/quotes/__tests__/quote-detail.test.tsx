@@ -122,16 +122,18 @@ async function calculatedQuote(): Promise<QuoteView> {
   const number = await run(
     Effect.gen(function* () {
       yield* TestClock.setTime(Date.parse("2026-12-09T09:00:00Z"))
-      return yield* createQuote({
-        clientId,
-        subject: "Supports de téléphone",
-        slicedFileId: file.id,
-        spoolId: 1,
-        printerId: 1,
-        name: "phone-stand",
-        quantity: 10,
-        realMarginPercent: 50
-      })
+      return yield* Effect.orDie(
+        createQuote({
+          clientId,
+          subject: "Supports de téléphone",
+          slicedFileId: file.id,
+          spoolId: 1,
+          printerId: 1,
+          name: "phone-stand",
+          quantity: 10,
+          realMarginPercent: 50
+        })
+      )
     }).pipe(Effect.provide(TestClock.layer()))
   )
   const quote = await run(getQuote(number))
