@@ -54,8 +54,7 @@ export const labels = {
       "Cette imprimante n'a pas de taux horaire : renseignez les durées de vie de l'imprimante et de ses pièces d'usure.",
     GcodeTooLarge:
       "Ce fichier dépasse 50 Mo : importez un G-code de 50 Mo au plus.",
-    QuoteNotDraft:
-      "Ce devis n’est plus un brouillon : ses ajustements ne changent plus.",
+    QuoteNotDraft: "Ce devis n’est plus un brouillon : il ne se modifie plus.",
     UnreadableGcode:
       "Ce fichier n’est pas un G-code d’OrcaSlicer lisible : exportez-le à nouveau depuis OrcaSlicer."
   },

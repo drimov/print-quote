@@ -24,6 +24,8 @@ import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
   createQuote,
   getQuote,
+  listQuoteChoices,
+  type QuoteChoices,
   type QuoteView
 } from "@/services/quotes.service"
 
@@ -141,12 +143,20 @@ async function calculatedQuote(): Promise<QuoteView> {
   return quote
 }
 
-// Saving the adjustments is tested in quote-adjustments.test.tsx.
-const adjustQuote = vi.fn()
+// Saving the adjustments is tested in quote-adjustments.test.tsx, editing
+// the quote and its line in quote-edit.test.tsx.
+const saving = {
+  adjustQuote: vi.fn(),
+  editQuote: vi.fn(),
+  editQuoteLine: vi.fn(),
+  setLineMinutes: vi.fn()
+}
 
 let quote: QuoteView
+let choices: QuoteChoices
 beforeEach(async () => {
   quote = await calculatedQuote()
+  choices = await run(listQuoteChoices)
 })
 afterEach(cleanup)
 
@@ -159,7 +169,7 @@ const costRow = (label: string) =>
 describe("QuoteDetailScreen", () => {
   it("opens a calculated quote as a draft, with its client, subject and dates", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} choices={choices} {...saving} />
     )
 
     expect(
@@ -181,7 +191,7 @@ describe("QuoteDetailScreen", () => {
 
   it("lists the piece with its spool, the filament counted and its plates", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} choices={choices} {...saving} />
     )
 
     const piece = screen.getByRole("button", { name: /10 × phone-stand/ })
@@ -194,7 +204,7 @@ describe("QuoteDetailScreen", () => {
 
   it("details the cost price of the piece, item by item, and its sale price", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} choices={choices} {...saving} />
     )
 
     expect(costRow("Filament")).toBe("Filament5,00 €")
@@ -217,7 +227,7 @@ describe("QuoteDetailScreen", () => {
 
   it("prefills the labor minutes of the one-off part, by unit, with their amount", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} choices={choices} {...saving} />
     )
 
     const labor = within(
@@ -241,7 +251,7 @@ describe("QuoteDetailScreen", () => {
 
   it("sums the quote up: total, deposit, net profit, real margin, hourly earnings and time spent", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} choices={choices} {...saving} />
     )
 
     const column = summary()
@@ -261,7 +271,7 @@ describe("QuoteDetailScreen", () => {
 
   it("shows the adjustments taken from the settings", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} choices={choices} {...saving} />
     )
 
     const value = (label: string) =>
@@ -275,7 +285,7 @@ describe("QuoteDetailScreen", () => {
 
   it("sums the quote up in a bar with its main action, without warning", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} choices={choices} {...saving} />
     )
 
     const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
@@ -287,7 +297,7 @@ describe("QuoteDetailScreen", () => {
 
   it("opens the email to the client of the quote", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} choices={choices} {...saving} />
     )
 
     fireEvent.click(
@@ -310,7 +320,7 @@ describe("QuoteDetailScreen", () => {
 
   it("previews the PDF with the price of each piece, without costs or margin", async () => {
     await renderScreen(
-      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+      <QuoteDetailScreen quote={quote} choices={choices} {...saving} />
     )
 
     fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))

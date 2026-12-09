@@ -192,7 +192,8 @@ describe.each(implementations)(
           rushSurchargePercent: 20,
           discountPercent: 10,
           depositPercent: 50,
-          leadTimeBusinessDays: 15
+          leadTimeBusinessDays: 15,
+          validityDays: 45
         })
       )
 
@@ -201,11 +202,67 @@ describe.each(implementations)(
         rushSurchargePercent: 20,
         discountPercent: 10,
         depositPercent: 50,
-        leadTimeBusinessDays: 15
+        leadTimeBusinessDays: 15,
+        validityDays: 45
       })
       expect(await run(repository.getQuote("2026-12-09", 2))).toMatchObject(
         quote("2026-12-09")
       )
+    })
+
+    it("updates the client and the subject of a quote, and nothing else", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const first = await run(repository.getQuote("2026-12-09", 1))
+      if (!first) throw new Error("The quote was not added")
+
+      await run(
+        repository.updateQuoteDetails(first.id, {
+          clientId: references.otherClientId,
+          subject: "Pièces de rechange"
+        })
+      )
+
+      expect(await run(repository.getQuote("2026-12-09", 1))).toEqual({
+        ...first,
+        clientId: references.otherClientId,
+        subject: "Pièces de rechange"
+      })
+      expect(await run(repository.getQuote("2026-12-09", 2))).toMatchObject(
+        quote("2026-12-09")
+      )
+    })
+
+    it("updates the given columns of a line, and nothing else", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const first = await run(repository.getQuote("2026-12-09", 1))
+      const [firstLine] = first?.lines ?? []
+      if (!firstLine) throw new Error("The line was not added")
+
+      await run(
+        repository.updateQuoteLine(firstLine.id, {
+          otherCostsCents: 1250,
+          finishingMinutes: 12,
+          filamentCents: 340
+        })
+      )
+
+      expect(await run(repository.getQuote("2026-12-09", 1))).toEqual({
+        ...first,
+        lines: [
+          {
+            ...firstLine,
+            otherCostsCents: 1250,
+            finishingMinutes: 12,
+            filamentCents: 340
+          }
+        ]
+      })
+      const second = await run(repository.getQuote("2026-12-09", 2))
+      expect(second?.lines).toEqual([
+        { id: expect.any(Number), quoteId: second?.id, ...line() }
+      ])
     })
 
     it("lists no quote when there is none", async () => {

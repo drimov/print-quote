@@ -52,36 +52,71 @@ export function FieldInput({
   )
 }
 
-// A select showing the chosen value; choosing another one changes nothing else.
-export function OptionSelect({
+// A select of the rows a draft offers (clients, spools, printers), by id; 0
+// when none is chosen, as when the row of the quote was archived since.
+export function ChoiceSelect({
   id,
-  options,
-  defaultValue,
+  choices,
+  value,
+  onChange,
+  disabled,
+  error,
   className
 }: {
   id: string
-  options: string[]
-  defaultValue: string
+  choices: { id: number; label: string }[]
+  value: number
+  onChange: (id: number) => void
+  disabled: boolean
+  error: string | undefined
   className?: string
 }) {
+  const items = choices.map((choice) => ({
+    value: String(choice.id),
+    label: choice.label
+  }))
+  const chosen = items.some((item) => item.value === String(value))
+    ? String(value)
+    : null
   return (
     <Select
-      items={options.map((option) => ({ value: option, label: option }))}
-      defaultValue={defaultValue}
+      items={items}
+      value={chosen}
+      disabled={disabled}
+      onValueChange={(picked) => onChange(Number(picked))}
     >
       <SelectTrigger
         id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         className={cn("w-full min-w-0 bg-card", className)}
       >
-        <SelectValue />
+        <SelectValue placeholder="Choisir" />
       </SelectTrigger>
       <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option} value={option}>
-            {option}
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
           </SelectItem>
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+// The message of a refused field, under it; the field points to it with
+// aria-describedby={`${id}-error`}.
+export function FieldError({
+  id,
+  error
+}: {
+  id: string
+  error: string | undefined
+}) {
+  if (!error) return null
+  return (
+    <p id={`${id}-error`} className="text-[13px] text-destructive">
+      {error}
+    </p>
   )
 }

@@ -76,6 +76,7 @@ export type QuoteAdjustments = Pick<
   | "discountPercent"
   | "depositPercent"
   | "leadTimeBusinessDays"
+  | "validityDays"
 >
 
 // Sets the adjustments of a quote.
@@ -87,6 +88,33 @@ export const updateQuoteAdjustments = (
     const db = yield* Database
     yield* Effect.promise(() =>
       db.update(quotes).set(adjustments).where(eq(quotes.id, id))
+    )
+  })
+
+// The client and the subject of a quote (INTENT.md, Devis).
+export type QuoteDetails = Pick<Quote, "clientId" | "subject">
+
+// Sets the client and the subject of a quote.
+export const updateQuoteDetails = (
+  id: number,
+  details: QuoteDetails
+): Effect.Effect<void, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    yield* Effect.promise(() =>
+      db.update(quotes).set(details).where(eq(quotes.id, id))
+    )
+  })
+
+// Sets the given columns of a line.
+export const updateQuoteLine = (
+  id: number,
+  changes: Partial<NewQuoteLine>
+): Effect.Effect<void, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    yield* Effect.promise(() =>
+      db.update(quoteLines).set(changes).where(eq(quoteLines.id, id))
     )
   })
 

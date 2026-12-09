@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vite-plus/test"
 
 import {
+  checkLaborMinutes,
   checkNewQuote,
   checkQuoteAdjustments,
+  checkQuoteDetails,
+  checkQuoteLineChanges,
+  type LaborMinutesFields,
   type NewQuoteFields,
   type QuoteAdjustmentsFields
 } from "@/services/quotes.validator"
@@ -104,7 +108,8 @@ describe("checkQuoteAdjustments", () => {
     rushSurchargePercent: 20,
     discountPercent: 10,
     depositPercent: 30,
-    leadTimeBusinessDays: 10
+    leadTimeBusinessDays: 10,
+    validityDays: 30
   }
   const adjustmentErrors = (input: unknown) => {
     const result = checkQuoteAdjustments(input)
@@ -160,8 +165,110 @@ describe("checkQuoteAdjustments", () => {
     ).toBe(false)
   })
 
+  it("accepts a validity from 1 to 365 days and refuses one outside", () => {
+    for (const days of [1, 365])
+      expect(
+        checkQuoteAdjustments({ ...adjustments, validityDays: days })
+      ).toEqual({ ok: true, value: { ...adjustments, validityDays: days } })
+    for (const days of [0, 366])
+      expect(adjustmentErrors({ ...adjustments, validityDays: days })).toEqual({
+        validityDays: "La validité va de 1 à 365 jours."
+      })
+    expect(
+      checkQuoteAdjustments({ ...adjustments, validityDays: 2.5 }).ok
+    ).toBe(false)
+  })
+
   it("requires every adjustment", () => {
     const { discountPercent: _, ...withoutDiscount } = adjustments
     expect(checkQuoteAdjustments(withoutDiscount).ok).toBe(false)
+  })
+})
+
+describe("checkQuoteDetails", () => {
+  const details = { clientId: 2, subject: "Supports de téléphone" }
+  const detailErrors = (input: unknown) => {
+    const result = checkQuoteDetails(input)
+    return result.ok ? {} : result.errors
+  }
+
+  it("accepts a client and a subject", () => {
+    expect(checkQuoteDetails(details)).toEqual({ ok: true, value: details })
+    expect(checkQuoteDetails({ ...details, subject: "x".repeat(80) }).ok).toBe(
+      true
+    )
+  })
+
+  it("refuses an empty subject, one of spaces or one of more than 80 characters", () => {
+    for (const subject of ["", "   ", "x".repeat(81)])
+      expect(detailErrors({ ...details, subject }), subject).toEqual({
+        subject: subjectMessage
+      })
+  })
+
+  it("requires a client", () => {
+    expect(detailErrors({ ...details, clientId: 0 })).toEqual({
+      clientId: "Choisissez le client."
+    })
+  })
+})
+
+describe("checkQuoteLineChanges", () => {
+  const changes = { spoolId: 2, printerId: 3, otherCostsCents: 1250 }
+  const changeErrors = (input: unknown) => {
+    const result = checkQuoteLineChanges(input)
+    return result.ok ? {} : result.errors
+  }
+
+  it("accepts a spool, a printer and other costs of 0 or more", () => {
+    expect(checkQuoteLineChanges(changes)).toEqual({ ok: true, value: changes })
+    expect(checkQuoteLineChanges({ ...changes, otherCostsCents: 0 }).ok).toBe(
+      true
+    )
+  })
+
+  it("refuses negative other costs", () => {
+    expect(changeErrors({ ...changes, otherCostsCents: -1 })).toEqual({
+      otherCostsCents: "Les autres coûts valent 0 ou plus."
+    })
+  })
+
+  it("requires a spool and a printer", () => {
+    expect(changeErrors({ ...changes, spoolId: 0, printerId: 0 })).toEqual({
+      spoolId: "Choisissez la bobine.",
+      printerId: "Choisissez l’imprimante."
+    })
+  })
+})
+
+describe("checkLaborMinutes", () => {
+  const minutes: LaborMinutesFields = {
+    designMinutes: 0,
+    slicerMinutes: 10,
+    launchMinutes: 5,
+    removalMinutes: 3,
+    finishingMinutes: 5,
+    qualityMinutes: 2
+  }
+
+  it("accepts whole minutes of 0 or more, without a maximum", () => {
+    expect(checkLaborMinutes(minutes)).toEqual({ ok: true, value: minutes })
+    expect(checkLaborMinutes({ ...minutes, designMinutes: 100_000 }).ok).toBe(
+      true
+    )
+  })
+
+  it("refuses a negative or a non-whole number of minutes, step by step", () => {
+    for (const step of Object.keys(minutes))
+      for (const value of [-1, 2.5]) {
+        const result = checkLaborMinutes({ ...minutes, [step]: value })
+        expect(result.ok, `${step} ${value}`).toBe(false)
+        if (!result.ok)
+          expect(Object.keys(result.errors), `${step} ${value}`).toEqual([step])
+      }
+    const negative = checkLaborMinutes({ ...minutes, finishingMinutes: -5 })
+    expect(negative.ok ? {} : negative.errors).toEqual({
+      finishingMinutes: "Les minutes valent 0 ou plus, en nombre entier."
+    })
   })
 })
