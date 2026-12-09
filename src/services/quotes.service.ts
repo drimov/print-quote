@@ -5,6 +5,7 @@ import {
   addQuote,
   addQuoteLine as insertQuoteLine,
   cancelExpiredQuotes,
+  deleteDraftQuote,
   getQuote as readQuote,
   getQuoteDay,
   listClientQuotes as readClientQuotes,
@@ -1152,6 +1153,21 @@ const cancelExpired = Effect.gen(function* () {
   const { day, now } = yield* today
   yield* cancelExpiredQuotes(day, now)
 })
+
+// Deletes a draft, with its lines (INTENT.md, Cycle de vie: only a draft is
+// deleted); its number is never given again. The status is checked by the
+// delete itself: a quote that is not a draft, or no longer, fails with
+// QuoteNotDraft.
+export const deleteQuote = (number: string) =>
+  Effect.gen(function* () {
+    const parsed = parseQuoteNumber(number)
+    const quote = yield* found(
+      parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber)),
+      "quote"
+    )
+    const deleted = yield* deleteDraftQuote(quote.id)
+    if (!deleted) return yield* new QuoteNotDraft()
+  })
 
 // What a line priced again now would keep, without the names of its spool
 // and printer: its rates and amounts.

@@ -99,7 +99,9 @@ test("a product of the catalog is quoted with its G-code, minutes and real margi
 
   // Opened again from the server.
   await openPage(page, `/quotes/${quoteNumber}`)
-  await expect(page.getByText("Brouillon").first()).toBeVisible()
+  await expect(
+    page.getByText("Brouillon", { exact: true }).first()
+  ).toBeVisible()
   await expect(piece(page)).toContainText("Produit du catalogue")
   await expect(piece(page)).toContainText("Marge réelle 40 %")
   // 12 min on each of the 2 pieces.

@@ -165,6 +165,7 @@ const saving = {
   setLineMinutes: vi.fn(),
   sendQuote: vi.fn(),
   reviseQuote: vi.fn(),
+  deleteQuote: vi.fn(),
   recalculateQuote: vi.fn(),
   decideQuote: vi.fn()
 }

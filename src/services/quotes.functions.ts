@@ -8,6 +8,7 @@ import {
   createProductQuote,
   createQuote,
   decideQuote,
+  deleteQuote,
   editQuote,
   editQuoteLine,
   getQuote,
@@ -123,6 +124,12 @@ export const decideQuoteFn = createServerFn({ method: "POST" })
   .handler(({ data: { number, decision } }) =>
     run(toResult(decideQuote(number, decision)))
   )
+
+// Deletes a draft; a quote that is no longer a draft gives back the error's
+// tag.
+export const deleteQuoteFn = createServerFn({ method: "POST" })
+  .validator(quoteNumberValidator)
+  .handler(({ data }) => run(toResult(deleteQuote(data.number))))
 
 // Recalculates a draft with the settings of the moment; gives back the tag of
 // a quote no longer a draft or of a line that can no longer be priced.
