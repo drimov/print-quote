@@ -305,7 +305,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - 10 pièces à 4 copies par plateau font 3 plateaux.
 - Avec 10 € de filament, électricité et usure, et 10 % d'échec, les échecs ajoutent 1,11 €.
 - Un total HT de 1 000 € avec 30 % d'acompte donne un acompte de 300 € et un solde de 700 €.
-- La bobine, l'imprimante, les autres coûts et la quantité d'une ligne se modifient sur un brouillon, ainsi que la marge réelle d'une pièce ponctuelle ; la ligne est recalculée avec les réglages qu'elle garde, et l'alerte de stock suit la nouvelle quantité ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre d'une pièce ponctuelle se saisissent sur un brouillon ; celles d'un produit s'affichent sans se saisir.
+- La bobine, l'imprimante, les autres coûts et la quantité d'une ligne se modifient sur un brouillon, ainsi que la marge réelle d'une pièce ponctuelle ; une autre bobine, imprimante ou quantité recalcule la ligne avec les réglages du moment, une autre marge ne change que son prix, et l'alerte de stock suit la nouvelle quantité ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre d'une pièce ponctuelle se saisissent sur un brouillon ; celles d'un produit s'affichent sans se saisir.
 - Sur tablette et téléphone, le total HT, le bénéfice net, les avertissements et l'action principale restent visibles pendant le défilement du devis.
 - Avec un poids de 20 g par pièce et 10 pièces, le filament compté est 200 g.
 - Une marge réelle au-dessus de 95 %, ou une quantité hors de 1 à 999, est refusée.

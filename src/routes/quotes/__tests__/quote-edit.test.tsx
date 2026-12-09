@@ -229,6 +229,9 @@ const reviseQuoteFn = vi.fn((quoteNumber: string) =>
 
 const money = (cents: number) => formatCents(cents, "EUR")
 
+const repricedMessage =
+  "Pièce enregistrée, recalculée avec les réglages actuels."
+
 async function renderQuote(quote?: QuoteView) {
   const choices: QuoteChoices = await run(listQuoteChoices)
   return renderScreen(
@@ -308,7 +311,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     save(piece())
 
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Pièce enregistrée.")
+      expect(toast.success).toHaveBeenCalledWith(repricedMessage)
     )
     expect(editQuoteLineFn).toHaveBeenCalledWith(number, 1, {
       spoolId: 2,
@@ -471,7 +474,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     save(piece())
 
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Pièce enregistrée.")
+      expect(toast.success).toHaveBeenCalledWith(repricedMessage)
     )
     await waitFor(async () =>
       expect(piece().getByLabelText("Bobine").textContent).toContain(
@@ -492,7 +495,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     save(piece())
 
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Pièce enregistrée.")
+      expect(toast.success).toHaveBeenCalledWith(repricedMessage)
     )
     expect(editQuoteLineFn).toHaveBeenCalledWith(number, 1, {
       spoolId: 1,
@@ -565,25 +568,17 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     )
   })
 
-  it("shows the error of a quantity changed once the settings changed", async () => {
+  it("says when only the real margin or the other costs are saved, without a recalculation", async () => {
     await renderQuote()
-    resetSettingsFake({
-      ...laborRatesExample,
-      laborRateSlicerCents: 9000,
-      ...quoteDefaultsExample,
-      currency: "EUR",
-      timeZone: "Europe/Paris"
-    })
 
-    typeIn(piece(), "Quantité", "20")
+    typeIn(piece(), "Marge réelle", "60 %")
+    typeIn(piece(), "Autres coûts", "5")
     save(piece())
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        labels.errors.LineSettingsChanged
-      )
+      expect(toast.success).toHaveBeenCalledWith("Pièce enregistrée.")
     )
-    expect((await readQuote()).lines[0]?.quantity).toBe(10)
+    expect((await readQuote()).lines[0]?.realMarginPercent).toBe(60)
   })
 
   it("saves the labor minutes of a one-off part, and the labor is recalculated", async () => {

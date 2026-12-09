@@ -81,7 +81,9 @@ test("another spool, another printer and other costs recalculate the cost price 
 
   await choose(page, "Bobine", otherSpool)
   await piece(page).getByRole("button", { name: "Enregistrer" }).click()
-  await expect(page.getByText("Pièce enregistrée.").last()).toBeVisible()
+  await expect(
+    page.getByText("Pièce enregistrée, recalculée avec les réglages actuels.")
+  ).toBeVisible()
   await expect.poll(() => cost(page, "Filament")).toBeGreaterThan(firstFilament)
   const spoolPrice = await salePrice(page)
   expect(spoolPrice).toBeGreaterThan(firstPrice)
@@ -95,7 +97,9 @@ test("another spool, another printer and other costs recalculate the cost price 
   await choose(page, "Imprimante", otherPrinter)
   await piece(page).getByLabel("Autres coûts").fill("12,50 €")
   await piece(page).getByRole("button", { name: "Enregistrer" }).click()
-  await expect(page.getByText("Pièce enregistrée.").last()).toBeVisible()
+  await expect(
+    page.getByText("Pièce enregistrée, recalculée avec les réglages actuels.")
+  ).toBeVisible()
   await expect(costRow(page, "Autres coûts")).toContainText("12,50 €")
   expect(await cost(page, "Électricité")).toBeGreaterThanOrEqual(
     firstElectricity

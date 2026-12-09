@@ -34,22 +34,15 @@ test("another quantity and another real margin recalculate the line, kept after 
   page
 }) => {
   await openPage(page, `/quotes/${quoteNumber}`)
-  // A setting changed in parallel since the quote was calculated: the
-  // quantity changes once it is recalculated.
-  const recalculate = page.getByRole("button", { name: "Recalculer" }).first()
-  if (await recalculate.isVisible()) {
-    await recalculate.click()
-    await expect(
-      page.getByText("Brouillon recalculé avec les réglages actuels.")
-    ).toBeVisible()
-  }
   const filamentBefore = await cost(page, "Filament")
   const priceBefore = await salePrice(page)
 
   await piece(page).getByLabel("Quantité").fill("20")
   await piece(page).getByLabel("Marge réelle").fill("60 %")
   await piece(page).getByRole("button", { name: "Enregistrer" }).click()
-  await expect(page.getByText("Pièce enregistrée.")).toBeVisible()
+  await expect(
+    page.getByText("Pièce enregistrée, recalculée avec les réglages actuels.")
+  ).toBeVisible()
 
   await page.reload()
   await expect(
@@ -57,7 +50,9 @@ test("another quantity and another real margin recalculate the line, kept after 
   ).toBeVisible()
   await expect(piece(page).getByLabel("Quantité")).toHaveValue("20")
   await expect(piece(page).getByLabel("Marge réelle")).toHaveValue("60 %")
-  // Twice the filament, to the cent; the price is the cost price / (1 − 60 %).
+  // Priced again with the settings of the moment, which other specs change in
+  // parallel: only relations are checked. Twice the filament, to the cent; the
+  // price is the cost price / (1 − 60 %).
   expect(
     Math.abs((await cost(page, "Filament")) - 2 * filamentBefore)
   ).toBeLessThanOrEqual(1)

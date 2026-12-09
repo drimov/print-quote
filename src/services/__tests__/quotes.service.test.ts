@@ -1106,7 +1106,7 @@ describe("createProductQuote", () => {
           realMarginPercent: 40
         })
       )
-    ).toEqual({ ok: true, value: undefined })
+    ).toEqual({ ok: true, value: { repriced: true } })
 
     const after = (await run(getQuote(number)))?.lines[0]
     expect(after).toMatchObject({
@@ -1148,7 +1148,7 @@ describe("createProductQuote", () => {
 
     expect(await runResult(editQuoteLine(number, 1, changes))).toEqual({
       ok: true,
-      value: undefined
+      value: { repriced: true }
     })
     expect((await run(getQuote(number)))?.lines[0]).toMatchObject({
       quantity: 20,
@@ -1478,7 +1478,7 @@ describe("editQuoteLine", () => {
   it("recalculates the cost price and the price with another spool", async () => {
     expect(
       await runResult(editQuoteLine(number, 1, { ...unchanged, spoolId: 2 }))
-    ).toEqual({ ok: true, value: undefined })
+    ).toEqual({ ok: true, value: { repriced: true } })
 
     // 200 g at 50 € the kg instead of 25 €.
     expect(await line()).toMatchObject({
@@ -1609,7 +1609,7 @@ describe("editQuoteLine", () => {
   it("recalculates the plates, the filament, the costs and the labor of another quantity", async () => {
     expect(
       await runResult(editQuoteLine(number, 1, { ...unchanged, quantity: 20 }))
-    ).toEqual({ ok: true, value: undefined })
+    ).toEqual({ ok: true, value: { repriced: true } })
 
     // 5 plates of 2 h, 400 g; labor: 10 min of slicer, 5 min on each plate,
     // 3 + 5 min at 30 €/h and 2 min at 60 €/h on each of the 20 pieces.
@@ -1651,21 +1651,31 @@ describe("editQuoteLine", () => {
   it("keeps what the line was calculated with when only its real margin changes", async () => {
     resetSettingsFake({ ...savedSettings, laborRateSlicerCents: 9000 })
 
-    await runResult(
-      editQuoteLine(number, 1, { ...unchanged, realMarginPercent: 60 })
-    )
+    expect(
+      await runResult(
+        editQuoteLine(number, 1, { ...unchanged, realMarginPercent: 60 })
+      )
+    ).toEqual({ ok: true, value: { repriced: false } })
 
     expect(await cost("labor")).toBe(7250)
     expect((await line())?.costPriceCents).toBe(8830)
   })
 
-  it("refuses another quantity once the settings changed since the line was calculated, and changes nothing", async () => {
-    resetSettingsFake({ ...savedSettings, kwhPriceTenThousandths: 4000 })
+  it("recalculates another quantity with the settings of the moment", async () => {
+    resetSettingsFake({
+      ...savedSettings,
+      kwhPriceTenThousandths: 4000,
+      laborRateSlicerCents: 9000
+    })
 
     expect(
       await runResult(editQuoteLine(number, 1, { ...unchanged, quantity: 20 }))
-    ).toEqual({ ok: false, error: "LineSettingsChanged" })
-    expect(await line()).toMatchObject({ quantity: 10, costPriceCents: 8830 })
+    ).toEqual({ ok: true, value: { repriced: true } })
+
+    // 5 plates × 0,2 kW × 2 h at 0,40 € the kWh; the slicer's 10 min at 90 €/h.
+    expect(await line()).toMatchObject({ quantity: 20, plates: 5 })
+    expect(await cost("electricity")).toBe(80)
+    expect(await cost("labor")).toBe(14750)
   })
 
   it("recalculates another quantity with the settings of the moment when the spool changes too", async () => {

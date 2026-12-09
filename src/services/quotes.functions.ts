@@ -67,9 +67,8 @@ export const editQuoteFn = createServerFn({ method: "POST" })
   )
 
 // Changes the spool, the printer, the other costs, the quantity and the real
-// margin of a line of a draft; gives back the tag of a quote no longer a
-// draft, of settings changed since the line was calculated or of a missing
-// rate.
+// margin of a line of a draft; gives back whether it was priced again, or
+// the tag of a quote no longer a draft or of a missing rate.
 export const editQuoteLineFn = createServerFn({ method: "POST" })
   .validator(editQuoteLineValidator)
   .handler(({ data: { number, lineId, ...changes } }) =>

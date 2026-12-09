@@ -49,7 +49,7 @@ export type EditQuoteLine = (
   number: string,
   lineId: number,
   changes: QuoteLineChangesFields
-) => SaveResult
+) => SaveResult<{ repriced: boolean }>
 
 // Saves the labor minutes of a line (setLineMinutesFn).
 export type SetLineMinutes = (
@@ -153,7 +153,10 @@ export function QuoteLinePanel({
     setErrors({})
     await save(
       () => editQuoteLine(quoteNumber, line.id, result.value),
-      "Pièce enregistrée."
+      ({ repriced }) =>
+        repriced
+          ? "Pièce enregistrée, recalculée avec les réglages actuels."
+          : "Pièce enregistrée."
     )
   }
 
