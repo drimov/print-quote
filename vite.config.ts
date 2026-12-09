@@ -602,7 +602,9 @@ const config = defineConfig({
         test: {
           name: "node",
           environment: "node",
-          include: ["src/**/*.test.ts"]
+          include: ["src/**/*.test.ts"],
+          // Migrates the test database once, not in every contract test.
+          globalSetup: ["src/test/global-setup.ts"]
         }
       },
       {
