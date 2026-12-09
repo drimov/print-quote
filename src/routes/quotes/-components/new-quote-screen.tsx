@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import { Layers, TriangleAlert } from "lucide-react"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
@@ -100,6 +100,7 @@ function GcodeDropZone({
   importGcode: ImportGcode
   onRead: (slicedFile: SlicedFileView) => void
 }) {
+  const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const [reading, setReading] = useState(false)
 
@@ -114,8 +115,11 @@ function GcodeDropZone({
     setReading(true)
     try {
       const result = await importGcode(form)
-      if (result.ok) onRead(result.value)
-      else toast.error(labels.errors[result.error])
+      if (result.ok) {
+        onRead(result.value)
+        toast.success("G-code importé.")
+        await router.invalidate()
+      } else toast.error(labels.errors[result.error])
     } catch {
       toast.error(unexpectedError)
     } finally {
@@ -260,8 +264,7 @@ function FileSummary({
         <UnknownSpool spool={spool} swatches={swatches} />
       ) : slicedFile.printer ? (
         <p className="text-[13px] text-muted-foreground">
-          Bobine et imprimante reconnues d’après le G-code (matériau, marque,
-          couleur ; modèle).
+          Imprimante reconnue d’après le modèle du G-code.
         </p>
       ) : null}
     </div>
