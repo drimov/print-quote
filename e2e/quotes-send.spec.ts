@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 
 import { openPage } from "./helpers"
 import { attachmentOf, findMail } from "./mailpit"
-import { createDraftQuote } from "./quotes"
+import { createDraftQuote, saveSender } from "./quotes"
 
 // The tests run one after the other. Only the email of this run's subject is
 // read from Mailpit.
@@ -12,24 +12,11 @@ const run = Date.now()
 const sender = `devis-${run}@atelier.test`
 const client = "contact@garage-moreau.fr"
 
-const headerGroup = (page: Page) =>
-  page.locator("section").filter({
-    has: page.getByRole("heading", { name: "En-tête du devis PDF" })
-  })
-
-// The sender address of this run, saved in the settings (story 3).
-async function saveSender(page: Page) {
-  await openPage(page, "/settings")
-  await headerGroup(page).getByLabel("Email d’envoi").fill(sender)
-  await headerGroup(page).getByRole("button", { name: "Enregistrer" }).click()
-  await expect(page.getByText("En-tête enregistré.")).toBeVisible()
-}
-
 test("a draft's email, prefilled then edited, leaves from the sender address with its PDF, and the quote is sent", async ({
   page,
   request
 }) => {
-  await saveSender(page)
+  await saveSender(page, sender)
   const quoteNumber = await createDraftQuote(page, run)
   await openPage(page, `/quotes/${quoteNumber}`)
   await page

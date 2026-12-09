@@ -9,6 +9,7 @@ import {
   checkQuoteAdjustments,
   checkQuoteDetails,
   checkQuoteLineChanges,
+  decideQuoteValidator,
   isQuoteQuantity,
   newQuoteSearch,
   quoteSearch,
@@ -403,5 +404,30 @@ describe("newQuoteSearch and quoteSearch", () => {
     expect(quoteSearch({ line: 0 })).toEqual({})
     expect(quoteSearch({ line: 1.5 })).toEqual({})
     expect(quoteSearch({ line: "4" })).toEqual({})
+  })
+})
+
+describe("decideQuoteValidator", () => {
+  const validate = (input: unknown) =>
+    decideQuoteValidator["~standard"].validate(input)
+  const refused = (input: unknown) => {
+    const result = validate(input)
+    return "issues" in result ? result.issues?.map((issue) => issue.path) : []
+  }
+
+  it("takes the number of the quote and the answer of the client", () => {
+    for (const decision of ["accepted", "declined"]) {
+      const input = { number: "D-20261209-01", decision }
+      expect(validate(input)).toEqual({ value: input })
+    }
+  })
+
+  it("refuses another status, or a number longer than a quote number", () => {
+    expect(refused({ number: "D-20261209-01", decision: "cancelled" })).toEqual(
+      [["decision"]]
+    )
+    expect(
+      refused({ number: "D-".padEnd(21, "0"), decision: "accepted" })
+    ).toEqual([["number"]])
   })
 })

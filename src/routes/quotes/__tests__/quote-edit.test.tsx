@@ -231,6 +231,7 @@ async function renderQuote(quote?: QuoteView) {
       editQuoteLine={editQuoteLineFn}
       setLineMinutes={setLineMinutesFn}
       sendQuote={sendQuoteFn}
+      decideQuote={vi.fn()}
     />
   )
 }
@@ -376,6 +377,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
         editQuoteLine={editQuoteLineFn}
         setLineMinutes={setLineMinutesFn}
         sendQuote={sendQuoteFn}
+        decideQuote={vi.fn()}
       />
     )
 
@@ -400,6 +402,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
         editQuoteLine={editQuoteLineFn}
         setLineMinutes={setLineMinutesFn}
         sendQuote={sendQuoteFn}
+        decideQuote={vi.fn()}
       />
     )
 
@@ -430,6 +433,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
           }}
           setLineMinutes={setLineMinutesFn}
           sendQuote={sendQuoteFn}
+          decideQuote={vi.fn()}
         />
       )
     }

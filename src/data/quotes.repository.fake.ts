@@ -24,7 +24,14 @@ export const addQuote: typeof Real.addQuote = (quote, line) =>
     const dayNumber = (counters.get(quote.issuedOn) ?? 0) + 1
     counters.set(quote.issuedOn, dayNumber)
     const id = quoteRows.length + 1
-    quoteRows.push({ id, ...quote, dayNumber, status: "draft", sentAt: null })
+    quoteRows.push({
+      id,
+      ...quote,
+      dayNumber,
+      status: "draft",
+      sentAt: null,
+      decidedAt: null
+    })
     lineRows.push({ id: lineRows.length + 1, quoteId: id, ...line })
     return dayNumber
   })
@@ -129,4 +136,18 @@ export const markQuoteSent: typeof Real.markQuoteSent = (id, sentAt) =>
         row.id === id ? { ...row, status: "sent", sentAt } : row
       )
     return draft
+  })
+
+export const markQuoteDecided: typeof Real.markQuoteDecided = (
+  id,
+  decision,
+  decidedAt
+) =>
+  Effect.sync(() => {
+    const sent = quoteRows.some((row) => row.id === id && row.status === "sent")
+    if (sent)
+      quoteRows = quoteRows.map((row) =>
+        row.id === id ? { ...row, status: decision, decidedAt } : row
+      )
+    return sent
   })
