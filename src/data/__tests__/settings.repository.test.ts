@@ -14,6 +14,14 @@ import { Database, openDatabase, type Db } from "@/data/database"
 import * as Real from "@/data/settings.repository"
 import * as Fake from "@/data/settings.repository.fake"
 
+import {
+  electricityExample,
+  failureRatesExample,
+  fixedCostsExample,
+  laborRatesExample,
+  wearFactorsExample
+} from "./settings-fixtures"
+
 const example = {
   rentCents: 15000,
   propertyTaxCents: 3000,
@@ -67,6 +75,125 @@ describe.each(implementations)(
         ...example,
         rentCents: 20000
       })
+    })
+
+    it("has no production costs before the first save", async () => {
+      expect(await run(repository.getProductionCosts)).toBeUndefined()
+    })
+
+    it("saves each production cost group and reads it back", async () => {
+      await run(repository.saveLaborRates(laborRatesExample))
+      await run(repository.saveElectricity(electricityExample))
+      await run(repository.saveFailureRates(failureRatesExample))
+      await run(repository.saveWearFactors(wearFactorsExample))
+      await run(repository.savePrintTimeRounding({ roundPrintTimeUp: true }))
+      expect(await run(repository.getProductionCosts)).toEqual({
+        ...laborRatesExample,
+        ...electricityExample,
+        ...failureRatesExample,
+        ...wearFactorsExample,
+        roundPrintTimeUp: true
+      })
+    })
+
+    it("keeps the 4 decimals of the kWh price", async () => {
+      await run(
+        repository.saveElectricity({
+          kwhPriceTenThousandths: 1948,
+          consumablesCentsPerHour: 10
+        })
+      )
+      expect(
+        (await run(repository.getProductionCosts))?.kwhPriceTenThousandths
+      ).toBe(1948)
+    })
+
+    it("leaves the unsaved groups empty", async () => {
+      await run(repository.saveElectricity(electricityExample))
+      expect(await run(repository.getProductionCosts)).toEqual({
+        laborRateDesignCents: null,
+        laborRateSlicerCents: null,
+        laborRateLaunchCents: null,
+        laborRateRemovalCents: null,
+        laborRateFinishingCents: null,
+        laborRateQualityCents: null,
+        ...electricityExample,
+        failurePercentPla: null,
+        failurePercentPetg: null,
+        failurePercentAbsAsa: null,
+        failurePercentTpu: null,
+        wearFactorNormalHundredths: null,
+        wearFactorTpuHundredths: null,
+        wearFactorAbrasiveHundredths: null,
+        wearFactorGlowHundredths: null,
+        roundPrintTimeUp: null
+      })
+    })
+
+    it("has no fixed costs when only another group was saved", async () => {
+      await run(repository.saveLaborRates(laborRatesExample))
+      expect(await run(repository.getFixedCosts)).toBeUndefined()
+    })
+
+    it("saves a group without touching the columns of the other groups", async () => {
+      await run(repository.saveFixedCosts(fixedCostsExample))
+      await run(repository.saveLaborRates(laborRatesExample))
+      await run(repository.saveElectricity(electricityExample))
+      await run(repository.saveFailureRates(failureRatesExample))
+      await run(repository.saveWearFactors(wearFactorsExample))
+      await run(repository.savePrintTimeRounding({ roundPrintTimeUp: true }))
+
+      const before = await run(repository.getProductionCosts)
+      await run(
+        repository.saveFixedCosts({ ...fixedCostsExample, rentCents: 99900 })
+      )
+      expect(await run(repository.getProductionCosts)).toEqual(before)
+
+      // Each group in turn: after each save, only its own columns changed.
+      const changes = [
+        {
+          save: repository.saveLaborRates({
+            ...laborRatesExample,
+            laborRateDesignCents: 4500
+          }),
+          changed: { laborRateDesignCents: 4500 }
+        },
+        {
+          save: repository.saveElectricity({
+            ...electricityExample,
+            kwhPriceTenThousandths: 2500
+          }),
+          changed: { kwhPriceTenThousandths: 2500 }
+        },
+        {
+          save: repository.saveFailureRates({
+            ...failureRatesExample,
+            failurePercentPla: 7
+          }),
+          changed: { failurePercentPla: 7 }
+        },
+        {
+          save: repository.saveWearFactors({
+            ...wearFactorsExample,
+            wearFactorGlowHundredths: 300
+          }),
+          changed: { wearFactorGlowHundredths: 300 }
+        },
+        {
+          save: repository.savePrintTimeRounding({ roundPrintTimeUp: false }),
+          changed: { roundPrintTimeUp: false }
+        }
+      ]
+      let expected = before
+      for (const { save, changed } of changes) {
+        await run(save)
+        expected = { ...expected, ...changed } as typeof before
+        expect(await run(repository.getProductionCosts)).toEqual(expected)
+        expect(await run(repository.getFixedCosts)).toEqual({
+          ...fixedCostsExample,
+          rentCents: 99900
+        })
+      }
     })
   }
 )

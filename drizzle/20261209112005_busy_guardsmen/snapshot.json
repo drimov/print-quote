@@ -1,0 +1,791 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0e34a1f9-24a5-465d-920d-bab9015fc090",
+  "prevIds": [
+    "7722dd7a-72bb-42eb-9ede-e9e663ba7bfa"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "laborRateDesignCents"
+      ],
+      "writes": [
+        "s|col|public.settings.laborRateDesignCents",
+        "n|col|public.settings.laborRateDesignCents",
+        "e|col|public.settings.laborRateDesignCents"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "laborRateSlicerCents"
+      ],
+      "writes": [
+        "s|col|public.settings.laborRateSlicerCents",
+        "n|col|public.settings.laborRateSlicerCents",
+        "e|col|public.settings.laborRateSlicerCents"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "laborRateLaunchCents"
+      ],
+      "writes": [
+        "s|col|public.settings.laborRateLaunchCents",
+        "n|col|public.settings.laborRateLaunchCents",
+        "e|col|public.settings.laborRateLaunchCents"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "laborRateRemovalCents"
+      ],
+      "writes": [
+        "s|col|public.settings.laborRateRemovalCents",
+        "n|col|public.settings.laborRateRemovalCents",
+        "e|col|public.settings.laborRateRemovalCents"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "laborRateFinishingCents"
+      ],
+      "writes": [
+        "s|col|public.settings.laborRateFinishingCents",
+        "n|col|public.settings.laborRateFinishingCents",
+        "e|col|public.settings.laborRateFinishingCents"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "laborRateQualityCents"
+      ],
+      "writes": [
+        "s|col|public.settings.laborRateQualityCents",
+        "n|col|public.settings.laborRateQualityCents",
+        "e|col|public.settings.laborRateQualityCents"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "kwhPriceTenThousandths"
+      ],
+      "writes": [
+        "s|col|public.settings.kwhPriceTenThousandths",
+        "n|col|public.settings.kwhPriceTenThousandths",
+        "e|col|public.settings.kwhPriceTenThousandths"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "consumablesCentsPerHour"
+      ],
+      "writes": [
+        "s|col|public.settings.consumablesCentsPerHour",
+        "n|col|public.settings.consumablesCentsPerHour",
+        "e|col|public.settings.consumablesCentsPerHour"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "failurePercentPla"
+      ],
+      "writes": [
+        "s|col|public.settings.failurePercentPla",
+        "n|col|public.settings.failurePercentPla",
+        "e|col|public.settings.failurePercentPla"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "failurePercentPetg"
+      ],
+      "writes": [
+        "s|col|public.settings.failurePercentPetg",
+        "n|col|public.settings.failurePercentPetg",
+        "e|col|public.settings.failurePercentPetg"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "failurePercentAbsAsa"
+      ],
+      "writes": [
+        "s|col|public.settings.failurePercentAbsAsa",
+        "n|col|public.settings.failurePercentAbsAsa",
+        "e|col|public.settings.failurePercentAbsAsa"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "failurePercentTpu"
+      ],
+      "writes": [
+        "s|col|public.settings.failurePercentTpu",
+        "n|col|public.settings.failurePercentTpu",
+        "e|col|public.settings.failurePercentTpu"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "wearFactorNormalHundredths"
+      ],
+      "writes": [
+        "s|col|public.settings.wearFactorNormalHundredths",
+        "n|col|public.settings.wearFactorNormalHundredths",
+        "e|col|public.settings.wearFactorNormalHundredths"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "wearFactorTpuHundredths"
+      ],
+      "writes": [
+        "s|col|public.settings.wearFactorTpuHundredths",
+        "n|col|public.settings.wearFactorTpuHundredths",
+        "e|col|public.settings.wearFactorTpuHundredths"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "wearFactorAbrasiveHundredths"
+      ],
+      "writes": [
+        "s|col|public.settings.wearFactorAbrasiveHundredths",
+        "n|col|public.settings.wearFactorAbrasiveHundredths",
+        "e|col|public.settings.wearFactorAbrasiveHundredths"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "wearFactorGlowHundredths"
+      ],
+      "writes": [
+        "s|col|public.settings.wearFactorGlowHundredths",
+        "n|col|public.settings.wearFactorGlowHundredths",
+        "e|col|public.settings.wearFactorGlowHundredths"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "roundPrintTimeUp"
+      ],
+      "writes": [
+        "s|col|public.settings.roundPrintTimeUp",
+        "n|col|public.settings.roundPrintTimeUp",
+        "e|col|public.settings.roundPrintTimeUp"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "rentCents"
+      ],
+      "writes": [
+        "s|colprop|public.settings.rentCents.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public",
+        "n|col|public.settings.rentCents"
+      ],
+      "sqlHash": "0cfac70b83f92393"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "propertyTaxCents"
+      ],
+      "writes": [
+        "s|colprop|public.settings.propertyTaxCents.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public",
+        "n|col|public.settings.propertyTaxCents"
+      ],
+      "sqlHash": "681532633093f577"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "chargesCents"
+      ],
+      "writes": [
+        "s|colprop|public.settings.chargesCents.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public",
+        "n|col|public.settings.chargesCents"
+      ],
+      "sqlHash": "1d68b96a2d4223ff"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "insuranceCents"
+      ],
+      "writes": [
+        "s|colprop|public.settings.insuranceCents.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public",
+        "n|col|public.settings.insuranceCents"
+      ],
+      "sqlHash": "f3912034c56172ce"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "softwareCents"
+      ],
+      "writes": [
+        "s|colprop|public.settings.softwareCents.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public",
+        "n|col|public.settings.softwareCents"
+      ],
+      "sqlHash": "ca992ed389e48558"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "internetPhoneCents"
+      ],
+      "writes": [
+        "s|colprop|public.settings.internetPhoneCents.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public",
+        "n|col|public.settings.internetPhoneCents"
+      ],
+      "sqlHash": "9af41ba18bad4ce6"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "equipmentCents"
+      ],
+      "writes": [
+        "s|colprop|public.settings.equipmentCents.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public",
+        "n|col|public.settings.equipmentCents"
+      ],
+      "sqlHash": "a24a5319ffccb849"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "printMinutesPerMonth"
+      ],
+      "writes": [
+        "s|colprop|public.settings.printMinutesPerMonth.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public",
+        "n|col|public.settings.printMinutesPerMonth"
+      ],
+      "sqlHash": "9672d29a1cf713d6"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "laborRateDesignCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "laborRateSlicerCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "laborRateLaunchCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "laborRateRemovalCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "laborRateFinishingCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "laborRateQualityCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "kwhPriceTenThousandths",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "consumablesCentsPerHour",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "failurePercentPla",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "failurePercentPetg",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "failurePercentAbsAsa",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "failurePercentTpu",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "wearFactorNormalHundredths",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "wearFactorTpuHundredths",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "wearFactorAbrasiveHundredths",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "wearFactorGlowHundredths",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "roundPrintTimeUp",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"settings\",\"rentCents\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"settings\",\"propertyTaxCents\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"settings\",\"chargesCents\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"settings\",\"insuranceCents\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"settings\",\"softwareCents\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"settings\",\"internetPhoneCents\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"settings\",\"equipmentCents\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"settings\",\"printMinutesPerMonth\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}
