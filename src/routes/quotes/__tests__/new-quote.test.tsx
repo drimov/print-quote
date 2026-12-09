@@ -37,7 +37,10 @@ import { fakeSpoolRows, resetSpoolsFake } from "@/data/spool.repository.fake"
 import { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
 import type { ImportGcode } from "@/routes/-components/gcode-import"
-import { NewQuoteScreen } from "@/routes/quotes/-components/new-quote-screen"
+import {
+  NewQuoteScreen,
+  type AddTo
+} from "@/routes/quotes/-components/new-quote-screen"
 import {
   fileOfSize,
   gcodeFile,
@@ -57,10 +60,18 @@ import {
   type ProductRow
 } from "@/services/products.service"
 import { defaultMinutes } from "@/services/products.validator"
-import { createProductQuote, createQuote } from "@/services/quotes.service"
+import {
+  addProductQuoteLine,
+  addQuoteLine,
+  createProductQuote,
+  createQuote,
+  getQuote
+} from "@/services/quotes.service"
 import type {
   NewProductQuoteFields,
-  NewQuoteFields
+  NewProductQuoteLineFields,
+  NewQuoteFields,
+  NewQuoteLineFields
 } from "@/services/quotes.validator"
 import {
   addSpoolFromSlicedFile,
@@ -151,6 +162,13 @@ const createQuoteFn = vi.fn((input: NewQuoteFields) =>
   runResultOnFakes(createQuote(input))
 )
 const addClientFn = vi.fn((input: NewClient) => runOnFakes(addClient(input)))
+const addQuoteLineFn = vi.fn((number: string, input: NewQuoteLineFields) =>
+  runResultOnFakes(addQuoteLine(number, input))
+)
+const addProductQuoteLineFn = vi.fn(
+  (number: string, input: NewProductQuoteLineFields) =>
+    runResultOnFakes(addProductQuoteLine(number, input))
+)
 const productSlicedFileFn = vi.fn((productId: number) =>
   runOnFakes(productSlicedFile(productId))
 )
@@ -181,6 +199,8 @@ beforeEach(() => {
   findSpoolFn.mockClear()
   createQuoteFn.mockClear()
   addClientFn.mockClear()
+  addQuoteLineFn.mockClear()
+  addProductQuoteLineFn.mockClear()
   vi.spyOn(toast, "error").mockClear()
   vi.spyOn(toast, "success").mockClear()
 })
@@ -191,15 +211,18 @@ afterEach(cleanup)
 function NewQuotePage({
   initialClients,
   products,
-  importGcode: read = importGcode
+  importGcode: read = importGcode,
+  addTo
 }: {
   initialClients: ClientRow[]
   products: ProductRow[]
   importGcode?: ImportGcode
+  addTo?: AddTo
 }) {
   const [clients, setClients] = useState(initialClients)
   return (
     <NewQuoteScreen
+      addTo={addTo}
       clients={clients}
       products={products}
       productSlicedFile={productSlicedFileFn}
@@ -1017,5 +1040,185 @@ describe("NewQuoteScreen, a product of the catalog", () => {
     expect(await screen.findByText("Choisissez le produit.")).toBeTruthy()
     expect(screen.getByText("Choisissez le client.")).toBeTruthy()
     expect(createProductQuoteFn).not.toHaveBeenCalled()
+  })
+})
+
+// A draft of Thomas Rey, its piece on the sample plate (sliced file 1).
+async function draftToAddTo(): Promise<AddTo> {
+  const clientId = await runOnFakes(insertClient(thomas))
+  const file = await runOnFakes(addSlicedFile(sampleValues))
+  const created = await runResultOnFakes(
+    createQuote({
+      clientId,
+      subject: "Supports de téléphone",
+      slicedFileId: file.id,
+      spoolId: 1,
+      printerId: 2,
+      name: "phone-stand",
+      quantity: 2,
+      realMarginPercent: 50
+    })
+  )
+  if (!created.ok) throw new Error("The quote was not created")
+  return {
+    quoteNumber: created.value,
+    clientName: "Thomas Rey",
+    subject: "Supports de téléphone",
+    addQuoteLine: addQuoteLineFn,
+    addProductQuoteLine: addProductQuoteLineFn
+  }
+}
+
+async function renderAddPiece(addTo: AddTo) {
+  return renderScreen(
+    <NewQuotePage
+      initialClients={await runOnFakes(listClients)}
+      products={await runOnFakes(listProducts)}
+      addTo={addTo}
+    />
+  )
+}
+
+describe("NewQuoteScreen, a piece added to a draft", () => {
+  it("names the quote the piece goes to, and asks for neither client nor subject", async () => {
+    const addTo = await draftToAddTo()
+    await renderAddPiece(addTo)
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Ajouter une pièce" })
+    ).toBeTruthy()
+    expect(
+      screen.getByText(
+        `Au devis ${addTo.quoteNumber} : Thomas Rey, Supports de téléphone.`
+      )
+    ).toBeTruthy()
+    expect(
+      screen.getByRole("link", { name: "Retour au devis" }).getAttribute("href")
+    ).toBe(`/quotes/${addTo.quoteNumber}`)
+
+    chooseFile(gcodeFile())
+    await screen.findByText("phone-stand.gcode")
+
+    expect(screen.queryByRole("combobox", { name: "Client" })).toBeNull()
+    expect(screen.queryByLabelText("Objet")).toBeNull()
+    expect(
+      (screen.getByLabelText("Désignation") as HTMLInputElement).value
+    ).toBe("phone-stand")
+    expect(
+      screen.getByRole("button", { name: "Ajouter la pièce" })
+    ).toBeTruthy()
+    expect(
+      screen.queryByRole("button", { name: "Calculer le devis" })
+    ).toBeNull()
+  })
+
+  it("adds the one-off part to the draft, then opens the quote on it", async () => {
+    const addTo = await draftToAddTo()
+    const { router } = await renderAddPiece(addTo)
+    chooseFile(gcodeFile())
+    await screen.findByText("phone-stand.gcode")
+
+    fireEvent.change(screen.getByLabelText("Désignation"), {
+      target: { value: "cable-clip" }
+    })
+    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+      target: { value: "40 %" }
+    })
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "4" }
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter la pièce" }))
+
+    await waitFor(() =>
+      expect(addQuoteLineFn).toHaveBeenCalledWith(addTo.quoteNumber, {
+        slicedFileId: 2,
+        spoolId: 1,
+        printerId: 2,
+        name: "cable-clip",
+        quantity: 4,
+        realMarginPercent: 40
+      })
+    )
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/quotes/${addTo.quoteNumber}`
+      )
+    )
+    expect(router.state.location.search).toEqual({ line: 2 })
+    expect(toast.success).toHaveBeenCalledWith("Pièce ajoutée.")
+    expect(createQuoteFn).not.toHaveBeenCalled()
+    const quote = await runOnFakes(getQuote(addTo.quoteNumber))
+    expect(
+      quote?.lines.map((line) => `${line.quantity} × ${line.name}`)
+    ).toEqual(["2 × phone-stand", "4 × cable-clip"])
+  })
+
+  it("adds a product of the catalog to the draft", async () => {
+    const addTo = await draftToAddTo()
+    const productId = await addProducts()
+    const { router } = await renderAddPiece(addTo)
+
+    await chooseProductKind()
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Silencieux" }),
+      { key: "Enter" }
+    )
+    await screen.findByText("phone-stand.gcode")
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "3" }
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter la pièce" }))
+
+    await waitFor(() =>
+      expect(addProductQuoteLineFn).toHaveBeenCalledWith(addTo.quoteNumber, {
+        productId,
+        spoolId: 1,
+        printerId: 2,
+        quantity: 3
+      })
+    )
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ line: 2 })
+    )
+    expect(createProductQuoteFn).not.toHaveBeenCalled()
+  })
+
+  it("refuses the part as on a new quote, without sending", async () => {
+    const addTo = await draftToAddTo()
+    await renderAddPiece(addTo)
+    chooseFile(gcodeFile())
+    await screen.findByText("phone-stand.gcode")
+
+    fireEvent.change(screen.getByLabelText("Désignation"), {
+      target: { value: " " }
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter la pièce" }))
+
+    expect(
+      await screen.findByText(
+        "La désignation est obligatoire, 80 caractères au plus."
+      )
+    ).toBeTruthy()
+    expect(screen.getByText("La marge réelle va de 0 à 95 %.")).toBeTruthy()
+    expect(screen.queryByText("Choisissez le client.")).toBeNull()
+    expect(addQuoteLineFn).not.toHaveBeenCalled()
+  })
+
+  it("shows the label of a quote no longer a draft and stays on the form", async () => {
+    const addTo = await draftToAddTo()
+    addQuoteLineFn.mockResolvedValueOnce({ ok: false, error: "QuoteNotDraft" })
+    const { router } = await renderAddPiece(addTo)
+    chooseFile(gcodeFile())
+    await screen.findByText("phone-stand.gcode")
+
+    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+      target: { value: "40 %" }
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter la pièce" }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(labels.errors.QuoteNotDraft)
+    )
+    expect(router.state.location.pathname).toBe("/")
   })
 })

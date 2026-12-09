@@ -90,6 +90,7 @@ function shortageText({
 
 export function QuoteDetailScreen({
   quote,
+  selectedLineId,
   pdf,
   choices,
   adjustQuote,
@@ -98,6 +99,8 @@ export function QuoteDetailScreen({
   setLineMinutes
 }: {
   quote: QuoteView
+  // The line to open first, the one just added; the first line otherwise.
+  selectedLineId?: number
   // What the PDF shows, prepared by the server without any cost.
   pdf: QuotePdf
   choices: QuoteChoices
@@ -108,9 +111,10 @@ export function QuoteDetailScreen({
 }) {
   const currency = useCurrency()
   const money = (cents: number) => formatCents(cents, currency)
-  const [selected, setSelected] = useState(0)
+  const [selected, setSelected] = useState(selectedLineId)
   const [dialog, setDialog] = useState<DialogName | null>(null)
-  const line = quote.lines[selected] ?? quote.lines[0]
+  const line =
+    quote.lines.find((each) => each.id === selected) ?? quote.lines[0]
   const status = labels.status[quote.status]
   const close = () => setDialog(null)
   const primaryAction = actionsByStatus[quote.status][0]
@@ -208,15 +212,15 @@ export function QuoteDetailScreen({
             editQuote={editQuote}
           />
           <h2 className="font-heading text-base font-bold">Pièces</h2>
-          {quote.lines.map((piece, index) => (
+          {quote.lines.map((piece) => (
             <Button
               key={piece.id}
               variant="outline"
-              aria-pressed={index === selected}
-              onClick={() => setSelected(index)}
+              aria-pressed={piece === line}
+              onClick={() => setSelected(piece.id)}
               className={cn(
                 "h-auto items-start justify-start gap-3 bg-card p-3 text-left text-[15px] leading-[1.45] font-normal whitespace-normal hover:bg-card",
-                index === selected &&
+                piece === line &&
                   "border-primary shadow-[inset_3px_0_0_var(--primary)] dark:border-primary"
               )}
             >
@@ -251,16 +255,19 @@ export function QuoteDetailScreen({
               </span>
             </Button>
           ))}
-          <Link
-            to="/quotes/new"
-            className={buttonVariants({
-              variant: "outline",
-              size: "lg",
-              className: "border-dashed border-border bg-card font-semibold"
-            })}
-          >
-            Ajouter une pièce
-          </Link>
+          {quote.status === "draft" ? (
+            <Link
+              to="/quotes/new"
+              search={{ quote: quote.quoteNumber }}
+              className={buttonVariants({
+                variant: "outline",
+                size: "lg",
+                className: "border-dashed border-border bg-card font-semibold"
+              })}
+            >
+              Ajouter une pièce
+            </Link>
+          ) : null}
           <QuoteAdjustmentsPanel quote={quote} adjustQuote={adjustQuote} />
         </section>
 
