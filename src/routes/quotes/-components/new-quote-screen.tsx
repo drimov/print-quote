@@ -43,6 +43,7 @@ import {
 import type { ClientRow, NewClient } from "@/services/clients.service"
 import type { NewQuoteFields } from "@/services/quotes.validator"
 import { checkNewQuote } from "@/services/quotes.validator"
+import type { Result } from "@/services/result"
 import type {
   PrinterChoice,
   SlicedFileView,
@@ -57,8 +58,11 @@ export type CreateSpool = (
   spool: SpoolInput
 ) => Promise<SpoolMatch>
 
-// Creates the quote (createQuoteFn); gives back its number.
-export type CreateQuote = (input: NewQuoteFields) => Promise<string>
+// Creates the quote (createQuoteFn); gives back its number, or the tag of the
+// missing rate that stops the calculation.
+export type CreateQuote = (
+  input: NewQuoteFields
+) => Promise<Result<string, keyof typeof labels.errors>>
 
 // Adds a client (addClientFn); gives back its id.
 export type AddClient = (input: NewClient) => Promise<number>
@@ -637,9 +641,16 @@ function QuoteForm({
     setErrors({})
     setSaving(true)
     try {
-      const number = await createQuote(result.value)
+      const created = await createQuote(result.value)
+      if (!created.ok) {
+        toast.error(labels.errors[created.error])
+        return
+      }
       toast.success("Devis calculé.")
-      await router.navigate({ to: "/quotes/$number", params: { number } })
+      await router.navigate({
+        to: "/quotes/$number",
+        params: { number: created.value }
+      })
     } catch {
       toast.error(unexpectedError)
     } finally {

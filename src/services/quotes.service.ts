@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option } from "effect"
+import { Data, DateTime, Effect, Option } from "effect"
 
 import {
   addQuote,
@@ -401,6 +401,16 @@ const found = <A>(value: A | null | undefined, what: string) =>
     ? Effect.die(`No ${what}`)
     : Effect.succeed(value)
 
+// The spool has no price per kg: its net weight is missing.
+export class MissingSpoolPrice extends Data.TaggedError(
+  "MissingSpoolPrice"
+)<{}> {}
+
+// The printer has no hourly rate: a lifetime is missing.
+export class MissingPrinterRate extends Data.TaggedError(
+  "MissingPrinterRate"
+)<{}> {}
+
 // Creates a draft quote for a one-off part, calculated with the settings of
 // the moment (INTENT.md, Cycle de vie), numbered on the day of the settings'
 // time zone; gives back its number. A setting never saved counts 0.
@@ -415,15 +425,16 @@ export const createQuote = (input: NewQuoteFields) =>
       (yield* listSpools).find((each) => each.id === input.spoolId),
       "spool"
     )
-    const pricePerKgCents = yield* found(spool.pricePerKgCents, "price per kg")
+    const pricePerKgCents = spool.pricePerKgCents
+    if (pricePerKgCents === null) return yield* new MissingSpoolPrice()
     const printer = yield* found(
       (yield* listPrinters).find((each) => each.id === input.printerId),
       "printer"
     )
-    const hourlyDepreciationCents = yield* found(
-      printer.hourlyDepreciationCents,
-      "hourly depreciation"
-    )
+    // A missing lifetime leaves the printer without a rate (#155).
+    const hourlyDepreciationCents = printer.hourlyDepreciationCents
+    if (hourlyDepreciationCents === null || printer.hourlyWearCents === null)
+      return yield* new MissingPrinterRate()
     const production = yield* getProductionCosts
     // The printer's wear, its nozzle worn as the spool's filament wears it,
     // over the lifetimes it shows.
