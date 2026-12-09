@@ -338,6 +338,28 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     expect(editQuoteLineFn).not.toHaveBeenCalled()
   })
 
+  it("refuses to save a line whose spool is archived until one in service is chosen", async () => {
+    const choices: QuoteChoices = await run(listQuoteChoices)
+    await renderScreen(
+      <QuoteDetailScreen
+        quote={await readQuote()}
+        choices={{
+          ...choices,
+          spools: choices.spools.filter((each) => each.id !== 1)
+        }}
+        adjustQuote={adjustQuoteFn}
+        editQuote={editQuoteFn}
+        editQuoteLine={editQuoteLineFn}
+        setLineMinutes={setLineMinutesFn}
+      />
+    )
+
+    await choose("Imprimante", "Bambu X1C")
+    save(piece())
+    expect(await piece().findByText("Choisissez la bobine.")).toBeTruthy()
+    expect(editQuoteLineFn).not.toHaveBeenCalled()
+  })
+
   it("shows the quantity and the real margin without saving them", async () => {
     await renderQuote()
 

@@ -121,6 +121,17 @@ export function QuoteLinePanel({
       setErrors(result.errors)
       return
     }
+    // An archived spool or printer is not offered: the line cannot be saved
+    // until one in service is chosen.
+    const missing: Partial<Record<keyof QuoteLineChangesFields, string>> = {}
+    if (!choices.spools.some((each) => each.id === spoolId))
+      missing.spoolId = "Choisissez la bobine."
+    if (!choices.printers.some((each) => each.id === printerId))
+      missing.printerId = "Choisissez l’imprimante."
+    if (Object.keys(missing).length > 0) {
+      setErrors(missing)
+      return
+    }
     setErrors({})
     await save(
       () => editQuoteLine(quoteNumber, line.id, result.value),
