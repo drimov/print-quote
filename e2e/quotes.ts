@@ -71,7 +71,8 @@ export function centsOf(text: string) {
   return Math.round(Number(text.replace(/[^\d,]/g, "").replace(",", ".")) * 100)
 }
 
-const headerGroup = (page: Page) =>
+// The group of the settings that holds the header of the PDF (story 3).
+export const headerGroup = (page: Page) =>
   page.locator("section").filter({
     has: page.getByRole("heading", { name: "En-tête du devis PDF" })
   })
