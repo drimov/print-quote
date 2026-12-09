@@ -65,7 +65,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 - Matériau (ex. PETG) et marque (le fabricant, ex. Prusament) : obligatoires ; couleur, choisie dans une palette (son nom sert de nom de couleur) ou librement (un nom de couleur est alors saisi) ; matériau, marque et nom de la couleur font 80 caractères au plus en tout, et le nom affiché de la bobine les réunit (« PETG Prusament orange ») ; poids de filament (1 000 g par défaut) ; prix d'achat (obligatoire, supérieur à 0) ; seuil d'alerte en grammes (150 g par défaut, supérieur à 0). Rien d'autre n'est saisi. La teinte s'affiche sur sa carte.
 - **Prix au kg** = prix d'achat / poids net.
 - **Référence** = matériau + marque + couleur. Une ligne de devis choisit une référence ; son prix au kg est celui de la dernière bobine achetée de cette référence.
-- **Pesée** : restant = poids pesé − poids de la bobine vide. La pesée demande aussi le poids de la bobine vide, prérempli avec la dernière valeur gardée et modifiable.
+- **Pesée** : restant = poids pesé − poids de la bobine vide. La pesée demande aussi le poids de la bobine vide, prérempli avec la dernière valeur gardée pour cette bobine et modifiable. Poids en grammes entiers : le poids pesé supérieur à 0, la bobine vide 0 ou plus, jamais plus lourde que le poids pesé.
 - Sous le seuil d'alerte, la bobine est signalée à racheter. Si le stock d'une référence ne suffit pas pour un devis, l'outil le signale sans bloquer.
 - Une bobine vide reste dans le stock. L'imprimeur l'archive à la main ; une bobine archivée peut revenir.
 - À vérifier à l'implémentation : la teinte libre passe par le sélecteur de couleur du navigateur ; le tester sur téléphone et ordinateur, et proposer une autre solution s'il ne convient pas.

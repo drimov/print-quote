@@ -12,7 +12,7 @@ export default async function globalSetup() {
   })
   const pool = new Pool({ connectionString: url })
   await pool.query(
-    "truncate table settings, clients, printers, spools restart identity"
+    "truncate table settings, clients, printers, weighings, spools restart identity"
   )
   await pool.end()
 }

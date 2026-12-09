@@ -4,6 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
 import {
+  electricityExample,
+  failureRatesExample,
+  laborRatesExample,
+  wearFactorsExample
+} from "@/data/__tests__/settings-fixtures"
+import {
   fakeSettingsRow,
   resetSettingsFake
 } from "@/data/settings.repository.fake"
@@ -11,7 +17,13 @@ import { SettingsScreen } from "@/routes/settings/-components/settings-screen"
 import { settingsFixture } from "@/routes/settings/-components/settings.fixtures"
 import {
   getFixedCosts,
+  getProductionCosts,
+  saveElectricity,
+  saveFailureRates,
   saveFixedCosts,
+  saveLaborRates,
+  savePrintTimeRounding,
+  saveWearFactors,
   type FixedCostsInput
 } from "@/services/settings.service"
 
@@ -33,24 +45,63 @@ const example: FixedCostsInput = {
   printMinutesPerMonth: 200 * 60
 }
 
+const productionCosts = {
+  ...laborRatesExample,
+  ...electricityExample,
+  ...failureRatesExample,
+  ...wearFactorsExample,
+  roundPrintTimeUp: false
+}
+
 const save = vi.fn((input: FixedCostsInput) => run(saveFixedCosts(input)))
+const saves = {
+  laborRates: vi.fn((input: Parameters<typeof saveLaborRates>[0]) =>
+    run(saveLaborRates(input))
+  ),
+  electricity: vi.fn((input: Parameters<typeof saveElectricity>[0]) =>
+    run(saveElectricity(input))
+  ),
+  failureRates: vi.fn((input: Parameters<typeof saveFailureRates>[0]) =>
+    run(saveFailureRates(input))
+  ),
+  wearFactors: vi.fn((input: Parameters<typeof saveWearFactors>[0]) =>
+    run(saveWearFactors(input))
+  ),
+  printTimeRounding: vi.fn(
+    (input: Parameters<typeof savePrintTimeRounding>[0]) =>
+      run(savePrintTimeRounding(input))
+  )
+}
 
 async function renderSettings() {
   const fixedCosts = await run(getFixedCosts)
+  const production = await run(getProductionCosts)
   return renderScreen(
     <>
       <SettingsScreen
         {...settingsFixture}
         fixedCosts={fixedCosts}
         saveFixedCosts={save}
+        productionCosts={production}
+        saveProductionCosts={saves}
       />
     </>
   )
 }
 
+// The panel of a settings group, found by its title.
+function groupPanel(title: string) {
+  const heading = screen.getByRole("heading", { name: title })
+  if (!heading.parentElement) throw new Error(`Missing panel ${title}`)
+  return within(heading.parentElement)
+}
+
+const inputValue = (element: HTMLElement) => (element as HTMLInputElement).value
+
 beforeEach(() => {
-  resetSettingsFake(example)
+  resetSettingsFake({ ...example, ...productionCosts })
   save.mockClear()
+  for (const fn of Object.values(saves)) fn.mockClear()
   vi.spyOn(toast, "success").mockClear()
 })
 afterEach(cleanup)
@@ -82,7 +133,7 @@ describe("SettingsScreen", () => {
         .value
     ).toMatch(/^Devis valable 30 jours/)
     expect(screen.getAllByRole("button", { name: "Enregistrer" })).toHaveLength(
-      8
+      9
     )
   })
 
@@ -111,12 +162,12 @@ describe("SettingsScreen", () => {
       labor.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)
     ).toEqual(["Une fois par lot", "À chaque plateau", "À chaque pièce"])
     const rates = [
-      ["Design et réparation", "30 €/h"],
-      ["Préparation dans le slicer", "30 €/h"],
-      ["Lancement", "30 €/h"],
-      ["Retrait et supports", "30 €/h"],
-      ["Finition", "30 €/h"],
-      ["Contrôle qualité", "60 €/h"]
+      ["Design et réparation", "30,00 €/h"],
+      ["Préparation dans le slicer", "30,00 €/h"],
+      ["Lancement", "30,00 €/h"],
+      ["Retrait et supports", "30,00 €/h"],
+      ["Finition", "30,00 €/h"],
+      ["Contrôle qualité", "60,00 €/h"]
     ]
     for (const [label, rate] of rates) {
       expect((labor.getByLabelText(label) as HTMLInputElement).value).toBe(rate)
@@ -206,6 +257,7 @@ describe("SettingsScreen", () => {
       })
       expect(fakeSettingsRow()).toEqual({
         ...example,
+        ...productionCosts,
         rentCents: 18050,
         printMinutesPerMonth: 150 * 60 + 30
       })
@@ -237,6 +289,227 @@ describe("SettingsScreen", () => {
         await panel().findByText("Au moins 1 heure d’impression par mois.")
       ).toBeTruthy()
       expect(save).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("labor rates", () => {
+    const panel = () => groupPanel("Taux de main-d’œuvre par étape")
+
+    it("leaves the rates empty before the first save", async () => {
+      resetSettingsFake()
+      await renderSettings()
+
+      expect(inputValue(panel().getByLabelText("Finition"))).toBe("")
+    })
+
+    it("saves only the rates, then confirms", async () => {
+      await renderSettings()
+
+      fireEvent.change(panel().getByLabelText("Finition"), {
+        target: { value: "35" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(
+          "Taux de main-d’œuvre enregistrés."
+        )
+      )
+      expect(saves.laborRates).toHaveBeenCalledWith({
+        ...laborRatesExample,
+        laborRateFinishingCents: 3500
+      })
+      expect(save).not.toHaveBeenCalled()
+      expect(fakeSettingsRow()?.laborRateFinishingCents).toBe(3500)
+    })
+
+    it("refuses a negative hourly rate without saving", async () => {
+      await renderSettings()
+
+      fireEvent.change(panel().getByLabelText("Lancement"), {
+        target: { value: "-30" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      expect(
+        await panel().findByText("Un taux horaire vaut 0 ou plus.")
+      ).toBeTruthy()
+      expect(saves.laborRates).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("electricity and consumables", () => {
+    const panel = () => groupPanel("Électricité et consommables")
+
+    it("keeps the 4 decimals of the kWh price", async () => {
+      await renderSettings()
+
+      expect(inputValue(panel().getByLabelText("Prix du kWh"))).toBe("0,1948 €")
+      fireEvent.change(panel().getByLabelText("Prix du kWh"), {
+        target: { value: "0,2153" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(
+          "Électricité et consommables enregistrés."
+        )
+      )
+      expect(saves.electricity).toHaveBeenCalledWith({
+        ...electricityExample,
+        kwhPriceTenThousandths: 2153
+      })
+    })
+
+    it("refuses a negative kWh price without saving", async () => {
+      await renderSettings()
+
+      fireEvent.change(panel().getByLabelText("Prix du kWh"), {
+        target: { value: "-0,10" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      expect(
+        await panel().findByText("Le prix du kWh vaut 0 ou plus.")
+      ).toBeTruthy()
+      expect(saves.electricity).not.toHaveBeenCalled()
+    })
+
+    it("refuses negative consumables without saving", async () => {
+      await renderSettings()
+
+      fireEvent.change(
+        panel().getByLabelText("Consommables (colle, alcool…) par heure"),
+        { target: { value: "-1" } }
+      )
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      expect(
+        await panel().findByText("Les consommables valent 0 ou plus.")
+      ).toBeTruthy()
+      expect(saves.electricity).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("failed prints", () => {
+    const panel = () => groupPanel("Impressions ratées, par matériau")
+
+    it("saves the failure rate of each material", async () => {
+      await renderSettings()
+
+      expect(inputValue(panel().getByLabelText("ABS et ASA"))).toBe("8 %")
+      fireEvent.change(panel().getByLabelText("PETG"), {
+        target: { value: "6 %" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Taux d’échec enregistrés.")
+      )
+      expect(saves.failureRates).toHaveBeenCalledWith({
+        ...failureRatesExample,
+        failurePercentPetg: 6
+      })
+    })
+
+    it("refuses a failure rate of 100 % without saving", async () => {
+      await renderSettings()
+
+      fireEvent.change(panel().getByLabelText("TPU"), {
+        target: { value: "100" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      expect(
+        await panel().findByText("Un taux d’échec va de 0 à 99 %.")
+      ).toBeTruthy()
+      expect(saves.failureRates).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("nozzle wear", () => {
+    const panel = () => groupPanel("Usure de la buse, selon le filament")
+    const materials = [
+      "PLA, PETG, ABS, ASA (normale)",
+      "TPU",
+      "PLA-CF, PETG-CF (abrasif)",
+      "Phosphorescent"
+    ]
+
+    it("shows a factor of 1 for a material without a factor entered", async () => {
+      resetSettingsFake(example)
+      await renderSettings()
+
+      for (const material of materials)
+        expect(inputValue(panel().getByLabelText(material))).toBe("× 1")
+    })
+
+    it("saves the factor of each material", async () => {
+      await renderSettings()
+
+      expect(inputValue(panel().getByLabelText("TPU"))).toBe("× 1,2")
+      fireEvent.change(panel().getByLabelText("Phosphorescent"), {
+        target: { value: "3,5" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(
+          "Coefficients d’usure enregistrés."
+        )
+      )
+      expect(saves.wearFactors).toHaveBeenCalledWith({
+        ...wearFactorsExample,
+        wearFactorGlowHundredths: 350
+      })
+    })
+
+    it("refuses a negative factor without saving", async () => {
+      await renderSettings()
+
+      fireEvent.change(panel().getByLabelText("TPU"), {
+        target: { value: "-1" }
+      })
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      expect(
+        await panel().findByText("Un coefficient d’usure vaut 0 ou plus.")
+      ).toBeTruthy()
+      expect(saves.wearFactors).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("print time", () => {
+    const panel = () => groupPanel("Temps d’impression")
+
+    it("saves the rounding chosen, then confirms", async () => {
+      await renderSettings()
+
+      fireEvent.click(
+        panel().getByRole("button", { name: "Arrondi à l’heure supérieure" })
+      )
+      fireEvent.click(panel().getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(
+          "Temps d’impression enregistré."
+        )
+      )
+      expect(saves.printTimeRounding).toHaveBeenCalledWith({
+        roundPrintTimeUp: true
+      })
+      expect(fakeSettingsRow()?.roundPrintTimeUp).toBe(true)
+    })
+
+    it("shows the rounding saved", async () => {
+      resetSettingsFake({ roundPrintTimeUp: true })
+      await renderSettings()
+
+      expect(
+        panel()
+          .getByRole("button", { name: "Arrondi à l’heure supérieure" })
+          .getAttribute("aria-pressed")
+      ).toBe("true")
     })
   })
 })

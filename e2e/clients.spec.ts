@@ -45,7 +45,7 @@ test("a client's record shows its contact, then its edited email", async ({
   await page.getByRole("button", { name: "Ajouter un client" }).click()
   const form = page.getByRole("dialog", { name: "Nouveau client" })
   await form.getByLabel("Société").fill("Atelier Durand")
-  await form.getByLabel("Nom du contact").fill("Durand")
+  await form.getByLabel("Nom du contact", { exact: true }).fill("Durand")
   await form.getByLabel("Prénom du contact").fill("Paul")
   await form.getByLabel("Email").fill("paul@atelier-durand.fr")
   await form.getByLabel("Adresse").fill("5 rue Mercière, 69002 Lyon")
@@ -83,7 +83,7 @@ test("an archived client leaves the list for the archives, then comes back once 
     )
   ).toBeVisible()
   await expect(page).toHaveURL(/\/clients$/)
-  await page.reload()
+  await openPage(page, "/clients")
   const row = page.getByRole("link", { name: /Atelier Durand/ })
   await expect(row).toBeHidden()
 
@@ -99,6 +99,6 @@ test("an archived client leaves the list for the archives, then comes back once 
     .click()
 
   await expect(page.getByText("Atelier Durand restauré.")).toBeVisible()
-  await page.reload()
+  await openPage(page, "/clients")
   await expect(row).toBeVisible()
 })

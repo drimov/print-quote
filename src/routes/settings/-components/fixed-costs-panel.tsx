@@ -1,6 +1,4 @@
-import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
-import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,6 +9,10 @@ import {
   parseCents,
   parseMinutes
 } from "@/lib/format"
+import {
+  panel,
+  useSavePanel
+} from "@/routes/settings/-components/settings-panel"
 import type {
   FixedCostsInput,
   FixedCostsView
@@ -34,9 +36,6 @@ const hoursField = {
   label: "Heures d’impression par mois"
 } as const
 const fields = [...costFields, hoursField]
-
-const panel =
-  "mb-4 flex break-inside-avoid flex-col gap-2 rounded-lg border bg-card p-4"
 
 function initialTexts(fixedCosts: FixedCostsView | null) {
   const texts = {} as Record<Field, string>
@@ -75,10 +74,9 @@ export function FixedCostsPanel({
   fixedCosts: FixedCostsView | null
   saveFixedCosts: (input: FixedCostsInput) => Promise<void>
 }) {
-  const router = useRouter()
   const [texts, setTexts] = useState(() => initialTexts(fixedCosts))
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
-  const [saving, setSaving] = useState(false)
+  const { saving, run } = useSavePanel("Frais fixes enregistrés.")
 
   async function save() {
     const result = readForm(texts)
@@ -87,16 +85,7 @@ export function FixedCostsPanel({
       return
     }
     setErrors({})
-    setSaving(true)
-    try {
-      await saveFixedCosts(result.value)
-      toast.success("Frais fixes enregistrés.")
-      await router.invalidate()
-    } catch {
-      toast.error("Une erreur inattendue est survenue.")
-    } finally {
-      setSaving(false)
-    }
+    await run(() => saveFixedCosts(result.value))
   }
 
   return (

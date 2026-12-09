@@ -78,3 +78,61 @@ export function parseGrams(text: string): number | undefined {
   if (!/^-?\d+$/.test(cleaned)) return undefined
   return Number(cleaned)
 }
+
+// Reads a decimal number with at most `decimals` decimals, scaled to an integer:
+// "0,1948" with 4 decimals → 1948; undefined when it is not such a number.
+function parseScaled(text: string, decimals: number): number | undefined {
+  const cleaned = text.replace(/\s/g, "").replace(",", ".")
+  const fraction = decimals > 0 ? `(\\.\\d{1,${decimals}})?` : ""
+  if (!new RegExp(`^-?\\d+${fraction}$`).test(cleaned)) return undefined
+  return Math.round(Number(cleaned) * 10 ** decimals)
+}
+
+// 3000 → "30,00 €/h"
+export function formatRate(cents: number) {
+  return `${formatCents(cents)}/h`
+}
+
+// "30,00 €/h", "45" → 3000, 4500; undefined when it is not an amount.
+export function parseRate(text: string): number | undefined {
+  return parseCents(text.replace(/\/\s*h\s*$/i, ""))
+}
+
+const kwhPrices = new Intl.NumberFormat("fr-FR", {
+  style: "currency",
+  currency: "EUR",
+  minimumFractionDigits: 4,
+  maximumFractionDigits: 4
+})
+
+// The kWh price is kept in ten-thousandths of a euro: 1948 → "0,1948 €"
+export function formatKwhPrice(tenThousandths: number) {
+  return plainSpaces(kwhPrices.format(tenThousandths / 10000))
+}
+
+// "0,1948 €", "0.2" → 1948, 2000; undefined beyond 4 decimals.
+export function parseKwhPrice(text: string): number | undefined {
+  return parseScaled(text.replace(/€/g, ""), 4)
+}
+
+// 3 → "3 %"
+export function formatPercent(percent: number) {
+  return `${percent} %`
+}
+
+// "3 %", "10" → 3, 10; undefined when it is not a whole percentage.
+export function parsePercent(text: string): number | undefined {
+  return parseScaled(text.replace(/%/g, ""), 0)
+}
+
+const factors = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 })
+
+// A factor is kept in hundredths: 120 → "× 1,2"
+export function formatFactor(hundredths: number) {
+  return `× ${plainSpaces(factors.format(hundredths / 100))}`
+}
+
+// "× 1,2", "x 4", "5" → 120, 400, 500; undefined beyond 2 decimals.
+export function parseFactor(text: string): number | undefined {
+  return parseScaled(text.replace(/^\s*[×x]/i, ""), 2)
+}
