@@ -15,6 +15,7 @@ import {
   addSpool,
   filamentReference,
   listSpools,
+  sameText,
   type SpoolInput,
   type SpoolView
 } from "@/services/spool.service"
@@ -239,11 +240,6 @@ function sumOrUndefined(text: string | undefined) {
 function secondsOrUndefined(text: string | undefined) {
   return text === undefined ? undefined : seconds(text)
 }
-
-// "Voron  2.4 350 " and "voron 2.4 350" are the same model; "PETG " and
-// "petg" the same material.
-const sameText = (text: string) =>
-  text.trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR")
 
 // At the import, the stock is checked for the quantity the quote form starts with.
 const firstQuantity = 1

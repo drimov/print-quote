@@ -98,7 +98,7 @@ export type FilamentReference = {
 }
 
 // "PETG " and "petg" are the same material, #F2701D and #f2701d the same tint.
-const sameText = (text: string) =>
+export const sameText = (text: string) =>
   text.trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR")
 
 // Material + brand + tint: spools of one reference share it.
