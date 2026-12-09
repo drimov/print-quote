@@ -6,7 +6,8 @@ import { openPage } from "./helpers"
 // app: these tests run one after the other, on the printer the first one adds.
 test.describe.configure({ mode: "serial" })
 
-const model = "Prusa Core One e2e"
+// Unique per run: a retry of the serial group adds the printer again.
+const model = `Prusa Core One e2e ${Date.now()}`
 
 const card = (page: Page) =>
   page.locator("article").filter({
@@ -22,7 +23,8 @@ async function setNozzleHours(page: Page, hours: string) {
   const form = page.getByRole("dialog")
   await form.getByLabel("Heures déjà faites").fill(hours)
   await form.getByRole("button", { name: "Enregistrer" }).click()
-  await expect(page.getByText("Pièce d’usure modifiée.")).toBeVisible()
+  // The previous toast may still be shown: the last one is this save's.
+  await expect(page.getByText("Pièce d’usure modifiée.").last()).toBeVisible()
 }
 
 // Notes a replacement of the nozzle, on this day and at this price.
@@ -36,7 +38,7 @@ async function replaceNozzle(page: Page, day: string, price: string) {
   await form.getByLabel("Prix payé").fill(price)
   await form.getByRole("button", { name: "Enregistrer" }).click()
   await expect(
-    page.getByText("Remplacement noté : compteur remis à 0 h.")
+    page.getByText("Remplacement noté : compteur remis à 0 h.").last()
   ).toBeVisible()
 }
 
