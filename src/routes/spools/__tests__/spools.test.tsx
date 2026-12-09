@@ -113,6 +113,11 @@ describe("SpoolsScreen", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Peser" })[0]!)
     expect(await screen.findByText("Peser une bobine")).toBeTruthy()
     expect(screen.getByLabelText("Poids pesé (bobine comprise)")).toBeTruthy()
+    const empty = screen.getByLabelText(
+      "Poids de la bobine vide"
+    ) as HTMLInputElement
+    expect(empty.value).toBe("210 g")
+    expect(empty.readOnly).toBe(false)
   })
 
   it("shows the empty state", async () => {

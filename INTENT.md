@@ -270,7 +270,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 
 - Le prix au kg = prix d'achat / poids net ; sans poids saisi, le poids net vaut 1 000 g.
 - Une pesée recale le restant : poids pesé − poids de la bobine vide.
-- Peser une bobine sans poids à vide demande ce poids, et le garde pour la pesée suivante.
+- Une pesée demande le poids de la bobine vide, prérempli avec la dernière valeur gardée et modifiable, et garde la valeur saisie pour la pesée suivante.
 - Une ligne prend le prix au kg de la dernière bobine achetée de sa référence.
 - Si le stock d'une référence ne suffit pas pour un devis, le devis le signale et reste utilisable.
 - Une bobine sous son seuil d'alerte est signalée.
