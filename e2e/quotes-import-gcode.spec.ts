@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs"
+
 import { expect, test, type Page } from "@playwright/test"
 
-import { openPage, summaryRow } from "./helpers"
+import { openPage, replayUpload, summaryRow } from "./helpers"
 
 // The printers table is shared by the whole app: these tests run one after the
 // other, the first one before the G-code's printer is added.
@@ -63,4 +65,26 @@ test("once its printer is added, the G-code's printer is recognized by its model
   await expect(page.getByRole("combobox", { name: "Imprimante" })).toHaveCount(
     0
   )
+})
+
+test("a G-code form well over 50 Mo is refused before it is read", async ({
+  page,
+  request,
+  baseURL
+}) => {
+  await openPage(page, "/quotes/new")
+  const captured = page.waitForRequest((call) =>
+    call.url().includes("/_serverFn/")
+  )
+  await page.getByLabel("Fichier G-code").setInputFiles(sample)
+  const call = await captured
+  const replay = (buffer: Buffer) =>
+    replayUpload(request, call, baseURL, {
+      name: "big.gcode",
+      mimeType: "text/plain",
+      buffer
+    })
+
+  expect((await replay(Buffer.alloc(52 * 1024 * 1024))).status()).toBe(413)
+  expect((await replay(readFileSync(sample))).status()).toBe(200)
 })

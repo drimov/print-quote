@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs"
 
-import { expect, type Page } from "@playwright/test"
+import {
+  expect,
+  type APIRequestContext,
+  type Page,
+  type Request
+} from "@playwright/test"
 
 // Opens a page and waits until React has hydrated it: before that, a click or
 // a typed value is lost.
@@ -96,4 +101,24 @@ export async function createQuote(page: Page, tag: string, subject: string) {
   await expect(page).toHaveURL(/\/quotes\/D-\d{8}-\d{2}$/)
   const quoteNumber = new URL(page.url()).pathname.split("/").pop() ?? ""
   return { quoteNumber, company }
+}
+
+// Replays the server function call a page just sent (captured with
+// `page.waitForRequest`) as a multipart form carrying one file, to check what
+// the server answers to a form the screen would not send.
+export function replayUpload(
+  request: APIRequestContext,
+  call: Request,
+  baseURL: string | undefined,
+  file: { name: string; mimeType: string; buffer: Buffer }
+) {
+  return request.fetch(call.url(), {
+    method: "POST",
+    headers: {
+      origin: new URL(baseURL ?? "").origin,
+      "sec-fetch-site": "same-origin",
+      "x-tsr-serverfn": "true"
+    },
+    multipart: { file }
+  })
 }
