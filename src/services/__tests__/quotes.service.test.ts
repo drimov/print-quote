@@ -13,6 +13,12 @@ import {
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
 import {
+  addProduct,
+  archiveProduct,
+  resetProductsFake,
+  updateProduct
+} from "@/data/products.repository.fake"
+import {
   resetQuotesFake,
   setFakeQuoteStatus
 } from "@/data/quotes.repository.fake"
@@ -27,6 +33,7 @@ import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
   adjustQuote,
   calculateLine,
+  createProductQuote,
   createQuote,
   failurePercent,
   formatQuoteNumber,
@@ -38,7 +45,10 @@ import {
   wearFactorHundredths,
   type QuoteLineView
 } from "@/services/quotes.service"
-import type { NewQuoteFields } from "@/services/quotes.validator"
+import type {
+  NewProductQuoteFields,
+  NewQuoteFields
+} from "@/services/quotes.validator"
 import { listSpools } from "@/services/spool.service"
 
 vi.mock(
@@ -61,6 +71,10 @@ vi.mock(
 vi.mock(
   "@/data/clients.repository",
   () => import("@/data/clients.repository.fake")
+)
+vi.mock(
+  "@/data/products.repository",
+  () => import("@/data/products.repository.fake")
 )
 
 import {
@@ -141,6 +155,7 @@ beforeEach(async () => {
   resetSpoolsFake([spool])
   resetSlicedFilesFake()
   resetClientsFake()
+  resetProductsFake()
   clientId = await run(
     addClient({
       company: "Garage Moreau",
@@ -641,6 +656,7 @@ describe("createQuote", () => {
         plates: 3,
         plateMinutes: 120,
         printSeconds: 21600,
+        fromProduct: false,
         laborEditable: true,
         otherCostsCents: 0,
         costs: [
@@ -897,6 +913,156 @@ describe("getQuote", () => {
 
     expect(await run(getQuote("D-20261209-02"))).toBeUndefined()
     expect(await run(getQuote("D-20260230-01"))).toBeUndefined()
+  })
+})
+
+describe("createProductQuote", () => {
+  // A product of the catalog on the plate of 4 copies of 20 g: 40 % of real
+  // margin, its own minutes.
+  const productFields = {
+    name: "Silencieux",
+    designMinutes: 0,
+    slicerMinutes: 15,
+    launchMinutes: 5,
+    removalMinutes: 6,
+    finishingMinutes: 12,
+    qualityMinutes: 5,
+    realMarginPercent: 40
+  }
+  let productId: number
+  beforeEach(async () => {
+    productId = await run(addProduct({ ...productFields, slicedFileId }))
+  })
+
+  const productInput = (
+    more: Partial<NewProductQuoteFields> = {}
+  ): NewProductQuoteFields => ({
+    clientId,
+    subject: "Silencieux pour Garage Moreau",
+    productId,
+    spoolId: 1,
+    printerId: 1,
+    quantity: 10,
+    ...more
+  })
+
+  const createProductAt = (isoTime: string, quote = productInput()) =>
+    run(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(isoTime))
+        return yield* Effect.orDie(createProductQuote(quote))
+      }).pipe(Effect.provide(TestClock.layer()))
+    )
+
+  const minutesOf = (line: QuoteLineView | undefined) =>
+    line?.laborGroups.flatMap((group) =>
+      group.steps.map((step) => step.minutesPerUnit)
+    )
+
+  it("takes the product's G-code, name, minutes and real margin into the line", async () => {
+    const quote = await run(
+      getQuote(await createProductAt("2026-12-09T09:00:00Z"))
+    )
+
+    expect(quote).toMatchObject({
+      quoteNumber: "D-20261209-01",
+      status: "draft",
+      subject: "Silencieux pour Garage Moreau"
+    })
+    const line = quote?.lines[0]
+    expect(line).toMatchObject({
+      name: "Silencieux",
+      quantity: 10,
+      realMarginPercent: 40,
+      // The product's plate: 10 pieces of 20 g at 4 copies a plate.
+      filamentGrams: 200,
+      plates: 3,
+      plateMinutes: 120,
+      fromProduct: true
+    })
+    expect(minutesOf(line)).toEqual([0, 15, 5, 6, 12, 5])
+    // Same plate as the one-off part, other minutes: 15 + 15 + 60 + 120 + 50.
+    expect(line?.laborMinutes).toBe(260)
+    expect(line?.costs.slice(0, 3)).toEqual([
+      { item: "filament", amountCents: 500 },
+      { item: "electricity", amountCents: 24 },
+      { item: "machineWear", amountCents: 156 }
+    ])
+  })
+
+  it("shows the product's minutes on a draft without letting them be typed", async () => {
+    const quote = await run(
+      getQuote(await createProductAt("2026-12-09T09:00:00Z"))
+    )
+
+    expect(quote?.status).toBe("draft")
+    expect(quote?.lines[0]?.laborEditable).toBe(false)
+  })
+
+  it("takes the new minutes of a product edited since", async () => {
+    await run(
+      updateProduct(productId, {
+        ...productFields,
+        slicedFileId,
+        finishingMinutes: 20
+      })
+    )
+
+    const quote = await run(
+      getQuote(await createProductAt("2026-12-09T09:00:00Z"))
+    )
+
+    expect(minutesOf(quote?.lines[0])).toEqual([0, 15, 5, 6, 20, 5])
+  })
+
+  it("keeps the quote as it was when the product is edited, then archived", async () => {
+    const number = await createProductAt("2026-12-09T09:00:00Z")
+    const before = await run(getQuote(number))
+    const otherPlate = await run(
+      addSlicedFile({ ...plate, copies: 1, printSeconds: 3600 })
+    )
+
+    await run(
+      updateProduct(productId, {
+        name: "Silencieux long",
+        slicedFileId: otherPlate.id,
+        designMinutes: 30,
+        slicerMinutes: 30,
+        launchMinutes: 30,
+        removalMinutes: 30,
+        finishingMinutes: 30,
+        qualityMinutes: 30,
+        realMarginPercent: 80
+      })
+    )
+    expect(await run(getQuote(number))).toEqual(before)
+
+    await run(archiveProduct(productId, new Date("2026-12-10T09:00:00Z")))
+    expect(await run(getQuote(number))).toEqual(before)
+  })
+
+  it("dies on an archived or unknown product, never offered to a new quote", async () => {
+    await run(archiveProduct(productId, new Date("2026-12-10T09:00:00Z")))
+
+    for (const id of [productId, 9]) {
+      const exit = await run(
+        Effect.exit(
+          Effect.orDie(createProductQuote(productInput({ productId: id })))
+        )
+      )
+      expect(exit._tag).toBe("Failure")
+      if (exit._tag === "Failure")
+        expect(Cause.pretty(exit.cause)).toContain("No product")
+    }
+  })
+
+  it("fails with the typed error of a spool without a price per kg", async () => {
+    resetSpoolsFake([{ ...spool, netWeightGrams: 0 }])
+
+    expect(await runResult(createProductQuote(productInput()))).toEqual({
+      ok: false,
+      error: "MissingSpoolPrice"
+    })
   })
 })
 

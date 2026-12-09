@@ -13,12 +13,20 @@ import {
 import { Database, openDatabase, type Db } from "@/data/database"
 import * as Real from "@/data/quotes.repository"
 import * as Fake from "@/data/quotes.repository.fake"
-import { clients, printers, quotes, slicedFiles, spools } from "@/data/schema"
+import {
+  clients,
+  printers,
+  products,
+  quotes,
+  slicedFiles,
+  spools
+} from "@/data/schema"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 
 // The test database (TEST_DATABASE_URL), migrated once; the quotes are emptied
 // before each test. A quote needs a client, and its line a sliced file, a
-// spool and a printer: they are added once, for both implementations.
+// spool and a printer, and maybe a product: they are added once, for both
+// implementations.
 let db: Db
 let references: {
   clientId: number
@@ -26,6 +34,7 @@ let references: {
   slicedFileId: number
   spoolId: number
   printerId: number
+  productId: number
 }
 beforeAll(async () => {
   const url = process.env.TEST_DATABASE_URL
@@ -66,14 +75,29 @@ beforeAll(async () => {
       preheatMinutes: 0
     })
     .returning()
-  if (!client || !otherClient || !file || !spool || !printer)
+  const [product] = await db
+    .insert(products)
+    .values({
+      name: "Silencieux",
+      slicedFileId: file?.id ?? 0,
+      designMinutes: 0,
+      slicerMinutes: 10,
+      launchMinutes: 5,
+      removalMinutes: 3,
+      finishingMinutes: 5,
+      qualityMinutes: 2,
+      realMarginPercent: 50
+    })
+    .returning()
+  if (!client || !otherClient || !file || !spool || !printer || !product)
     throw new Error("The references were not added")
   references = {
     clientId: client.id,
     otherClientId: otherClient.id,
     slicedFileId: file.id,
     spoolId: spool.id,
-    printerId: printer.id
+    printerId: printer.id,
+    productId: product.id
   }
 })
 afterAll(() => db.$client.end())
@@ -91,6 +115,7 @@ const quote = (issuedOn: string): Real.NewQuote => ({
 })
 
 const line = (): Real.NewQuoteLine => ({
+  productId: null,
   slicedFileId: references.slicedFileId,
   spoolId: references.spoolId,
   printerId: references.printerId,
@@ -167,6 +192,20 @@ describe.each(implementations)(
           { id: expect.any(Number), quoteId: expect.any(Number), ...line() }
         ]
       })
+    })
+
+    it("keeps the product of the catalog a line was made from", async () => {
+      await run(
+        repository.addQuote(quote("2026-12-09"), {
+          ...line(),
+          productId: references.productId
+        })
+      )
+
+      const found = await run(repository.getQuote("2026-12-09", 1))
+      expect(found?.lines.map((each) => each.productId)).toEqual([
+        references.productId
+      ])
     })
 
     it("gives the next rank of the day, and starts again at 1 the next day", async () => {

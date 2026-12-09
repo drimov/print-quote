@@ -249,7 +249,7 @@ export type CheckResult<A> =
   | { ok: false; errors: Partial<Record<keyof A, string>> }
 
 // Checks a form before sending it: the message of each refused field, by field.
-function check<A>(
+export function check<A>(
   validator: ReturnType<typeof Schema.toStandardSchemaV1<Schema.Codec<A>>>,
   input: unknown
 ): CheckResult<A> {

@@ -9,6 +9,7 @@ import {
   updateProduct as writeProduct
 } from "@/data/products.repository"
 import type { NewProductFields } from "@/services/products.validator"
+import { slicedFileView } from "@/services/sliced-file.service"
 
 // A product as the form and its server function check it.
 export type NewProduct = NewProductFields
@@ -113,3 +114,13 @@ export const listArchivedProducts = Effect.map(readArchivedProducts, (rows) =>
     archivedOn: archivingDay.format(product.archivedAt)
   }))
 )
+
+// The G-code of a product of the catalog, ready for a new quote: its spool
+// and printer recognized as for an imported G-code. Only a product of the
+// catalog is offered: an archived or unknown one is a bug.
+export const productSlicedFile = (id: number) =>
+  Effect.gen(function* () {
+    const product = (yield* readProducts).find((each) => each.id === id)
+    if (!product) return yield* Effect.die(`No product ${id}`)
+    return yield* slicedFileView(product.slicedFile)
+  })

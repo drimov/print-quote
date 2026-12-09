@@ -322,6 +322,26 @@ export function matchSpool(
   }
 }
 
+// A sliced file ready for a quote: its printer recognized by its model among
+// the printers, and its spool found in the stock.
+export const slicedFileView = (file: SlicedFile) =>
+  Effect.gen(function* () {
+    // Only the printers a quote can use: never an archived one.
+    const printers = yield* listQuotablePrinters
+    const model = sameText(file.printerModel)
+    const view: SlicedFileView = {
+      ...file,
+      // Without a model in the G-code, no printer is recognized.
+      printer:
+        printers.find(
+          (printer) => model !== "" && sameText(printer.model) === model
+        ) ?? null,
+      printers,
+      spool: matchSpool(file, yield* listSpools, firstQuantity)
+    }
+    return view
+  })
+
 // Imports a G-code: refused over 50 Mo, read, kept as a sliced file, its
 // printer recognized by its model among the printers.
 export const importSlicedFile = (file: File) =>
@@ -329,20 +349,7 @@ export const importSlicedFile = (file: File) =>
     if (isGcodeTooLarge(file.size)) return yield* new GcodeTooLarge()
     const text = yield* Effect.promise(() => file.text())
     const values = yield* readGcode(file.name, text)
-    // Only the printers a quote can use: never an archived one.
-    const printers = yield* listQuotablePrinters
-    const added = yield* addSlicedFile(values)
-    const model = sameText(values.printerModel)
-    return {
-      ...added,
-      // Without a model in the G-code, no printer is recognized.
-      printer:
-        printers.find(
-          (printer) => model !== "" && sameText(printer.model) === model
-        ) ?? null,
-      printers,
-      spool: matchSpool(added, yield* listSpools, firstQuantity)
-    }
+    return yield* slicedFileView(yield* addSlicedFile(values))
   })
 
 // The sliced file the screen has just imported: an unknown id is a bug.

@@ -225,7 +225,9 @@ export function QuoteDetailScreen({
                   {piece.quantity} × {piece.name}
                 </span>
                 <span className="text-[13px] text-muted-foreground">
-                  Pièce ponctuelle
+                  {piece.fromProduct
+                    ? "Produit du catalogue"
+                    : "Pièce ponctuelle"}
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
                   Marge réelle {formatPercent(piece.realMarginPercent)}

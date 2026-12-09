@@ -1,5 +1,6 @@
 import { Data, DateTime, Effect, Option } from "effect"
 
+import { listProducts as readProducts } from "@/data/products.repository"
 import {
   addQuote,
   getQuote as readQuote,
@@ -23,7 +24,10 @@ import {
 } from "@/services/clients.service"
 import { hourlyWearCents, listPrinters } from "@/services/printers.service"
 import { defaultMinutes } from "@/services/products.validator"
-import type { NewQuoteFields } from "@/services/quotes.validator"
+import type {
+  NewProductQuoteFields,
+  NewQuoteFields
+} from "@/services/quotes.validator"
 import {
   getFixedCosts,
   getProductionCosts,
@@ -84,7 +88,10 @@ export type QuoteLineView = {
   plateMinutes: number
   // Print time of the line: plates × time of one plate.
   printSeconds: number
-  // The minutes of a one-off part are typed on a draft.
+  // The line was made from a product of the catalog.
+  fromProduct: boolean
+  // The minutes of a one-off part are typed on a draft; a product's are
+  // shown, changed on the product.
   laborEditable: boolean
   otherCostsCents: number
   costs: { item: CostItem; amountCents: number }[]
@@ -450,7 +457,8 @@ export function lineView(line: QuoteLine, status: QuoteStatus): QuoteLineView {
     plates: line.plates,
     plateMinutes: Math.round(line.plateSeconds / 60),
     printSeconds: line.plates * line.plateSeconds,
-    laborEditable: status === "draft",
+    fromProduct: line.productId !== null,
+    laborEditable: status === "draft" && line.productId === null,
     otherCostsCents: line.otherCostsCents,
     costs,
     laborGroups: laborUnits.map((unit) => ({
@@ -543,10 +551,17 @@ export class MissingPrinterRate extends Data.TaggedError(
   "MissingPrinterRate"
 )<{}> {}
 
-// Creates a draft quote for a one-off part, calculated with the settings of
-// the moment (INTENT.md, Cycle de vie), numbered on the day of the settings'
-// time zone; gives back its number. A setting never saved counts 0.
-export const createQuote = (input: NewQuoteFields) =>
+// The labor minutes of each step, as a line keeps them.
+type LaborMinutes = Pick<QuoteLine, (typeof laborSteps)[number][2]>
+
+// The product of the catalog a line is made from, and its minutes.
+type LineProduct = { id: number; minutes: LaborMinutes }
+
+// Creates a draft quote for a one-off part, or for a product of the catalog
+// with its minutes, calculated with the settings of the moment (INTENT.md,
+// Cycle de vie), numbered on the day of the settings' time zone; gives back
+// its number. A setting never saved counts 0.
+export const createQuote = (input: NewQuoteFields, product?: LineProduct) =>
   Effect.gen(function* () {
     const file = yield* found(
       yield* getSlicedFile(input.slicedFileId),
@@ -631,7 +646,8 @@ export const createQuote = (input: NewQuoteFields) =>
         name: input.name,
         quantity: input.quantity,
         realMarginPercent: input.realMarginPercent,
-        ...defaultMinutes,
+        productId: product?.id ?? null,
+        ...(product?.minutes ?? defaultMinutes),
         otherCostsCents: 0,
         spoolName: spool.name,
         printerModel: printer.model,
@@ -645,6 +661,40 @@ export const createQuote = (input: NewQuoteFields) =>
       }
     )
     return formatQuoteNumber(issuedOn, dayNumber)
+  })
+
+// Creates a draft quote for a product of the catalog: the line takes its
+// G-code, its name as designation, its minutes and its real margin, as they
+// are now; the quote keeps them when the product changes later. Only a product
+// of the catalog is offered: an archived or unknown one is a bug.
+export const createProductQuote = ({
+  productId,
+  ...input
+}: NewProductQuoteFields) =>
+  Effect.gen(function* () {
+    const product = yield* found(
+      (yield* readProducts).find((each) => each.id === productId),
+      "product"
+    )
+    return yield* createQuote(
+      {
+        ...input,
+        slicedFileId: product.slicedFileId,
+        name: product.name,
+        realMarginPercent: product.realMarginPercent
+      },
+      {
+        id: product.id,
+        minutes: {
+          designMinutes: product.designMinutes,
+          slicerMinutes: product.slicerMinutes,
+          launchMinutes: product.launchMinutes,
+          removalMinutes: product.removalMinutes,
+          finishingMinutes: product.finishingMinutes,
+          qualityMinutes: product.qualityMinutes
+        }
+      }
+    )
   })
 
 // "2026-12-09" + 30 days → "2027-01-08".
