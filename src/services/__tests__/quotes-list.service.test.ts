@@ -147,6 +147,40 @@ describe("listQuotes", () => {
     ])
   })
 
+  it("shows the total adjusted by the rush surcharge, the discount and the minimum price", async () => {
+    await run(
+      addQuote(
+        {
+          ...clientQuote(garage, "2026-12-09"),
+          rushSurchargePercent: 20,
+          discountPercent: 10
+        },
+        clientQuoteLine()
+      )
+    )
+    await run(
+      addQuote(
+        { ...clientQuote(garage, "2026-12-10"), minimumPriceCents: 5000 },
+        clientQuoteLine()
+      )
+    )
+
+    const { quotesByTab: tabs } = await run(listQuotes)
+    // 20 € × 1,2 × 0,9 = 21,60 €, 11,60 € of profit; then the 50 € minimum.
+    expect(
+      tabs.all.map(({ totalCents, netProfitCents }) => [
+        totalCents,
+        netProfitCents
+      ])
+    ).toEqual([
+      [5000, 4000],
+      [2160, 1160]
+    ])
+    expect(
+      (await run(listClientQuotes(garage))).map((row) => row.totalCents)
+    ).toEqual([5000, 2160])
+  })
+
   it("keeps an archived client's quotes, under its name", async () => {
     await run(addQuote(clientQuote(garage, "2026-12-09"), clientQuoteLine()))
 

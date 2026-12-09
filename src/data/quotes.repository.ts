@@ -69,6 +69,33 @@ export const getQuote = (
     return { ...quote, lines }
   })
 
+// What the printer adjusts on a quote (INTENT.md, Devis, Ajustements).
+export type QuoteAdjustments = Pick<
+  Quote,
+  | "rushSurchargePercent"
+  | "discountPercent"
+  | "depositPercent"
+  | "leadTimeBusinessDays"
+>
+
+// Sets the adjustments of a quote, only while it is a draft, in one statement;
+// says whether a quote was updated.
+export const updateQuoteAdjustments = (
+  id: number,
+  adjustments: QuoteAdjustments
+): Effect.Effect<boolean, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const updated = yield* Effect.promise(() =>
+      db
+        .update(quotes)
+        .set(adjustments)
+        .where(and(eq(quotes.id, id), eq(quotes.status, "draft")))
+        .returning({ id: quotes.id })
+    )
+    return updated.length > 0
+  })
+
 // These quotes with their lines, read in one query, in the order given.
 const withLines = (
   rows: Quote[]

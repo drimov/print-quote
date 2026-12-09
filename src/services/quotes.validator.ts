@@ -1,4 +1,7 @@
-import { createInsertSchema } from "drizzle-orm/effect-schema"
+import {
+  createInsertSchema,
+  createUpdateSchema
+} from "drizzle-orm/effect-schema"
 import { Schema, Struct } from "effect"
 
 import { quoteLines, quotes } from "@/data/schema"
@@ -19,6 +22,12 @@ const shortText = (message: string) => (schema: Schema.String) =>
     Schema.isMaxLength(80, { message })
   )
 
+// A quantity of a quote line: from 1 to 999 (INTENT.md, Ligne de devis).
+const quantityRange = Schema.isBetween(
+  { minimum: 1, maximum: 999 },
+  { message: "La quantité va de 1 à 999, en nombre entier." }
+)
+
 // A new quote for a one-off part, from its tables (INTENT.md, Devis and Ligne
 // de devis): the client; the subject, required, 80 characters at most; the
 // G-code's sliced file, its spool and printer; the designation, required, 80
@@ -35,13 +44,7 @@ export const newQuoteSchema = Schema.Struct({
     spoolId: pickedId("Choisissez la bobine."),
     printerId: pickedId("Choisissez l’imprimante."),
     name: shortText("La désignation est obligatoire, 80 caractères au plus."),
-    quantity: (schema) =>
-      schema.check(
-        Schema.isBetween(
-          { minimum: 1, maximum: 999 },
-          { message: "La quantité va de 1 à 999, en nombre entier." }
-        )
-      ),
+    quantity: (schema) => schema.check(quantityRange),
     realMarginPercent: (schema) =>
       schema.check(
         Schema.isBetween(
@@ -111,4 +114,79 @@ export function checkNewProductQuote(
 // A quote number in a page address: "D-20261209-01", 20 characters at most.
 export const quoteNumberValidator = Schema.toStandardSchemaV1(
   Schema.Struct({ number: Schema.String.check(Schema.isMaxLength(20)) })
+)
+
+// A quantity of a quote line: a whole number from 1 to 999.
+export const quoteQuantitySchema = Schema.Number.check(
+  Schema.isInt(),
+  quantityRange
+)
+
+export const isQuoteQuantity = Schema.is(quoteQuantitySchema)
+
+const percent = (message: string) => (schema: Schema.Number) =>
+  schema.check(Schema.isBetween({ minimum: 0, maximum: 100 }, { message }))
+
+// The adjustments of a quote, from its table (INTENT.md, Devis): rush
+// surcharge, discount and deposit from 0 to 100 %, lead time from 0 to 365
+// business days; the integer columns refuse a number with decimals.
+const adjustmentColumns = createUpdateSchema(quotes, {
+  rushSurchargePercent: percent("L’urgence va de 0 à 100 %."),
+  discountPercent: percent("La remise va de 0 à 100 %."),
+  depositPercent: percent("L’acompte va de 0 à 100 %."),
+  leadTimeBusinessDays: (schema) =>
+    schema.check(
+      Schema.isBetween(
+        { minimum: 0, maximum: 365 },
+        { message: "Le délai de réalisation va de 0 à 365 jours ouvrés." }
+      )
+    )
+}).fields
+
+// Every adjustment is sent: drops the optional member the update schema adds
+// around the refined column.
+function required<S extends Schema.Top>(
+  field: Schema.optional<Schema.UndefinedOr<S>>
+): S {
+  return Schema.required(field).members[0]
+}
+
+export const quoteAdjustmentsSchema = Schema.Struct({
+  rushSurchargePercent: required(adjustmentColumns.rushSurchargePercent),
+  discountPercent: required(adjustmentColumns.discountPercent),
+  depositPercent: required(adjustmentColumns.depositPercent),
+  leadTimeBusinessDays: required(adjustmentColumns.leadTimeBusinessDays)
+})
+
+export type QuoteAdjustmentsFields = typeof quoteAdjustmentsSchema.Type
+
+const quoteAdjustmentsValidator = Schema.toStandardSchemaV1(
+  quoteAdjustmentsSchema
+)
+
+// Checks the adjustments before sending them: the message of each refused
+// field, by field.
+export function checkQuoteAdjustments(
+  input: unknown
+): CheckResult<QuoteAdjustmentsFields> {
+  const result = quoteAdjustmentsValidator["~standard"].validate(input)
+  if (result instanceof Promise) throw new Error("Unexpected async schema")
+  if (!result.issues) return { ok: true, value: result.value }
+  const errors: Partial<Record<keyof QuoteAdjustmentsFields, string>> = {}
+  for (const issue of result.issues) {
+    const key = issue.path?.[0]
+    const field = (
+      typeof key === "object" ? key.key : key
+    ) as keyof QuoteAdjustmentsFields
+    errors[field] ??= issue.message
+  }
+  return { ok: false, errors }
+}
+
+// The adjustments of the quote of this number, sent by its screen.
+export const adjustQuoteValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    number: Schema.String.check(Schema.isMaxLength(20)),
+    ...quoteAdjustmentsSchema.fields
+  })
 )

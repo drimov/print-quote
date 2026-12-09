@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import { Effect, Layer } from "effect"
 import {
@@ -13,7 +13,14 @@ import {
 import { Database, openDatabase, type Db } from "@/data/database"
 import * as Real from "@/data/quotes.repository"
 import * as Fake from "@/data/quotes.repository.fake"
-import { clients, printers, products, slicedFiles, spools } from "@/data/schema"
+import {
+  clients,
+  printers,
+  products,
+  quotes,
+  slicedFiles,
+  spools
+} from "@/data/schema"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 
 // The test database (TEST_DATABASE_URL), migrated once; the quotes are emptied
@@ -101,7 +108,10 @@ const quote = (issuedOn: string): Real.NewQuote => ({
   subject: "Supports de téléphone",
   validityDays: 30,
   depositPercent: 30,
-  leadTimeBusinessDays: 10
+  leadTimeBusinessDays: 10,
+  rushSurchargePercent: 0,
+  discountPercent: 0,
+  minimumPriceCents: 1500
 })
 
 const line = (): Real.NewQuoteLine => ({
@@ -145,18 +155,21 @@ const implementations = [
     reset: () =>
       db.execute(
         sql`truncate table quote_lines, quotes, quote_day_counters restart identity`
-      )
+      ),
+    send: (id: number) =>
+      db.update(quotes).set({ status: "sent" }).where(eq(quotes.id, id))
   },
   {
     name: "fake",
     repository: Fake,
-    reset: async () => Fake.resetQuotesFake()
+    reset: async () => Fake.resetQuotesFake(),
+    send: async (id: number) => Fake.setFakeQuoteStatus(id, "sent")
   }
 ] as const
 
 describe.each(implementations)(
   "quotes repository ($name)",
-  ({ repository, reset }) => {
+  ({ repository, reset, send }) => {
     const run = <A>(effect: Effect.Effect<A, never, Database>) =>
       Effect.runPromise(Effect.provide(effect, Layer.succeed(Database, db)))
 
@@ -208,6 +221,62 @@ describe.each(implementations)(
       const found = await run(repository.getQuote("2026-12-09", 2))
       expect(found?.lines.map((each) => each.quantity)).toEqual([2])
       expect(found?.lines[0]?.quoteId).toBe(found?.id)
+    })
+
+    it("updates the adjustments of a quote, and nothing else", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const first = await run(repository.getQuote("2026-12-09", 1))
+      if (!first) throw new Error("The quote was not added")
+
+      await run(
+        repository.updateQuoteAdjustments(first.id, {
+          rushSurchargePercent: 20,
+          discountPercent: 10,
+          depositPercent: 50,
+          leadTimeBusinessDays: 15
+        })
+      )
+
+      expect(await run(repository.getQuote("2026-12-09", 1))).toEqual({
+        ...first,
+        rushSurchargePercent: 20,
+        discountPercent: 10,
+        depositPercent: 50,
+        leadTimeBusinessDays: 15
+      })
+      expect(await run(repository.getQuote("2026-12-09", 2))).toMatchObject(
+        quote("2026-12-09")
+      )
+    })
+
+    it("updates the adjustments of a draft only, and says whether it did", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const draft = await run(repository.getQuote("2026-12-09", 1))
+      if (!draft) throw new Error("The quote was not added")
+      const adjustments = {
+        rushSurchargePercent: 20,
+        discountPercent: 10,
+        depositPercent: 50,
+        leadTimeBusinessDays: 15
+      }
+
+      expect(
+        await run(repository.updateQuoteAdjustments(draft.id, adjustments))
+      ).toBe(true)
+
+      await send(draft.id)
+      expect(
+        await run(
+          repository.updateQuoteAdjustments(draft.id, {
+            ...adjustments,
+            discountPercent: 0
+          })
+        )
+      ).toBe(false)
+      expect(
+        (await run(repository.getQuote("2026-12-09", 1)))?.discountPercent
+      ).toBe(10)
     })
 
     it("lists no quote when there is none", async () => {

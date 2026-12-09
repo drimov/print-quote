@@ -35,6 +35,30 @@ export function taggedGcode(tag: string) {
     .replaceAll("phone-stand.stl", `piece-${tag}.stl`)
 }
 
+// Adds a printer of this model, 1 600 € over 8 000 h, drawing 200 W.
+export async function addPrinter(page: Page, model: string) {
+  await openPage(page, "/printers")
+  await page.getByRole("button", { name: "Ajouter une imprimante" }).click()
+  const printerForm = page.getByRole("dialog")
+  await printerForm.getByLabel("Modèle").fill(model)
+  await printerForm.getByLabel("Prix d’achat", { exact: true }).fill("1 600")
+  await printerForm.getByLabel("Durée de vie", { exact: true }).fill("8 000 h")
+  await printerForm.getByLabel("Puissance moyenne").fill("200 W")
+  await printerForm.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(page.getByText("Imprimante ajoutée.").last()).toBeVisible()
+}
+
+// On the new quote form: creates a client of this company and chooses it.
+export async function addClientFromQuoteForm(page: Page, company: string) {
+  await page.getByRole("combobox", { name: "Client" }).click()
+  await page.getByRole("option", { name: "Nouveau client…" }).click()
+  const clientForm = page.getByRole("dialog", { name: "Nouveau client" })
+  await clientForm.getByLabel("Société").fill(company)
+  await clientForm.getByLabel("Email").fill("contact@example.fr")
+  await clientForm.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(clientForm).toBeHidden()
+}
+
 // Creates a draft quote through the screens, with a printer, a spool, a part
 // and a new client of this run (names ending with `tag`), for this subject;
 // gives back its number and the client's name.
@@ -44,15 +68,7 @@ export async function createQuote(page: Page, tag: string, subject: string) {
   const company = `Client ${tag}`
   const gcode = taggedGcode(tag)
 
-  await openPage(page, "/printers")
-  await page.getByRole("button", { name: "Ajouter une imprimante" }).click()
-  const printerForm = page.getByRole("dialog")
-  await printerForm.getByLabel("Modèle").fill(printerModel)
-  await printerForm.getByLabel("Prix d’achat", { exact: true }).fill("1 600")
-  await printerForm.getByLabel("Durée de vie", { exact: true }).fill("8 000 h")
-  await printerForm.getByLabel("Puissance moyenne").fill("200 W")
-  await printerForm.getByRole("button", { name: "Enregistrer" }).click()
-  await expect(page.getByText("Imprimante ajoutée.").last()).toBeVisible()
+  await addPrinter(page, printerModel)
 
   await openPage(page, "/quotes/new")
   await page.getByLabel("Fichier G-code").setInputFiles({
@@ -68,13 +84,7 @@ export async function createQuote(page: Page, tag: string, subject: string) {
   await expect(page.getByText("Bobine ajoutée.").last()).toBeVisible()
   await expect(summaryRow(page, "Imprimante")).toContainText(printerModel)
 
-  await page.getByRole("combobox", { name: "Client" }).click()
-  await page.getByRole("option", { name: "Nouveau client…" }).click()
-  const clientForm = page.getByRole("dialog", { name: "Nouveau client" })
-  await clientForm.getByLabel("Société").fill(company)
-  await clientForm.getByLabel("Email").fill("contact@example.fr")
-  await clientForm.getByRole("button", { name: "Enregistrer" }).click()
-  await expect(clientForm).toBeHidden()
+  await addClientFromQuoteForm(page, company)
 
   await page.getByLabel("Objet").fill(subject)
   await page.getByLabel("Marge réelle").fill("50 %")

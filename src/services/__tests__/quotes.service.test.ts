@@ -18,7 +18,10 @@ import {
   resetProductsFake,
   updateProduct
 } from "@/data/products.repository.fake"
-import { resetQuotesFake } from "@/data/quotes.repository.fake"
+import {
+  resetQuotesFake,
+  setFakeQuoteStatus
+} from "@/data/quotes.repository.fake"
 import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
   addSlicedFile,
@@ -28,6 +31,7 @@ import type { Spool } from "@/data/spool.repository"
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
+  adjustQuote,
   calculateLine,
   createProductQuote,
   createQuote,
@@ -37,6 +41,7 @@ import {
   parseQuoteNumber,
   quoteFigures,
   salePriceCents,
+  stockShortages,
   wearFactorHundredths,
   type QuoteLineView
 } from "@/services/quotes.service"
@@ -44,6 +49,7 @@ import type {
   NewProductQuoteFields,
   NewQuoteFields
 } from "@/services/quotes.validator"
+import { listSpools } from "@/services/spool.service"
 
 vi.mock(
   "@/data/quotes.repository",
@@ -456,9 +462,30 @@ describe("wearFactorHundredths", () => {
   )
 })
 
+// A quote without rush surcharge, discount, deposit or minimum price.
+const noAdjustment = {
+  rushSurchargePercent: 0,
+  discountPercent: 0,
+  depositPercent: 0,
+  minimumPriceCents: 0
+}
+
+// A line of this sale price and cost price, of 1 h of print and 30 min of labor.
+const pricedLine = (salePrice: number, costPrice = 0) =>
+  ({
+    salePriceCents: salePrice,
+    costPriceCents: costPrice,
+    printSeconds: 3600,
+    laborMinutes: 30
+  }) as QuoteLineView
+
 describe("quoteFigures", () => {
   it("has no real margin without a total, and no hourly earnings without time spent", () => {
-    expect(quoteFigures([], 30)).toEqual({
+    expect(quoteFigures([], { ...noAdjustment, depositPercent: 30 })).toEqual({
+      subtotalCents: 0,
+      rushSurchargeCents: 0,
+      discountCents: 0,
+      minimumPriceApplied: false,
       totalCents: 0,
       costPriceCents: 0,
       netProfitCents: 0,
@@ -479,7 +506,16 @@ describe("quoteFigures", () => {
         laborMinutes: 30
       }) as QuoteLineView
 
-    expect(quoteFigures([line(1001, 500), line(2000, 1000)], 30)).toEqual({
+    expect(
+      quoteFigures([line(1001, 500), line(2000, 1000)], {
+        ...noAdjustment,
+        depositPercent: 30
+      })
+    ).toEqual({
+      subtotalCents: 3001,
+      rushSurchargeCents: 0,
+      discountCents: 0,
+      minimumPriceApplied: false,
       totalCents: 3001,
       costPriceCents: 1500,
       netProfitCents: 1501,
@@ -488,6 +524,83 @@ describe("quoteFigures", () => {
       balanceCents: 2101,
       timeSpentMinutes: 180,
       hourlyEarningsCents: 500
+    })
+  })
+})
+
+describe("quoteFigures with adjustments", () => {
+  it("raises the total by the rush surcharge and lowers it by the discount, rounded once to the cent", () => {
+    // 42,67 € × 1,2 × 0,9 = 46,0836 €.
+    expect(
+      quoteFigures([pricedLine(4267, 2000)], {
+        ...noAdjustment,
+        rushSurchargePercent: 20,
+        discountPercent: 10
+      })
+    ).toMatchObject({
+      subtotalCents: 4267,
+      // 51,204 € rounded, less the subtotal.
+      rushSurchargeCents: 853,
+      // 51,20 € less the total.
+      discountCents: 512,
+      minimumPriceApplied: false,
+      totalCents: 4608,
+      costPriceCents: 2000,
+      netProfitCents: 2608,
+      realMarginPercent: 57
+    })
+  })
+
+  it("takes the minimum price when the adjusted total is below it", () => {
+    expect(
+      quoteFigures([pricedLine(1200, 600)], {
+        ...noAdjustment,
+        discountPercent: 10,
+        minimumPriceCents: 1500
+      })
+    ).toMatchObject({
+      subtotalCents: 1200,
+      discountCents: 120,
+      minimumPriceApplied: true,
+      totalCents: 1500,
+      netProfitCents: 900
+    })
+    expect(
+      quoteFigures([pricedLine(1500, 600)], {
+        ...noAdjustment,
+        minimumPriceCents: 1500
+      })
+    ).toMatchObject({ minimumPriceApplied: false, totalCents: 1500 })
+  })
+
+  it("asks a deposit of 300 € and a balance of 700 € on a total of 1 000 € at 30 %", () => {
+    expect(
+      quoteFigures([pricedLine(100000)], {
+        ...noAdjustment,
+        depositPercent: 30
+      })
+    ).toMatchObject({
+      totalCents: 100000,
+      depositCents: 30000,
+      balanceCents: 70000
+    })
+  })
+
+  it("takes the deposit from the adjusted total", () => {
+    expect(
+      quoteFigures([pricedLine(100000)], {
+        rushSurchargePercent: 50,
+        discountPercent: 100,
+        depositPercent: 30,
+        minimumPriceCents: 2000
+      })
+    ).toMatchObject({
+      rushSurchargeCents: 50000,
+      discountCents: 150000,
+      minimumPriceApplied: true,
+      totalCents: 2000,
+      depositCents: 600,
+      balanceCents: 1400
     })
   })
 })
@@ -670,6 +783,35 @@ describe("createQuote", () => {
       { item: "labor", amountCents: 0 },
       { item: "otherCosts", amountCents: 0 }
     ])
+  })
+
+  it("costs the filament at the price per kg of the last spool bought of its reference", async () => {
+    // A second orange PETG Prusament spool bought at 40 € the kg, then
+    // another color at 90 €: 200 g at 40 € the kg = 8 €.
+    resetSpoolsFake([
+      spool,
+      { ...spool, id: 2, purchasePriceCents: 4000 },
+      { ...spool, id: 3, color: "#1e66d0", purchasePriceCents: 9000 }
+    ])
+
+    const quote = await run(
+      getQuote(await createAt("2026-12-09T09:00:00Z", input({ spoolId: 1 })))
+    )
+
+    expect(quote?.lines[0]?.costs[0]).toEqual({
+      item: "filament",
+      amountCents: 800
+    })
+    expect(quote?.lines[0]?.spoolName).toBe("PETG Prusament orange")
+  })
+
+  it("fails with a typed error when the last spool of the reference has no price per kg", async () => {
+    resetSpoolsFake([spool, { ...spool, id: 2, netWeightGrams: 0 }])
+
+    expect(await runResult(createQuote(input({ spoolId: 1 })))).toEqual({
+      ok: false,
+      error: "MissingSpoolPrice"
+    })
   })
 
   it("fails with a typed error on a spool without a price per kg or a printer without a rate", async () => {
@@ -921,5 +1063,217 @@ describe("createProductQuote", () => {
       ok: false,
       error: "MissingSpoolPrice"
     })
+  })
+})
+
+describe("stockShortages", () => {
+  const orange = spool
+  const blue = { ...spool, id: 3, color: "#1e66d0", colorName: "bleu" }
+  const line = (
+    of: Pick<Spool, "material" | "brand" | "color">,
+    filamentHundredthsGrams: number
+  ) => ({
+    spool: of,
+    spoolName:
+      of.color === blue.color ? "PETG Prusament bleu" : "PETG Prusament orange",
+    filamentHundredthsGrams
+  })
+
+  it("sums the filament of the lines of each reference against its stock, in whole grams rounded up", async () => {
+    // Orange: 1 500 + 500,30 g needed for 1 000 + 1 000 g in stock; blue:
+    // 100 g for 1 000 g.
+    resetSpoolsFake([
+      orange,
+      { ...spool, id: 2, material: " petg ", color: "#F2701D" },
+      blue,
+      { ...spool, id: 4, archivedAt: new Date("2026-12-01T10:00:00Z") }
+    ])
+    const stock = await run(listSpools)
+
+    expect(
+      stockShortages(
+        [
+          line(orange, 150_000),
+          line({ ...orange, material: "PETG " }, 50_030),
+          line(blue, 10_000)
+        ],
+        stock
+      )
+    ).toEqual([
+      {
+        spoolName: "PETG Prusament orange",
+        neededGrams: 2001,
+        remainingGrams: 2000
+      }
+    ])
+    // Exactly what is in stock is enough.
+    expect(stockShortages([line(orange, 200_000)], stock)).toEqual([])
+  })
+
+  it("finds a reference without a spool in stock short", async () => {
+    resetSpoolsFake([blue])
+    const stock = await run(listSpools)
+
+    expect(stockShortages([line(orange, 100)], stock)).toEqual([
+      { spoolName: "PETG Prusament orange", neededGrams: 1, remainingGrams: 0 }
+    ])
+  })
+})
+
+describe("getQuote and the stock", () => {
+  it("warns on a draft whose reference lacks filament, and stays a usable draft", async () => {
+    // 200 g needed, 150 g on the spool.
+    resetSpoolsFake([{ ...spool, netWeightGrams: 150 }])
+
+    const quote = await run(getQuote(await createAt("2026-12-09T09:00:00Z")))
+
+    expect(quote?.status).toBe("draft")
+    expect(quote?.stockShortages).toEqual([
+      {
+        spoolName: "PETG Prusament orange",
+        neededGrams: 200,
+        remainingGrams: 150
+      }
+    ])
+
+    // The stock of the moment: no warning once the reference has enough.
+    resetSpoolsFake([spool])
+    expect((await run(getQuote("D-20261209-01")))?.stockShortages).toEqual([])
+  })
+
+  it("reads the reference of a line whose spool was archived since", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    resetSpoolsFake([
+      { ...spool, archivedAt: new Date("2026-12-10T10:00:00Z") },
+      { ...spool, id: 2, netWeightGrams: 150 }
+    ])
+
+    expect((await run(getQuote(number)))?.stockShortages).toEqual([
+      {
+        spoolName: "PETG Prusament orange",
+        neededGrams: 200,
+        remainingGrams: 150
+      }
+    ])
+  })
+
+  it("warns on a sent quote, never on an accepted, declined or cancelled one", async () => {
+    resetSpoolsFake([{ ...spool, netWeightGrams: 150 }])
+    const number = await createAt("2026-12-09T09:00:00Z")
+
+    setFakeQuoteStatus(1, "sent")
+    expect((await run(getQuote(number)))?.stockShortages).toHaveLength(1)
+    for (const status of ["accepted", "declined", "cancelled"] as const) {
+      setFakeQuoteStatus(1, status)
+      expect((await run(getQuote(number)))?.stockShortages, status).toEqual([])
+    }
+  })
+})
+
+describe("adjustQuote", () => {
+  const adjustments = {
+    rushSurchargePercent: 20,
+    discountPercent: 10,
+    depositPercent: 30,
+    leadTimeBusinessDays: 15
+  }
+
+  it("opens without rush surcharge or discount, with the minimum price of the settings", async () => {
+    const quote = await run(getQuote(await createAt("2026-12-09T09:00:00Z")))
+    expect(quote).toMatchObject({
+      rushSurchargePercent: 0,
+      discountPercent: 0,
+      minimumPriceCents: 2000,
+      minimumPriceApplied: false
+    })
+
+    resetSettingsFake()
+    const bare = await run(getQuote(await createAt("2026-12-09T10:00:00Z")))
+    expect(bare?.minimumPriceCents).toBe(0)
+  })
+
+  it("saves the adjustments of a draft: the rush surcharge raises the total, the discount lowers it", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    const before = await run(getQuote(number))
+    if (!before) throw new Error("The quote was not created")
+
+    expect(await runResult(adjustQuote(number, adjustments))).toEqual({
+      ok: true,
+      value: undefined
+    })
+
+    const after = await run(getQuote(number))
+    const total = Math.round((before.totalCents * 120 * 90) / 10000)
+    expect(after).toMatchObject({
+      ...adjustments,
+      subtotalCents: before.totalCents,
+      totalCents: total,
+      costPriceCents: before.costPriceCents,
+      netProfitCents: total - before.costPriceCents,
+      depositCents: Math.round((total * 30) / 100),
+      balanceCents: total - Math.round((total * 30) / 100)
+    })
+    expect(after?.totalCents).toBeGreaterThan(before.totalCents)
+  })
+
+  it("keeps the minimum price of the quote when the settings change later", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    resetSettingsFake({ ...savedSettings, minimumPriceCents: 9_999_999 })
+
+    await runResult(adjustQuote(number, adjustments))
+
+    expect(await run(getQuote(number))).toMatchObject({
+      minimumPriceCents: 2000,
+      minimumPriceApplied: false
+    })
+  })
+
+  it("refuses to adjust a quote that is no longer a draft, and changes nothing", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    setFakeQuoteStatus(1, "sent")
+
+    expect(await runResult(adjustQuote(number, adjustments))).toEqual({
+      ok: false,
+      error: "QuoteNotDraft"
+    })
+    expect(await run(getQuote(number))).toMatchObject({
+      rushSurchargePercent: 0,
+      discountPercent: 0,
+      depositPercent: 40,
+      leadTimeBusinessDays: 5
+    })
+  })
+
+  it("refuses a quote sent between the status check and the update, and keeps it as sent", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    const quotesFake = await import("@/data/quotes.repository.fake")
+    const update = quotesFake.updateQuoteAdjustments
+    const spy = vi
+      .spyOn(quotesFake, "updateQuoteAdjustments")
+      .mockImplementationOnce((id, values) => {
+        setFakeQuoteStatus(id, "sent")
+        return update(id, values)
+      })
+
+    expect(await runResult(adjustQuote(number, adjustments))).toEqual({
+      ok: false,
+      error: "QuoteNotDraft"
+    })
+    spy.mockRestore()
+    expect(await run(getQuote(number))).toMatchObject({
+      status: "sent",
+      discountPercent: 0
+    })
+  })
+
+  it("dies on a quote number the screen could not have sent", async () => {
+    for (const number of ["D-20261209-07", "not-a-number"]) {
+      const exit = await run(
+        Effect.exit(Effect.result(adjustQuote(number, adjustments)))
+      )
+      expect(exit._tag, number).toBe("Failure")
+      if (exit._tag === "Failure")
+        expect(Cause.pretty(exit.cause)).toContain("No quote")
+    }
   })
 })

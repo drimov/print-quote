@@ -1,5 +1,6 @@
 import { Effect, Schema, SchemaGetter, SchemaIssue } from "effect"
 
+import { quoteQuantitySchema } from "@/services/quotes.validator"
 import { spoolSchema } from "@/services/spool.validator"
 
 // Largest G-code accepted: 50 Mo (INTENT.md, Fichier tranché), counted as the
@@ -44,8 +45,21 @@ const slicedFileIdSchema = Schema.Number.check(
   Schema.isBetween({ minimum: 1, maximum: 2147483647 })
 )
 
-// The spool created from a sliced file: the file's id and the fields of the
-// spool form. The density comes from the file, never from the form.
+// The spool created from a sliced file: the file's id, the fields of the
+// spool form and the quantity of the quote form, for its stock. The density
+// comes from the file, never from the form.
 export const spoolFromSlicedFileValidator = Schema.toStandardSchemaV1(
-  Schema.Struct({ slicedFileId: slicedFileIdSchema, spool: spoolSchema })
+  Schema.Struct({
+    slicedFileId: slicedFileIdSchema,
+    spool: spoolSchema,
+    quantity: quoteQuantitySchema
+  })
+)
+
+// The spool of a sliced file for the quantity typed in the quote form.
+export const spoolMatchValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    slicedFileId: slicedFileIdSchema,
+    quantity: quoteQuantitySchema
+  })
 )

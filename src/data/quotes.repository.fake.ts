@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import type * as Real from "@/data/quotes.repository"
+import type { QuoteStatus } from "@/data/schema"
 
 // In-memory quotes, lines and day counters, for the tests only. Ids start at
 // 1, as in the database.
@@ -39,6 +40,28 @@ export const getQuote: typeof Real.getQuote = (issuedOn, dayNumber) =>
       .map((line) => ({ ...line }))
     return { ...quote, lines }
   })
+
+export const updateQuoteAdjustments: typeof Real.updateQuoteAdjustments = (
+  id,
+  adjustments
+) =>
+  Effect.sync(() => {
+    const draft = quoteRows.some(
+      (row) => row.id === id && row.status === "draft"
+    )
+    if (draft) {
+      quoteRows = quoteRows.map((row) =>
+        row.id === id ? { ...row, ...adjustments } : row
+      )
+    }
+    return draft
+  })
+
+// Moves a quote on in its life cycle, for the tests of a quote that is no
+// longer a draft.
+export function setFakeQuoteStatus(id: number, status: QuoteStatus) {
+  quoteRows = quoteRows.map((row) => (row.id === id ? { ...row, status } : row))
+}
 
 // The quotes kept by this test, with their lines, the latest first.
 function latestFirst(keep: (quote: Real.Quote) => boolean) {

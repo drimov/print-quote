@@ -147,6 +147,9 @@ async function calculatedQuote(): Promise<QuoteView> {
   return quote
 }
 
+// Saving the adjustments is tested in quote-adjustments.test.tsx.
+const adjustQuote = vi.fn()
+
 let quote: QuoteView
 beforeEach(async () => {
   quote = await calculatedQuote()
@@ -198,7 +201,9 @@ async function productQuote(): Promise<QuoteView> {
 
 describe("QuoteDetailScreen", () => {
   it("opens a calculated quote as a draft, with its client, subject and dates", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote} />)
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+    )
 
     expect(
       screen.getByRole("heading", { level: 1, name: "D-20261209-01" })
@@ -218,7 +223,9 @@ describe("QuoteDetailScreen", () => {
   })
 
   it("lists the piece with its spool, the filament counted and its plates", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote} />)
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+    )
 
     const piece = screen.getByRole("button", { name: /10 × phone-stand/ })
     expect(piece.textContent).toContain("Pièce ponctuelle")
@@ -229,7 +236,9 @@ describe("QuoteDetailScreen", () => {
   })
 
   it("details the cost price of the piece, item by item, and its sale price", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote} />)
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+    )
 
     expect(costRow("Filament")).toBe("Filament5,00 €")
     expect(costRow("Électricité")).toBe("Électricité0,24 €")
@@ -250,7 +259,9 @@ describe("QuoteDetailScreen", () => {
   })
 
   it("prefills the labor minutes of the one-off part, by unit, with their amount", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote} />)
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+    )
 
     const labor = within(
       screen.getByRole("region", { name: "Main-d’œuvre, par étape" })
@@ -272,7 +283,9 @@ describe("QuoteDetailScreen", () => {
   })
 
   it("sums the quote up: total, deposit, net profit, real margin, hourly earnings and time spent", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote} />)
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+    )
 
     const column = summary()
     expect(column.getByText("176,60 €")).toBeTruthy()
@@ -290,7 +303,9 @@ describe("QuoteDetailScreen", () => {
   })
 
   it("shows the adjustments taken from the settings", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote} />)
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+    )
 
     const value = (label: string) =>
       (screen.getByLabelText(label) as HTMLInputElement).value
@@ -302,17 +317,90 @@ describe("QuoteDetailScreen", () => {
   })
 
   it("sums the quote up in a bar with its main action, without warning", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote} />)
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+    )
 
     const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
     expect(bar.getByText("176,60 €")).toBeTruthy()
     expect(bar.getByText("88,30 € · 50 %")).toBeTruthy()
     expect(bar.getByRole("button", { name: "Envoyer au client" })).toBeTruthy()
     expect(screen.queryByText("Recalculer")).toBeNull()
+    expect(screen.queryByRole("status")).toBeNull()
+  })
+
+  it("warns that the stock of the reference is short, and stays usable", async () => {
+    // 200 g counted, 150 g left on the spool.
+    resetSpoolsFake([
+      {
+        id: 1,
+        material: "PETG",
+        brand: "Prusament",
+        colorName: "orange",
+        color: "#f2701d",
+        netWeightGrams: 150,
+        purchasePriceCents: 2500,
+        alertThresholdGrams: 150,
+        densityThousandths: null,
+        archivedAt: null
+      }
+    ])
+    const short = await run(getQuote(quote.quoteNumber))
+    if (!short) throw new Error("No quote")
+    await renderScreen(
+      <QuoteDetailScreen quote={short} adjustQuote={adjustQuote} />
+    )
+    const warning =
+      "Stock de PETG Prusament orange insuffisant : 200 g nécessaires, 150 g en bobine."
+
+    expect(screen.getByRole("status").textContent).toBe(warning)
+    const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
+    fireEvent.click(bar.getByLabelText(warning))
+    expect(
+      await screen.findByText(warning, {
+        selector: "[data-slot=popover-content]"
+      })
+    ).toBeTruthy()
+    expect(bar.getByRole("button", { name: "Envoyer au client" })).toBeTruthy()
+    expect(
+      summary().getByRole("button", { name: "Envoyer au client" })
+    ).toBeTruthy()
+  })
+
+  it("writes the warning as the prototype, one per short reference", async () => {
+    await renderScreen(
+      <QuoteDetailScreen
+        adjustQuote={adjustQuote}
+        quote={{
+          ...quote,
+          stockShortages: [
+            {
+              spoolName: "ABS Artillery turquoise",
+              neededGrams: 666,
+              remainingGrams: 642
+            },
+            {
+              spoolName: "PETG Prusament orange",
+              neededGrams: 1200,
+              remainingGrams: 0
+            }
+          ]
+        }}
+      />
+    )
+
+    expect(
+      screen.getAllByRole("status").map((status) => status.textContent)
+    ).toEqual([
+      "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en bobine.",
+      "Stock de PETG Prusament orange insuffisant : 1 200 g nécessaires, 0 g en bobine."
+    ])
   })
 
   it("opens the email to the client of the quote", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote} />)
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+    )
 
     fireEvent.click(
       summary().getByRole("button", { name: "Envoyer au client" })
@@ -333,7 +421,9 @@ describe("QuoteDetailScreen", () => {
   })
 
   it("previews the PDF with the price of each piece, without costs or margin", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote} />)
+    await renderScreen(
+      <QuoteDetailScreen quote={quote} adjustQuote={adjustQuote} />
+    )
 
     fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
     const dialog = within(await screen.findByRole("dialog"))
@@ -350,7 +440,9 @@ describe("QuoteDetailScreen", () => {
 
   it("shows the minutes of a product line on a draft without letting them be typed", async () => {
     const fromProduct = await productQuote()
-    await renderScreen(<QuoteDetailScreen quote={fromProduct} />)
+    await renderScreen(
+      <QuoteDetailScreen quote={fromProduct} adjustQuote={adjustQuote} />
+    )
 
     const piece = screen.getByRole("button", { name: /10 × Silencieux/ })
     expect(piece.textContent).toContain("Produit du catalogue")

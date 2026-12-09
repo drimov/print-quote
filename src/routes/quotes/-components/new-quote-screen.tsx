@@ -48,7 +48,8 @@ import type {
 } from "@/services/quotes.validator"
 import {
   checkNewProductQuote,
-  checkNewQuote
+  checkNewQuote,
+  isQuoteQuantity
 } from "@/services/quotes.validator"
 import type { Result } from "@/services/result"
 import type {
@@ -59,10 +60,18 @@ import type {
 } from "@/services/sliced-file.service"
 import type { SpoolInput } from "@/services/spool.service"
 
-// Creates the spool the sliced file asks for: the file's spool, found again.
+// Creates the spool the sliced file asks for: the file's spool, found again,
+// its stock checked for the quantity.
 export type CreateSpool = (
   slicedFileId: number,
-  spool: SpoolInput
+  spool: SpoolInput,
+  quantity: number
+) => Promise<SpoolMatch>
+
+// The spool of the sliced file, its stock checked for the quantity (findSpoolFn).
+export type FindSpool = (
+  slicedFileId: number,
+  quantity: number
 ) => Promise<SpoolMatch>
 
 // Creates the quote (createQuoteFn); gives back its number, or the tag of the
@@ -109,6 +118,7 @@ export function NewQuoteScreen({
   importGcode,
   productSlicedFile,
   createSpool,
+  findSpool,
   createQuote,
   createProductQuote,
   addClient
@@ -119,6 +129,7 @@ export function NewQuoteScreen({
   importGcode: ImportGcode
   productSlicedFile: ProductSlicedFile
   createSpool: CreateSpool
+  findSpool: FindSpool
   createQuote: CreateQuote
   createProductQuote: CreateProductQuote
   addClient: AddClient
@@ -138,6 +149,23 @@ export function NewQuoteScreen({
         ? chosenSpoolId
         : null
   const printerId = slicedFile?.printer?.id ?? chosenPrinterId
+  // The quantity of the form, once valid: the spool's stock is checked for it.
+  const [quantity, setQuantity] = useState(1)
+  // Only the answer to the latest check is shown.
+  const lastCheck = useRef(0)
+  const showSpool = (spool: SpoolMatch) =>
+    setSlicedFile((file) => file && { ...file, spool })
+
+  async function checkStock(slicedFileId: number, typed: number) {
+    setQuantity(typed)
+    const check = ++lastCheck.current
+    try {
+      const spool = await findSpool(slicedFileId, typed)
+      if (check === lastCheck.current) showSpool(spool)
+    } catch {
+      toast.error(unexpectedError)
+    }
+  }
 
   // Another sliced file: its spool and printer are chosen again.
   function showFile(file: SlicedFileView | null) {
@@ -146,19 +174,23 @@ export function NewQuoteScreen({
     setChosenPrinterId(null)
   }
 
-  // Another kind of piece starts from an empty form.
+  // Another kind of piece starts from an empty form, of 1 piece.
   function chooseKind(next: PieceKind) {
     if (next === kind) return
     setKind(next)
     setProductId(null)
     showFile(null)
+    setQuantity(1)
   }
 
+  // The product's G-code, its spool's stock checked for the quantity typed.
   async function chooseProduct(id: number) {
     setProductId(id)
     showFile(null)
     try {
-      showFile(await productSlicedFile(id))
+      const file = await productSlicedFile(id)
+      showFile(file)
+      if (quantity !== 1) await checkStock(file.id, quantity)
     } catch {
       toast.error(unexpectedError)
     }
@@ -193,8 +225,8 @@ export function NewQuoteScreen({
             chosenSpoolId={chosenSpoolId}
             onChooseSpool={setChosenSpoolId}
             onChoosePrinter={setChosenPrinterId}
-            createSpool={(spool) => createSpool(slicedFile.id, spool)}
-            onSpoolMatch={(spool) => setSlicedFile({ ...slicedFile, spool })}
+            createSpool={(spool) => createSpool(slicedFile.id, spool, quantity)}
+            onSpoolMatch={showSpool}
           />
         ) : kind === "oneOff" ? (
           <GcodeDropZone importGcode={importGcode} onRead={showFile} />
@@ -214,6 +246,11 @@ export function NewQuoteScreen({
             printerId={printerId}
             createQuote={createQuote}
             addClient={addClient}
+            onQuantity={(typed) =>
+              slicedFile
+                ? void checkStock(slicedFile.id, typed)
+                : setQuantity(typed)
+            }
             product={
               kind === "product"
                 ? {
@@ -712,7 +749,8 @@ const newClient = "new"
 // designation filled with the part name, its real margin and quantity. Of a
 // product of the catalog: its client, its subject filled with the product's
 // name, the product and the quantity. The spool and printer are those of the
-// sliced file.
+// sliced file; each valid quantity typed is given to `onQuantity`, for the
+// spool's stock.
 function QuoteForm({
   clients,
   slicedFileId,
@@ -721,7 +759,8 @@ function QuoteForm({
   printerId,
   createQuote,
   addClient,
-  product
+  product,
+  onQuantity
 }: {
   clients: ClientRow[]
   // Null until the product is chosen.
@@ -739,6 +778,7 @@ function QuoteForm({
     onChoose: (id: number) => void
     createProductQuote: CreateProductQuote
   } | null
+  onQuantity: (quantity: number) => void
 }) {
   const router = useRouter()
   const [clientId, setClientId] = useState<number | null>(null)
@@ -828,6 +868,14 @@ function QuoteForm({
     }
   }
 
+  // A valid quantity checks the spool's stock again; another one waits for
+  // the next.
+  function typedQuantity(text: string) {
+    const quantity = parseWholeNumber(text, "pièces")
+    if (quantity !== undefined && isQuoteQuantity(quantity))
+      onQuantity(quantity)
+  }
+
   const textField = (
     id: string,
     name: keyof Texts,
@@ -851,7 +899,10 @@ function QuoteForm({
         className={options.numeric ? "tabular-nums" : undefined}
         aria-invalid={errors[name] ? true : undefined}
         aria-describedby={errors[name] ? `${id}-error` : undefined}
-        onChange={(event) => setTexts({ ...texts, [name]: event.target.value })}
+        onChange={(event) => {
+          setTexts({ ...texts, [name]: event.target.value })
+          if (name === "quantity") typedQuantity(event.target.value)
+        }}
       />
       <FieldError
         id={`${id}-error`}

@@ -1,0 +1,72 @@
+import { readFileSync } from "node:fs"
+
+import { expect, type Page } from "@playwright/test"
+
+import { openPage, summaryRow } from "./helpers"
+
+// Creates a draft quote from the synthetic OrcaSlicer G-code, with a printer,
+// a spool, a client and a part named after `run`, so that specs running in
+// parallel never share them; gives back its number.
+export async function createDraftQuote(
+  page: Page,
+  run: number,
+  { quantity = "10", margin = "50 %" } = {}
+) {
+  const printerModel = `Core One ${run}`
+  const brand = `Atelier${run}`
+  const partName = `support-${run}`
+  const gcode = readFileSync(
+    "src/services/__tests__/fixtures/sample.gcode",
+    "utf8"
+  )
+    .replace("; filament_vendor = Prusament", `; filament_vendor = ${brand}`)
+    .replace(
+      "; printer_model = Voron 2.4 350",
+      `; printer_model = ${printerModel}`
+    )
+    .replaceAll("phone-stand.stl", `${partName}.stl`)
+
+  await openPage(page, "/printers")
+  await page.getByRole("button", { name: "Ajouter une imprimante" }).click()
+  const printerForm = page.getByRole("dialog")
+  await printerForm.getByLabel("Modèle").fill(printerModel)
+  await printerForm.getByLabel("Prix d’achat", { exact: true }).fill("1 600")
+  await printerForm.getByLabel("Durée de vie", { exact: true }).fill("8 000 h")
+  await printerForm.getByLabel("Puissance moyenne").fill("200 W")
+  await printerForm.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(page.getByText("Imprimante ajoutée.").last()).toBeVisible()
+
+  await openPage(page, "/quotes/new")
+  await page.getByLabel("Fichier G-code").setInputFiles({
+    name: `${partName}.gcode`,
+    mimeType: "text/plain",
+    buffer: Buffer.from(gcode)
+  })
+  await expect(page.getByText(`${partName}.gcode`)).toBeVisible()
+  await page.getByRole("button", { name: "Créer la bobine" }).click()
+  const spoolForm = page.getByRole("dialog")
+  await spoolForm.getByLabel("Nom de la couleur").fill("orange")
+  await spoolForm.getByLabel("Prix d’achat", { exact: true }).fill("25")
+  await spoolForm.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(page.getByText("Bobine ajoutée.").last()).toBeVisible()
+  await expect(summaryRow(page, "Imprimante")).toContainText(printerModel)
+
+  await page.getByRole("combobox", { name: "Client" }).click()
+  await page.getByRole("option", { name: "Nouveau client…" }).click()
+  const clientForm = page.getByRole("dialog", { name: "Nouveau client" })
+  await clientForm.getByLabel("Société").fill(`Garage Moreau ${run}`)
+  await clientForm.getByLabel("Email").fill("contact@garage-moreau.fr")
+  await clientForm.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(clientForm).toBeHidden()
+
+  await page.getByLabel("Marge réelle").fill(margin)
+  await page.getByLabel("Quantité").fill(quantity)
+  await page.getByRole("button", { name: "Calculer le devis" }).click()
+  await expect(page).toHaveURL(/\/quotes\/D-\d{8}-\d{2}$/)
+  return new URL(page.url()).pathname.split("/").pop() ?? ""
+}
+
+// "1 234,56 €" → 123456 cents.
+export function centsOf(text: string) {
+  return Math.round(Number(text.replace(/[^\d,]/g, "").replace(",", ".")) * 100)
+}

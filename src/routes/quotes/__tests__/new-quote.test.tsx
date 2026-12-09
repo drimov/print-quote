@@ -64,6 +64,7 @@ import type {
 } from "@/services/quotes.validator"
 import {
   addSpoolFromSlicedFile,
+  findSpool,
   importSlicedFile
 } from "@/services/sliced-file.service"
 import {
@@ -139,8 +140,12 @@ const orange = spoolRow(1, "PETG", "Prusament", "orange", "#f2701d")
 const importGcode = vi.fn((form: FormData) =>
   runResultOnFakes(importSlicedFile(decodeGcodeUpload(form)))
 )
-const createSpool = vi.fn((slicedFileId: number, spool: SpoolInput) =>
-  runOnFakes(addSpoolFromSlicedFile(slicedFileId, spool))
+const createSpool = vi.fn(
+  (slicedFileId: number, spool: SpoolInput, quantity: number) =>
+    runOnFakes(addSpoolFromSlicedFile(slicedFileId, spool, quantity))
+)
+const findSpoolFn = vi.fn((slicedFileId: number, quantity: number) =>
+  runOnFakes(findSpool(slicedFileId, quantity))
 )
 const createQuoteFn = vi.fn((input: NewQuoteFields) =>
   runResultOnFakes(createQuote(input))
@@ -173,6 +178,7 @@ beforeEach(() => {
   productSlicedFileFn.mockClear()
   createProductQuoteFn.mockClear()
   createSpool.mockClear()
+  findSpoolFn.mockClear()
   createQuoteFn.mockClear()
   addClientFn.mockClear()
   vi.spyOn(toast, "error").mockClear()
@@ -200,6 +206,7 @@ function NewQuotePage({
       createProductQuote={createProductQuoteFn}
       importGcode={read}
       createSpool={createSpool}
+      findSpool={findSpoolFn}
       createQuote={createQuoteFn}
       addClient={async (input) => {
         const id = await addClientFn(input)
@@ -424,6 +431,116 @@ describe("NewQuoteScreen", () => {
     ).toBeTruthy()
   })
 
+  it("checks the spool's stock again for each quantity typed", async () => {
+    // One part: 5,67 g; 10 g in stock.
+    resetSpoolsFake([{ ...orange, netWeightGrams: 10 }])
+    await readFile()
+    const warning =
+      "Attention : filament insuffisant, 11,34 g nécessaires pour 10 g en stock"
+    expect(screen.queryByLabelText(warning)).toBeNull()
+
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "2" }
+    })
+
+    expect(await screen.findByLabelText(warning)).toBeTruthy()
+    expect(findSpoolFn).toHaveBeenLastCalledWith(1, 2)
+
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "abc" }
+    })
+    expect(findSpoolFn).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText(warning)).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "1" }
+    })
+    await waitFor(() => expect(screen.queryByLabelText(warning)).toBeNull())
+  })
+
+  it("weighs the need against the stock of all the spools of the reference", async () => {
+    resetSpoolsFake([
+      { ...orange, netWeightGrams: 3 },
+      { ...orange, id: 2, netWeightGrams: 3 }
+    ])
+    await readFile()
+
+    expect(
+      screen.queryByLabelText(
+        "Attention : filament insuffisant, 5,67 g nécessaires pour 3 g en stock"
+      )
+    ).toBeNull()
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "2" }
+    })
+    expect(
+      await screen.findByLabelText(
+        "Attention : filament insuffisant, 11,34 g nécessaires pour 6 g en stock"
+      )
+    ).toBeTruthy()
+  })
+
+  it("checks the stock of the spool created for the quantity typed", async () => {
+    resetSpoolsFake()
+    await readFile()
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "2" }
+    })
+    await waitFor(() => expect(findSpoolFn).toHaveBeenCalledWith(1, 2))
+    fireEvent.click(screen.getByRole("button", { name: "Créer la bobine" }))
+    await screen.findByText("Nouvelle bobine")
+    fireEvent.change(screen.getByLabelText("Nom de la couleur"), {
+      target: { value: "orange vif" }
+    })
+    fireEvent.change(screen.getByLabelText("Poids de filament"), {
+      target: { value: "10 g" }
+    })
+    fireEvent.change(screen.getByLabelText("Prix d’achat"), {
+      target: { value: "29,99" }
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }))
+
+    expect(
+      await screen.findByLabelText(
+        "Attention : filament insuffisant, 11,34 g nécessaires pour 10 g en stock"
+      )
+    ).toBeTruthy()
+    expect(createSpool).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ netWeightGrams: 10 }),
+      2
+    )
+  })
+
+  it("calculates the quote even when the spool's stock is short", async () => {
+    resetSpoolsFake([{ ...orange, netWeightGrams: 10 }])
+    await runOnFakes(insertClient(thomas))
+    const { router } = await renderNewQuote()
+    chooseFile(gcodeFile())
+    await screen.findByText("phone-stand.gcode")
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Client" }))
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Thomas Rey" }),
+      { key: "Enter" }
+    )
+    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+      target: { value: "50 %" }
+    })
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "10" }
+    })
+    await screen.findByLabelText(
+      "Attention : filament insuffisant, 56,70 g nécessaires pour 10 g en stock"
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Calculer le devis" }))
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(/^\/quotes\/D-\d{8}-01$/)
+    )
+  })
+
   it("shows the weight recalculated from the volume for a spool of another density", async () => {
     resetSpoolsFake([{ ...orange, densityThousandths: 1100 }])
     await readFile()
@@ -543,15 +660,19 @@ describe("NewQuoteScreen", () => {
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith("Bobine ajoutée.")
     )
-    expect(createSpool).toHaveBeenCalledWith(1, {
-      material: "PETG",
-      brand: "Prusament",
-      colorName: "orange vif",
-      color: "#f2701d",
-      netWeightGrams: 1000,
-      purchasePriceCents: 2999,
-      alertThresholdGrams: 150
-    })
+    expect(createSpool).toHaveBeenCalledWith(
+      1,
+      {
+        material: "PETG",
+        brand: "Prusament",
+        colorName: "orange vif",
+        color: "#f2701d",
+        netWeightGrams: 1000,
+        purchasePriceCents: 2999,
+        alertThresholdGrams: 150
+      },
+      1
+    )
     expect(fakeSpoolRows()).toMatchObject([{ densityThousandths: 1270 }])
     await waitFor(() =>
       expect(summaryValue("Bobine")).toBe("PETG Prusament orange vif")
@@ -746,6 +867,10 @@ async function addProducts() {
   return silencieux
 }
 
+// 2 parts of 5,67 g for 10 g in stock.
+const stockWarning =
+  "Attention : filament insuffisant, 11,34 g nécessaires pour 10 g en stock"
+
 async function chooseProductKind() {
   fireEvent.click(
     screen.getByRole("button", { name: "Un produit du catalogue" })
@@ -834,6 +959,48 @@ describe("NewQuoteScreen, a product of the catalog", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toMatch(/^\/quotes\/D-\d{8}-01$/)
     )
+  })
+
+  it("checks the stock of the product's spool for each quantity typed", async () => {
+    // One part: 5,67 g; 10 g in stock.
+    resetSpoolsFake([{ ...orange, netWeightGrams: 10 }])
+    await addProducts()
+    await renderNewQuote()
+
+    await chooseProductKind()
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Silencieux" }),
+      { key: "Enter" }
+    )
+    await screen.findByText("phone-stand.gcode")
+    expect(screen.queryByLabelText(stockWarning)).toBeNull()
+    fireEvent.change(screen.getByLabelText("Quantité"), {
+      target: { value: "2" }
+    })
+
+    expect(await screen.findByLabelText(stockWarning)).toBeTruthy()
+    expect(findSpoolFn).toHaveBeenLastCalledWith(1, 2)
+  })
+
+  it("checks the stock of the product's spool for a quantity typed before choosing it", async () => {
+    resetSpoolsFake([{ ...orange, netWeightGrams: 10 }])
+    await addProducts()
+    await renderNewQuote()
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Un produit du catalogue" })
+    )
+    fireEvent.change(await screen.findByLabelText("Quantité"), {
+      target: { value: "2" }
+    })
+    fireEvent.click(screen.getByRole("combobox", { name: "Produit" }))
+    fireEvent.keyDown(
+      await screen.findByRole("option", { name: "Silencieux" }),
+      { key: "Enter" }
+    )
+
+    expect(await screen.findByLabelText(stockWarning)).toBeTruthy()
+    expect(findSpoolFn).toHaveBeenLastCalledWith(1, 2)
   })
 
   it("asks for the product before calculating, without sending", async () => {

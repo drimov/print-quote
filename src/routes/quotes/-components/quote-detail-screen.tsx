@@ -1,15 +1,18 @@
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
-import { Layers } from "lucide-react"
+import { Layers, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
-  formatBusinessDays,
+  Popover,
+  PopoverContent,
+  PopoverTrigger
+} from "@/components/ui/popover"
+import {
   formatCents,
   formatDay,
-  formatDays,
   formatGrams,
   formatMinutes,
   formatPercent,
@@ -20,6 +23,10 @@ import {
 import { labels } from "@/lib/labels"
 import { useCurrency } from "@/routes/-components/currency"
 import {
+  QuoteAdjustmentsPanel,
+  type AdjustQuote
+} from "@/routes/quotes/-components/quote-adjustments-panel"
+import {
   EmailDialog,
   PdfDialog
 } from "@/routes/quotes/-components/quote-detail-dialogs"
@@ -29,7 +36,7 @@ import {
   QuoteField
 } from "@/routes/quotes/-components/quote-field"
 import { QuoteLinePanel } from "@/routes/quotes/-components/quote-line-panel"
-import type { QuoteView } from "@/services/quotes.service"
+import type { QuoteView, StockShortage } from "@/services/quotes.service"
 
 // Label above its control, across the whole width.
 const stacked = "grid-cols-1 gap-1"
@@ -65,7 +72,24 @@ const actionsByStatus: Record<QuoteView["status"], Action[]> = {
 // A figure, or a dash when there is none (no total, no time spent).
 const orDash = (value: string | null) => value ?? "—"
 
-export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
+// "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en
+// bobine." (prototype), "de" before a consonant.
+function shortageText({
+  spoolName,
+  neededGrams,
+  remainingGrams
+}: StockShortage) {
+  const of = /^[aeiouyàâäéèêëîïôöûüù]/i.test(spoolName) ? "d’" : "de "
+  return `Stock ${of}${spoolName} insuffisant : ${formatGrams(neededGrams)} nécessaires, ${formatGrams(remainingGrams)} en bobine.`
+}
+
+export function QuoteDetailScreen({
+  quote,
+  adjustQuote
+}: {
+  quote: QuoteView
+  adjustQuote: AdjustQuote
+}) {
   const currency = useCurrency()
   const money = (cents: number) => formatCents(cents, currency)
   const [selected, setSelected] = useState(0)
@@ -74,17 +98,53 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
   const status = labels.status[quote.status]
   const close = () => setDialog(null)
   const primaryAction = actionsByStatus[quote.status][0]
+  const warnings = quote.stockShortages.map(shortageText)
   const realMargin = orDash(
     quote.realMarginPercent === null
       ? null
       : formatPercent(quote.realMarginPercent)
   )
-  // The deposit asked, under the total (rush surcharge and discount: story 18).
+  // Under the total: the subtotal and the adjustments that change it, the
+  // minimum price when it applies, then the deposit and the balance.
+  const adjusted = quote.rushSurchargePercent > 0 || quote.discountPercent > 0
   const summaryLines = [
+    ...(adjusted
+      ? [
+          {
+            label: "Sous-total des pièces",
+            value: money(quote.subtotalCents)
+          }
+        ]
+      : []),
+    ...(quote.rushSurchargePercent > 0
+      ? [
+          {
+            label: "Urgence",
+            value: `+ ${formatPercent(quote.rushSurchargePercent)}, soit ${money(quote.rushSurchargeCents)}`
+          }
+        ]
+      : []),
+    ...(quote.discountPercent > 0
+      ? [
+          {
+            label: "Remise",
+            value: `− ${formatPercent(quote.discountPercent)}, soit ${money(quote.discountCents)}`
+          }
+        ]
+      : []),
+    ...(quote.minimumPriceApplied
+      ? [
+          {
+            label: "Prix minimum appliqué",
+            value: money(quote.minimumPriceCents)
+          }
+        ]
+      : []),
     {
       label: `Acompte de ${formatPercent(quote.depositPercent)}`,
       value: money(quote.depositCents)
-    }
+    },
+    { label: "Solde", value: money(quote.balanceCents) }
   ]
 
   return (
@@ -113,6 +173,15 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
           {formatDay(quote.validUntil)}.
         </p>
       </header>
+
+      {warnings.map((warning) => (
+        <output
+          key={warning}
+          className="block rounded-lg border border-status-declined bg-status-declined/10 px-3 py-2.5 font-semibold text-status-declined"
+        >
+          {warning}
+        </output>
+      ))}
 
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_290px] lg:grid-cols-[minmax(220px,300px)_minmax(260px,1fr)_minmax(220px,290px)]">
         <section className="flex min-w-0 flex-col gap-2.5 md:col-span-full lg:col-span-1">
@@ -186,41 +255,7 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
           >
             Ajouter une pièce
           </Link>
-          <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5">
-            <h2 className="font-heading text-[15px] font-bold">
-              Ajustements du devis
-            </h2>
-            <QuoteField id="q-urg" label="Urgence">
-              <FieldInput
-                id="q-urg"
-                defaultValue={formatPercent(quote.rushSurchargePercent)}
-              />
-            </QuoteField>
-            <QuoteField id="q-rem" label="Remise sur le total">
-              <FieldInput
-                id="q-rem"
-                defaultValue={formatPercent(quote.discountPercent)}
-              />
-            </QuoteField>
-            <QuoteField id="q-dep" label="Acompte demandé">
-              <FieldInput
-                id="q-dep"
-                defaultValue={formatPercent(quote.depositPercent)}
-              />
-            </QuoteField>
-            <QuoteField id="q-valid" label="Validité">
-              <FieldInput
-                id="q-valid"
-                defaultValue={formatDays(quote.validityDays)}
-              />
-            </QuoteField>
-            <QuoteField id="q-delay" label="Délai de réalisation">
-              <FieldInput
-                id="q-delay"
-                defaultValue={formatBusinessDays(quote.leadTimeBusinessDays)}
-              />
-            </QuoteField>
-          </div>
+          <QuoteAdjustmentsPanel quote={quote} adjustQuote={adjustQuote} />
         </section>
 
         {line && <QuoteLinePanel key={line.id} line={line} />}
@@ -304,6 +339,9 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
                 {money(quote.netProfitCents)} · {realMargin}
               </span>
             </div>
+            {warnings.length > 0 ? (
+              <WarningIcon warning={warnings.join(" ")} />
+            ) : null}
           </div>
           <div className="flex min-w-0 justify-center">
             <ActionButton
@@ -344,5 +382,26 @@ function ActionButton({
     >
       {action.label}
     </Button>
+  )
+}
+
+// The quote's warnings in the summary bar: an icon, the detail on hover or
+// touch.
+function WarningIcon({ warning }: { warning: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        aria-label={warning}
+        className="inline-flex flex-none cursor-help text-status-declined"
+      >
+        <TriangleAlert
+          aria-hidden="true"
+          className="size-5"
+          strokeWidth={2.2}
+        />
+      </PopoverTrigger>
+      <PopoverContent>{warning}</PopoverContent>
+    </Popover>
   )
 }

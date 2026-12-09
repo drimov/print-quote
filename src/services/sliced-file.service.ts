@@ -13,6 +13,7 @@ import {
 import { isGcodeTooLarge } from "@/services/sliced-file.validator"
 import {
   addSpool,
+  filamentReference,
   listSpools,
   type SpoolInput,
   type SpoolView
@@ -244,8 +245,7 @@ function secondsOrUndefined(text: string | undefined) {
 const sameText = (text: string) =>
   text.trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR")
 
-// The stock of the spool is checked for one piece: the quantity of the quote
-// line comes with story 34.
+// At the import, the stock is checked for the quantity the quote form starts with.
 const firstQuantity = 1
 
 // The file's filament, in hundredths of g: the slicer's weight, or volume ×
@@ -271,11 +271,14 @@ export function filamentHundredthsGrams(
 function spoolChoice(
   file: SlicedFile,
   spool: SpoolView,
+  stock: SpoolView[],
   quantity: number
 ): SpoolChoice {
   const grams = filamentHundredthsGrams(file, spool.densityThousandths)
   // One part weighs the file's filament / the copies on the plate.
   const needed = Math.round((grams * quantity) / file.copies)
+  // The stock of the spool's reference: all its spools.
+  const { remainingGrams } = filamentReference(spool, stock)
   return {
     id: spool.id,
     name: spool.name,
@@ -283,11 +286,8 @@ function spoolChoice(
     filamentHundredthsGrams: grams,
     recalculated: grams !== file.filamentHundredthsGrams,
     shortage:
-      needed > spool.remainingGrams * 100
-        ? {
-            neededHundredthsGrams: needed,
-            remainingGrams: spool.remainingGrams
-          }
+      needed > remainingGrams * 100
+        ? { neededHundredthsGrams: needed, remainingGrams }
         : null
   }
 }
@@ -295,6 +295,7 @@ function spoolChoice(
 // Finds the spool of the file's filament profile in the stock (never an
 // archived spool): same material, brand and color code, the last added of
 // them; else those of the same material and brand to choose from; else none.
+// Each one is flagged when its reference's stock is short for the quantity.
 export function matchSpool(
   file: SlicedFile,
   stock: SpoolView[],
@@ -315,11 +316,13 @@ export function matchSpool(
   if (recognized)
     return {
       status: "recognized",
-      spool: spoolChoice(file, recognized, quantity)
+      spool: spoolChoice(file, recognized, stock, quantity)
     }
   return {
     status: "choose",
-    spools: sameReference.map((spool) => spoolChoice(file, spool, quantity))
+    spools: sameReference.map((spool) =>
+      spoolChoice(file, spool, stock, quantity)
+    )
   }
 }
 
@@ -353,16 +356,29 @@ export const importSlicedFile = (file: File) =>
     return yield* slicedFileView(yield* addSlicedFile(values))
   })
 
+// The sliced file the screen has just imported: an unknown id is a bug.
+const slicedFile = (slicedFileId: number) =>
+  Effect.flatMap(getSlicedFile(slicedFileId), (file) =>
+    file ? Effect.succeed(file) : Effect.die(`No sliced file ${slicedFileId}`)
+  )
+
 // Creates the spool a sliced file asks for, with the density of its filament
-// profile, then finds the file's spool again. The screen only sends the id of
-// the file it has just imported: an unknown one is a bug.
+// profile, then finds the file's spool again, for the quantity of the form.
 export const addSpoolFromSlicedFile = (
   slicedFileId: number,
-  spool: SpoolInput
+  spool: SpoolInput,
+  quantity: number
 ) =>
   Effect.gen(function* () {
-    const file = yield* getSlicedFile(slicedFileId)
-    if (!file) return yield* Effect.die(`No sliced file ${slicedFileId}`)
+    const file = yield* slicedFile(slicedFileId)
     yield* addSpool({ ...spool, densityThousandths: file.densityThousandths })
-    return matchSpool(file, yield* listSpools, firstQuantity)
+    return matchSpool(file, yield* listSpools, quantity)
+  })
+
+// The spool of a sliced file, its stock checked for the quantity typed in the
+// quote form.
+export const findSpool = (slicedFileId: number, quantity: number) =>
+  Effect.gen(function* () {
+    const file = yield* slicedFile(slicedFileId)
+    return matchSpool(file, yield* listSpools, quantity)
   })
