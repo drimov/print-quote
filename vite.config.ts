@@ -633,7 +633,10 @@ const config = defineConfig({
     devtools({ removeDevtoolsOnBuild: true }),
     // pdfkit (under @react-pdf/renderer) loads its standard fonts from its own
     // package directory: kept out of the bundle, copied whole into the output.
-    nitro({ traceDeps: ["pdfkit*"] }),
+    nitro({
+      traceDeps: ["pdfkit*"],
+      plugins: ["./src/server/required-config.ts"]
+    }),
     tailwindcss(),
     tanstackStart({ router: { routeFileIgnorePattern: "__tests__" } }),
     viteReact()
