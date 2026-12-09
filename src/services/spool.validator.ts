@@ -47,7 +47,8 @@ const aboveZero = (message: string, tooHigh: string) => () =>
 // A new or edited spool, from its table (INTENT.md, Bobine): material, brand
 // and color name required, 80 characters at most together; weight and
 // threshold above 0, left to their defaults when missing; purchase price above
-// 0. The archiving time is left out: no form archives a spool.
+// 0. The archiving time is left out: no form archives a spool; the density
+// too: it is never typed, only taken from a G-code.
 export const spoolSchema = createInsertSchema(spools, {
   material: required("Le matériau est obligatoire."),
   brand: required("La marque est obligatoire."),
@@ -75,7 +76,7 @@ export const spoolSchema = createInsertSchema(spools, {
       )()
     )
 })
-  .mapFields(Struct.omit(["archivedAt"]))
+  .mapFields(Struct.omit(["archivedAt", "densityThousandths"]))
   .check(
     Schema.makeFilter((spool) =>
       spoolName(spool).length > spoolNameMaxLength

@@ -1,5 +1,7 @@
 import { Effect, Schema, SchemaGetter, SchemaIssue } from "effect"
 
+import { spoolSchema } from "@/services/spool.validator"
+
 // Largest G-code accepted: 50 Mo (INTENT.md, Fichier tranché), counted as the
 // systems show it, 50 × 1 024 × 1 024 bytes. Checked by the screen before
 // sending, then by the service.
@@ -35,3 +37,15 @@ export const gcodeUploadValidator = Schema.toStandardSchemaV1(gcodeUploadSchema)
 
 // The file the form carries, as the server function reads it; throws without one.
 export const decodeGcodeUpload = Schema.decodeUnknownSync(gcodeUploadSchema)
+
+// A sliced file id: a whole number of the integer column (1 to 2 147 483 647).
+const slicedFileIdSchema = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: 2147483647 })
+)
+
+// The spool created from a sliced file: the file's id and the fields of the
+// spool form. The density comes from the file, never from the form.
+export const spoolFromSlicedFileValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({ slicedFileId: slicedFileIdSchema, spool: spoolSchema })
+)

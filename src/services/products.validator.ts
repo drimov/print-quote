@@ -37,6 +37,7 @@ export const newProductSchema = createInsertSchema(products, {
   name: (schema) =>
     schema.check(
       Schema.isMinLength(1, nameMessage),
+      Schema.isPattern(/\S/, nameMessage),
       Schema.isMaxLength(80, nameMessage)
     ),
   // The id of the sliced file the G-code was read into: a whole number of the

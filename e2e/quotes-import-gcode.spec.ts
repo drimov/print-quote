@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { openPage, summaryRow } from "./helpers"
 
 // The printers table is shared by the whole app: these tests run one after the
 // other, the first one before the G-code's printer is added.
@@ -8,9 +8,6 @@ test.describe.configure({ mode: "serial" })
 
 // A small OrcaSlicer G-code: PETG Prusament, 2 copies of phone-stand.stl, Voron 2.4 350.
 const sample = "src/services/__tests__/fixtures/sample.gcode"
-
-const summaryRow = (page: Page, label: string) =>
-  page.getByRole("row").filter({ has: page.getByText(label, { exact: true }) })
 
 async function importSample(page: Page) {
   await openPage(page, "/quotes/new")

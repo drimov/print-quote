@@ -26,7 +26,7 @@ Son but est d'aider l'imprimeur à :
 - Les réglages d'impression s'affichent avec la pièce et sur la fiche produit (« 0,20 mm · 25 % · 4 parois »), pour la retrancher à l'identique.
 - Le prix du filament saisi dans le slicer n'est pas utilisé : le prix au kg vient de la bobine.
 - Le poids donné par le slicer comprend déjà supports, bordure et purge : les supports ne sont pas comptés à part.
-- Si la bobine choisie a une autre densité que le profil du slicer, le poids est recalculé : volume (cm³) × densité.
+- Si la bobine choisie a une autre densité que le profil du slicer, le poids est recalculé : volume (cm³) × densité. La densité d'une bobine n'est jamais saisie : une bobine créée depuis un G-code garde celle de son profil ; une bobine saisie à la main n'en a pas, et prend celle du profil (pas de recalcul).
 - Le G-code donne le matériau et la marque en lettres, la couleur seulement en code (#26A69A). L'outil reconnaît la bobine ainsi :
   1. même matériau, même marque et même code couleur que sa teinte : la bobine est choisie ;
   2. même matériau et même marque, mais un autre code couleur : l'imprimeur choisit parmi ces bobines, ou crée la bobine ;

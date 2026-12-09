@@ -6,3 +6,7 @@ export async function openPage(page: Page, path: string) {
   await page.goto(path)
   await page.waitForLoadState("networkidle")
 }
+
+// A row of the sliced file's summary, found by its label.
+export const summaryRow = (page: Page, label: string) =>
+  page.getByRole("row").filter({ has: page.getByText(label, { exact: true }) })

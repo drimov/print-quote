@@ -14,7 +14,8 @@ const spool = (
   color,
   netWeightGrams: 1000,
   purchasePriceCents,
-  alertThresholdGrams: 150
+  alertThresholdGrams: 150,
+  densityThousandths: null
 })
 
 // A seed spool may be archived.

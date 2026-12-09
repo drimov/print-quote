@@ -3,7 +3,8 @@ import { describe, expect, it } from "vite-plus/test"
 import {
   decodeGcodeUpload as decode,
   gcodeMaxBytes,
-  isGcodeTooLarge
+  isGcodeTooLarge,
+  spoolFromSlicedFileValidator
 } from "@/services/sliced-file.validator"
 
 describe("isGcodeTooLarge", () => {
@@ -34,5 +35,41 @@ describe("gcodeUploadSchema", () => {
     expect(() => decode(form)).toThrow()
     expect(() => decode(new FormData())).toThrow()
     expect(() => decode({ file: "part.gcode" })).toThrow()
+  })
+})
+
+describe("spoolFromSlicedFileValidator", () => {
+  const spool = {
+    material: "PETG",
+    brand: "Prusament",
+    colorName: "orange vif",
+    color: "#f2701d",
+    purchasePriceCents: 2999
+  }
+  const validate = (input: unknown) => {
+    const result = spoolFromSlicedFileValidator["~standard"].validate(input)
+    if (result instanceof Promise) throw new Error("Unexpected async schema")
+    return result
+  }
+
+  it("takes the sliced file and the spool typed in the form, never a density", () => {
+    expect(
+      validate({
+        slicedFileId: 3,
+        spool: { ...spool, densityThousandths: 900 }
+      })
+    ).toEqual({ value: { slicedFileId: 3, spool } })
+  })
+
+  it("refuses a sliced file id that is not a whole number above 0", () => {
+    for (const slicedFileId of [0, 1.5, "3", undefined])
+      expect(validate({ slicedFileId, spool }).issues).toBeDefined()
+  })
+
+  it("refuses a spool the form refuses", () => {
+    expect(
+      validate({ slicedFileId: 3, spool: { ...spool, purchasePriceCents: 0 } })
+        .issues
+    ).toBeDefined()
   })
 })

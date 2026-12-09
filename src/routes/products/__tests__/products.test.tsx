@@ -11,6 +11,7 @@ import {
   addSlicedFile,
   resetSlicedFilesFake
 } from "@/data/sliced-file.repository.fake"
+import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { ProductsScreen } from "@/routes/products/-components/products-screen"
 import { gcodeFile, sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
@@ -39,6 +40,7 @@ vi.mock(
   "@/data/sliced-file.repository",
   () => import("@/data/sliced-file.repository.fake")
 )
+vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
 
 import {
   runOnFakes as run,
@@ -58,6 +60,7 @@ beforeEach(() => {
   resetPrintersFake()
   resetProductsFake()
   resetSlicedFilesFake()
+  resetSpoolsFake()
   save.mockClear()
   edit.mockClear()
   archive.mockClear()

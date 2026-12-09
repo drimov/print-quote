@@ -21,7 +21,8 @@ const petg = {
   color: "#ff7a1a",
   netWeightGrams: 1000,
   purchasePriceCents: 2999,
-  alertThresholdGrams: 150
+  alertThresholdGrams: 150,
+  densityThousandths: null
 }
 const pla = {
   ...petg,
@@ -153,6 +154,19 @@ describe.each(implementations)(
           alertThresholdGrams: 100,
           archivedAt: at
         }
+      ])
+    })
+
+    it("keeps the density of a spool created from a G-code, unchanged by an edit", async () => {
+      const added = await run(
+        repository.insertSpool({ ...petg, densityThousandths: 1270 })
+      )
+      expect(added.densityThousandths).toBe(1270)
+
+      await run(repository.updateSpool(added.id, pla))
+
+      expect(await run(repository.listSpools)).toEqual([
+        { id: added.id, ...pla, densityThousandths: 1270, archivedAt: null }
       ])
     })
 

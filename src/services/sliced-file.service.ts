@@ -2,6 +2,7 @@ import { Data, Effect } from "effect"
 
 import {
   addSlicedFile,
+  getSlicedFile,
   type NewSlicedFile,
   type SlicedFile
 } from "@/data/sliced-file.repository"
@@ -10,6 +11,12 @@ import {
   type QuotablePrinter
 } from "@/services/printers.service"
 import { isGcodeTooLarge } from "@/services/sliced-file.validator"
+import {
+  addSpool,
+  listSpools,
+  type SpoolInput,
+  type SpoolView
+} from "@/services/spool.service"
 
 // The G-code is over 50 Mo.
 export class GcodeTooLarge extends Data.TaggedError("GcodeTooLarge")<{}> {}
@@ -19,11 +26,33 @@ export class UnreadableGcode extends Data.TaggedError("UnreadableGcode")<{}> {}
 
 export type PrinterChoice = QuotablePrinter
 
+// A spool offered for a sliced file, ready to show.
+export type SpoolChoice = {
+  id: number
+  name: string
+  color: string
+  // The file's filament with this spool, in hundredths of g.
+  filamentHundredthsGrams: number
+  // The weight comes from the volume: the spool's density is not the profile's.
+  recalculated: boolean
+  // Set when the spool's stock is short for the quantity.
+  shortage: { neededHundredthsGrams: number; remainingGrams: number } | null
+}
+
+// The spool of the G-code's filament profile (INTENT.md, Fichier tranché):
+// recognized by material, brand and color code; to choose among those of the
+// same material and brand; or unknown, to create.
+export type SpoolMatch =
+  | { status: "recognized"; spool: SpoolChoice }
+  | { status: "choose"; spools: SpoolChoice[] }
+  | { status: "unknown" }
+
 // A sliced file ready to show: its values, the printer recognized by its model
-// (null when none matches) and the printers to choose from.
+// (null when none matches), the printers to choose from and its spool.
 export type SlicedFileView = SlicedFile & {
   printer: PrinterChoice | null
   printers: PrinterChoice[]
+  spool: SpoolMatch
 }
 
 // "16.65" with 2 decimals → 1665, rounded beyond them; undefined when it is not
@@ -210,9 +239,86 @@ function secondsOrUndefined(text: string | undefined) {
   return text === undefined ? undefined : seconds(text)
 }
 
-// "Voron  2.4 350 " and "voron 2.4 350" are the same model.
-const sameModel = (model: string) =>
-  model.trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR")
+// "Voron  2.4 350 " and "voron 2.4 350" are the same model; "PETG " and
+// "petg" the same material.
+const sameText = (text: string) =>
+  text.trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR")
+
+// A new quote line starts with one piece: the quantity typed in the quote
+// comes with story 15.
+const firstQuantity = 1
+
+// The file's filament, in hundredths of g: the slicer's weight, or volume ×
+// density when the spool has a density other than the profile's (INTENT.md,
+// Fichier tranché). A spool without a density takes the profile's.
+export function filamentHundredthsGrams(
+  file: SlicedFile,
+  spoolDensityThousandths: number | null
+) {
+  if (
+    spoolDensityThousandths === null ||
+    spoolDensityThousandths === file.densityThousandths
+  )
+    return file.filamentHundredthsGrams
+  return Math.round(
+    (file.filamentHundredthsCm3 * spoolDensityThousandths) / 1000
+  )
+}
+
+function spoolChoice(
+  file: SlicedFile,
+  spool: SpoolView,
+  quantity: number
+): SpoolChoice {
+  const grams = filamentHundredthsGrams(file, spool.densityThousandths)
+  // One part weighs the file's filament / the copies on the plate.
+  const needed = Math.round((grams * quantity) / file.copies)
+  return {
+    id: spool.id,
+    name: spool.name,
+    color: spool.color,
+    filamentHundredthsGrams: grams,
+    recalculated: grams !== file.filamentHundredthsGrams,
+    shortage:
+      needed > spool.remainingGrams * 100
+        ? {
+            neededHundredthsGrams: needed,
+            remainingGrams: spool.remainingGrams
+          }
+        : null
+  }
+}
+
+// Finds the spool of the file's filament profile in the stock (never an
+// archived spool): same material, brand and color code, the last added of
+// them; else those of the same material and brand to choose from; else none.
+export function matchSpool(
+  file: SlicedFile,
+  stock: SpoolView[],
+  quantity: number
+): SpoolMatch {
+  const sameReference = stock.filter(
+    (spool) =>
+      sameText(spool.material) === sameText(file.material) &&
+      sameText(spool.brand) === sameText(file.brand)
+  )
+  if (sameReference.length === 0) return { status: "unknown" }
+  const color = file.colorCode.toLowerCase()
+  const sameColor = sameReference.filter(
+    (spool) => spool.color.toLowerCase() === color
+  )
+  const lastId = Math.max(...sameColor.map((spool) => spool.id))
+  const recognized = sameColor.find((spool) => spool.id === lastId)
+  if (recognized)
+    return {
+      status: "recognized",
+      spool: spoolChoice(file, recognized, quantity)
+    }
+  return {
+    status: "choose",
+    spools: sameReference.map((spool) => spoolChoice(file, spool, quantity))
+  }
+}
 
 // Imports a G-code: refused over 50 Mo, read, kept as a sliced file, its
 // printer recognized by its model among the printers.
@@ -224,14 +330,29 @@ export const importSlicedFile = (file: File) =>
     // Only the printers a quote can use: never an archived one.
     const printers = yield* listQuotablePrinters
     const added = yield* addSlicedFile(values)
-    const model = sameModel(values.printerModel)
+    const model = sameText(values.printerModel)
     return {
       ...added,
       // Without a model in the G-code, no printer is recognized.
       printer:
         printers.find(
-          (printer) => model !== "" && sameModel(printer.model) === model
+          (printer) => model !== "" && sameText(printer.model) === model
         ) ?? null,
-      printers
+      printers,
+      spool: matchSpool(added, yield* listSpools, firstQuantity)
     }
+  })
+
+// Creates the spool a sliced file asks for, with the density of its filament
+// profile, then finds the file's spool again. The screen only sends the id of
+// the file it has just imported: an unknown one is a bug.
+export const addSpoolFromSlicedFile = (
+  slicedFileId: number,
+  spool: SpoolInput
+) =>
+  Effect.gen(function* () {
+    const file = yield* getSlicedFile(slicedFileId)
+    if (!file) return yield* Effect.die(`No sliced file ${slicedFileId}`)
+    yield* addSpool({ ...spool, densityThousandths: file.densityThousandths })
+    return matchSpool(file, yield* listSpools, firstQuantity)
   })

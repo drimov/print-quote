@@ -21,11 +21,17 @@ import {
 } from "@/services/spool.validator"
 
 // A new spool as entered: weight and threshold may be left to their defaults.
+// Only a spool created from a G-code has a density.
 export type SpoolInput = Omit<
   NewSpool,
-  "netWeightGrams" | "alertThresholdGrams"
+  "netWeightGrams" | "alertThresholdGrams" | "densityThousandths"
 > &
-  Partial<Pick<NewSpool, "netWeightGrams" | "alertThresholdGrams">>
+  Partial<
+    Pick<
+      NewSpool,
+      "netWeightGrams" | "alertThresholdGrams" | "densityThousandths"
+    >
+  >
 
 // A spool of the stock: the archiving time is left out, always null there.
 export type SpoolView = Omit<Spool, "archivedAt"> & {
@@ -100,7 +106,9 @@ function withDefaults(input: SpoolInput): NewSpool {
   return {
     ...input,
     netWeightGrams: input.netWeightGrams ?? defaultNetWeightGrams,
-    alertThresholdGrams: input.alertThresholdGrams ?? defaultAlertThresholdGrams
+    alertThresholdGrams:
+      input.alertThresholdGrams ?? defaultAlertThresholdGrams,
+    densityThousandths: input.densityThousandths ?? null
   }
 }
 
