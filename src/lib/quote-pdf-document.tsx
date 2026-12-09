@@ -78,14 +78,14 @@ export function QuotePdfDocument({ pdf }: { pdf: QuotePdf }) {
             {pdf.company.name ? (
               <Text style={styles.company}>{pdf.company.name}</Text>
             ) : null}
-            {pdf.company.lines.map((line) => (
-              <Text key={line}>{line}</Text>
+            {pdf.company.lines.map((line, index) => (
+              <Text key={`${index}-${line}`}>{line}</Text>
             ))}
           </View>
           <View style={styles.client}>
             <Text style={styles.bold}>{pdf.client.name}</Text>
-            {pdf.client.lines.map((line) => (
-              <Text key={line}>{line}</Text>
+            {pdf.client.lines.map((line, index) => (
+              <Text key={`${index}-${line}`}>{line}</Text>
             ))}
           </View>
         </View>

@@ -55,3 +55,24 @@ test("the preview downloads the PDF file of the quote", async ({ page }) => {
   const file = await readFile(await download.path())
   expect(file.subarray(0, 5).toString("latin1")).toBe("%PDF-")
 })
+
+test("the PDF route is an attachment named after the quote number", async ({
+  request
+}) => {
+  const response = await request.get(`/quotes/${quoteNumber}/pdf`)
+
+  expect(response.status()).toBe(200)
+  expect(response.headers()["content-type"]).toBe("application/pdf")
+  expect(response.headers()["content-disposition"]).toBe(
+    `attachment; filename="${quoteNumber}.pdf"`
+  )
+})
+
+test("the PDF route is not found for an unknown or too long number", async ({
+  request
+}) => {
+  expect((await request.get("/quotes/D-00000000-99/pdf")).status()).toBe(404)
+  expect((await request.get(`/quotes/D-${"0".repeat(30)}/pdf`)).status()).toBe(
+    404
+  )
+})
