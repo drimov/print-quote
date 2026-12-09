@@ -112,12 +112,28 @@ describe("printable", () => {
       terms: pdf.terms.map(dirty),
       approval: dirty(pdf.approval)
     })
-    const { fileName: _fileName, ...texts } = result
-    const strings = JSON.stringify(texts).match(/"(?:[^"\\]|\\.)*"/g) ?? []
+    const clean = (text: string) => `${text.replace("−", "-")} ?c-`
 
-    expect(JSON.stringify(texts)).toContain("?c-")
-    expect(JSON.stringify(texts)).not.toMatch(/[株ć−😀]/u)
-    expect(result.title).toBe(printable(dirty(pdf.title)))
-    expect(strings.length).toBeGreaterThan(20)
+    expect(result).toEqual({
+      ...pdf,
+      title: clean(pdf.title),
+      company: { name: clean("Atelier"), lines: pdf.company.lines.map(clean) },
+      client: { name: clean("Client"), lines: ["?"] },
+      intro: clean(pdf.intro),
+      lines: [
+        {
+          ...pdf.lines[0],
+          name: clean("n"),
+          unitPrice: clean("1"),
+          total: clean("2")
+        }
+      ],
+      totals: pdf.totals.map((t) => ({
+        label: clean(t.label),
+        value: clean(t.value)
+      })),
+      terms: pdf.terms.map(clean),
+      approval: clean(pdf.approval)
+    })
   })
 })
