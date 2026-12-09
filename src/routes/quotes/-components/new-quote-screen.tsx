@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { Layers, TriangleAlert } from "lucide-react"
 import { useRef, useState } from "react"
-import { toast } from "sonner"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,12 +21,14 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
 import {
   formatDuration,
   formatHundredths,
-  formatLayerHeight,
-  formatPercent
+  formatPrintSettings
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
-import { unexpectedError } from "@/lib/messages"
 import { cn } from "@/lib/utils"
+import {
+  useGcodeImport,
+  type ImportGcode
+} from "@/routes/-components/gcode-import"
 import { SpoolFormDialog } from "@/routes/-components/spool-form-dialog"
 import type { Swatch } from "@/routes/-components/spool-form-dialog"
 import type {
@@ -35,16 +36,10 @@ import type {
   NewQuoteData,
   NewQuoteForm
 } from "@/routes/quotes/-components/new-quote.fixtures"
-import type { Result } from "@/services/result"
 import type {
   PrinterChoice,
   SlicedFileView
 } from "@/services/sliced-file.service"
-import { gcodeField, isGcodeTooLarge } from "@/services/sliced-file.validator"
-
-export type ImportGcode = (
-  form: FormData
-) => Promise<Result<SlicedFileView, keyof typeof labels.errors>>
 
 const panel = "rounded-lg border border-border bg-card"
 // Label on the left, control on the right (prototype .field).
@@ -91,8 +86,7 @@ export function NewQuoteScreen({
   )
 }
 
-// Where the G-code is chosen or dropped. A file over 50 Mo is refused before
-// sending; the server checks it again.
+// Where the G-code is chosen or dropped.
 function GcodeDropZone({
   importGcode,
   onRead
@@ -101,27 +95,7 @@ function GcodeDropZone({
   onRead: (slicedFile: SlicedFileView) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
-  const [reading, setReading] = useState(false)
-
-  async function read(file: File | undefined) {
-    if (!file) return
-    if (isGcodeTooLarge(file.size)) {
-      toast.error(labels.errors.GcodeTooLarge)
-      return
-    }
-    const form = new FormData()
-    form.set(gcodeField, file)
-    setReading(true)
-    try {
-      const result = await importGcode(form)
-      if (result.ok) onRead(result.value)
-      else toast.error(labels.errors[result.error])
-    } catch {
-      toast.error(unexpectedError)
-    } finally {
-      setReading(false)
-    }
-  }
+  const { reading, read } = useGcodeImport(importGcode, onRead)
 
   return (
     <div
@@ -198,10 +172,7 @@ function FileSummary({
       )
     ],
     ["Pièces sur le plateau", String(slicedFile.copies)],
-    [
-      "Réglages d’impression",
-      `${formatLayerHeight(slicedFile.layerHeightMicrons)} · ${formatPercent(slicedFile.infillPercent)} · ${slicedFile.wallLoops} parois`
-    ]
+    ["Réglages d’impression", formatPrintSettings(slicedFile)]
   ] as const
 
   return (

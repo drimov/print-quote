@@ -162,3 +162,23 @@ export const slicedFiles = pgTable("sliced_files", {
   wallLoops: integer().notNull(),
   thumbnail: text()
 })
+
+// The products of the catalog: a part sold again and again (INTENT.md, Produit
+// du catalogue). Its plate's G-code is the sliced file it was read into; the
+// labor minutes of each step are whole minutes, the real margin a whole
+// percent. The name's 80 characters and the margin's 0 to 95 % are checked by
+// the form schema.
+export const products = pgTable("products", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  name: text().notNull(),
+  slicedFileId: integer()
+    .notNull()
+    .references(() => slicedFiles.id),
+  designMinutes: integer().notNull(),
+  slicerMinutes: integer().notNull(),
+  launchMinutes: integer().notNull(),
+  removalMinutes: integer().notNull(),
+  finishingMinutes: integer().notNull(),
+  qualityMinutes: integer().notNull(),
+  realMarginPercent: integer().notNull()
+})

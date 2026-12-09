@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import { Effect, Layer } from "effect"
 import {
@@ -15,7 +14,9 @@ import * as Real from "@/data/sliced-file.repository"
 import * as Fake from "@/data/sliced-file.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 
-// The test database (TEST_DATABASE_URL), migrated once and emptied before each test.
+// The test database (TEST_DATABASE_URL), migrated once. Its sliced files are
+// never emptied: products refer to them, and the products contract runs at the
+// same time on the same tables. Each test reads back only the rows it added.
 let db: Db
 beforeAll(async () => {
   const url = process.env.TEST_DATABASE_URL
@@ -29,7 +30,7 @@ const implementations = [
   {
     name: "real",
     repository: Real,
-    reset: () => db.execute(sql`truncate table sliced_files restart identity`)
+    reset: async () => {}
   },
   {
     name: "fake",
@@ -76,7 +77,8 @@ describe.each(implementations)(
     })
 
     it("has no sliced file for an unknown id", async () => {
-      expect(await run(repository.getSlicedFile(999))).toBeUndefined()
+      // The largest id of the integer column: never reached by the tests.
+      expect(await run(repository.getSlicedFile(2_147_483_647))).toBeUndefined()
     })
   }
 )
