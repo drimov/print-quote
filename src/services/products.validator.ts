@@ -2,6 +2,7 @@ import { createInsertSchema } from "drizzle-orm/effect-schema"
 import { Schema, Struct } from "effect"
 
 import { products } from "@/data/schema"
+import { marginMessage } from "@/lib/messages"
 import type { CheckResult } from "@/services/settings.validator"
 
 // The labor minutes a new product starts from, by step (INTENT.md, Produit du
@@ -57,10 +58,7 @@ export const newProductSchema = createInsertSchema(products, {
   qualityMinutes: laborMinutes,
   realMarginPercent: (schema) =>
     schema.check(
-      Schema.isBetween(
-        { minimum: 0, maximum: 95 },
-        { message: "La marge réelle va de 0 à 95 %." }
-      )
+      Schema.isBetween({ minimum: 0, maximum: 95 }, { message: marginMessage })
     )
 }).mapFields(Struct.omit(["archivedAt"]))
 
