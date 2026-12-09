@@ -4,6 +4,7 @@ import { listProducts as readProducts } from "@/data/products.repository"
 import {
   addQuote,
   addQuoteLine as insertQuoteLine,
+  cancelExpiredQuotes,
   getQuote as readQuote,
   listClientQuotes as readClientQuotes,
   listQuotes as readQuotes,
@@ -772,6 +773,7 @@ export const getQuote = (number: string) =>
   Effect.gen(function* () {
     const parsed = parseQuoteNumber(number)
     if (!parsed) return undefined
+    yield* cancelExpired
     const quote = yield* readQuote(parsed.issuedOn, parsed.dayNumber)
     if (!quote) return undefined
     const client = yield* found(yield* getClient(quote.clientId), "client")
@@ -997,6 +999,7 @@ const totals = (quote: QuoteWithLines) =>
 // comes from the active and the archived clients: an archived client keeps
 // its quotes.
 export const listQuotes = Effect.gen(function* () {
+  yield* cancelExpired
   const [quotes, active, archived] = yield* Effect.all([
     readQuotes,
     listClients,
@@ -1024,13 +1027,15 @@ export const listQuotes = Effect.gen(function* () {
 
 // A client's quotes, the latest first.
 export const listClientQuotes = (clientId: number) =>
-  Effect.map(readClientQuotes(clientId), (quotes) =>
-    quotes.map((quote): ClientQuoteRow => ({
-      quoteNumber: formatQuoteNumber(quote.issuedOn, quote.dayNumber),
-      subject: quote.subject,
-      totalCents: totals(quote).totalCents,
-      status: quote.status
-    }))
+  Effect.map(
+    Effect.andThen(cancelExpired, readClientQuotes(clientId)),
+    (quotes) =>
+      quotes.map((quote): ClientQuoteRow => ({
+        quoteNumber: formatQuoteNumber(quote.issuedOn, quote.dayNumber),
+        subject: quote.subject,
+        totalCents: totals(quote).totalCents,
+        status: quote.status
+      }))
   )
 
 // A quote that is not sent has no answer to mark (INTENT.md, Cycle de vie): a
@@ -1053,6 +1058,7 @@ export const decideQuote = (number: string, decision: QuoteDecision) =>
       parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber)),
       "quote"
     )
+    yield* cancelExpired
     const now = yield* DateTime.now
     const updated = yield* markQuoteDecided(
       quote.id,
@@ -1066,3 +1072,16 @@ export const decideQuote = (number: string, decision: QuoteDecision) =>
     )
     return { month: day.slice(0, 7) }
   })
+
+// A sent quote whose end of validity has passed without acceptance is
+// cancelled (INTENT.md, Cycle de vie): it expires the day after its end of
+// validity, in the time zone of the settings. Checked before the quotes are
+// read or answered, so that none is ever seen sent once expired: no scheduled
+// task.
+const cancelExpired = Effect.gen(function* () {
+  const { timeZone } = (yield* getQuoteSettings).currencyAndTimeZone
+  const now = yield* DateTime.now
+  yield* cancelExpiredQuotes(
+    DateTime.formatIsoDate(DateTime.setZoneNamedUnsafe(now, timeZone))
+  )
+})

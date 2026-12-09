@@ -151,3 +151,21 @@ export const markQuoteDecided: typeof Real.markQuoteDecided = (
       )
     return sent
   })
+
+// "2026-12-09" + 30 days → "2027-01-08".
+const endOfValidity = ({ issuedOn, validityDays }: Real.Quote) => {
+  const day = new Date(`${issuedOn}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() + validityDays)
+  return day.toISOString().slice(0, 10)
+}
+
+export const cancelExpiredQuotes: typeof Real.cancelExpiredQuotes = (today) =>
+  Effect.sync(() => {
+    let cancelled = 0
+    quoteRows = quoteRows.map((row) => {
+      if (row.status !== "sent" || endOfValidity(row) >= today) return row
+      cancelled++
+      return { ...row, status: "cancelled" }
+    })
+    return cancelled
+  })

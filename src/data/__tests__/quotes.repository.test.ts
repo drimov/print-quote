@@ -558,5 +558,43 @@ describe.each(implementations)(
       ])
       expect(listed[0]).toEqual(await run(repository.getQuote("2026-12-10", 1)))
     })
+
+    it("cancels the sent quotes whose validity ended before the day, those only, and says how many", async () => {
+      // Issued on 9 December 2026, valid 30 days: until 8 January 2027.
+      for (let rank = 1; rank <= 3; rank++)
+        await run(repository.addQuote(quote("2026-12-09"), line()))
+      const [sent, otherSent] = await Promise.all(
+        [1, 2].map((rank) => run(repository.getQuote("2026-12-09", rank)))
+      )
+      if (!sent || !otherSent) throw new Error("The quotes were not added")
+      await send(sent.id)
+      await send(otherSent.id)
+      await run(
+        repository.markQuoteDecided(
+          otherSent.id,
+          "accepted",
+          new Date("2026-12-12T15:00:00Z")
+        )
+      )
+      const statuses = async () =>
+        Promise.all(
+          [1, 2, 3].map(
+            async (rank) =>
+              (await run(repository.getQuote("2026-12-09", rank)))?.status
+          )
+        )
+
+      expect(await run(repository.cancelExpiredQuotes("2027-01-08"))).toBe(0)
+      expect(await statuses()).toEqual(["sent", "accepted", "draft"])
+
+      expect(await run(repository.cancelExpiredQuotes("2027-01-09"))).toBe(1)
+      expect(await statuses()).toEqual(["cancelled", "accepted", "draft"])
+      expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
+        ...quote("2026-12-09"),
+        decidedAt: null
+      })
+
+      expect(await run(repository.cancelExpiredQuotes("2027-01-09"))).toBe(0)
+    })
   }
 )

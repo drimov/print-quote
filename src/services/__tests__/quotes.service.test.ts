@@ -94,9 +94,14 @@ vi.mock(
 )
 
 import {
+  freezeFakesClock,
   runOnFakes as run,
   runResultOnFakes as runResult
 } from "@/services/__tests__/run-on-fakes"
+
+// Read on 12 December 2026, before the end of validity of the quotes sent
+// here: they stay sent (story 28).
+freezeFakesClock("2026-12-12T15:00:00Z")
 
 // A printer at 20 c/h of depreciation (1 600 € over 8 000 h) and 6 c/h of
 // wear (a 15 € nozzle over 500 h, a 45 € bed over 1 500 h), drawing 200 W,

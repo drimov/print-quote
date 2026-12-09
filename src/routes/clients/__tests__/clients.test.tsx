@@ -10,6 +10,7 @@ import {
   resetClientsFake
 } from "@/data/clients.repository.fake"
 import { addQuote, resetQuotesFake } from "@/data/quotes.repository.fake"
+import { resetSettingsFake } from "@/data/settings.repository.fake"
 import { CurrencyProvider } from "@/routes/-components/currency"
 import { ClientDetailScreen } from "@/routes/clients/-components/client-detail-screen"
 import { ClientsScreen } from "@/routes/clients/-components/clients-screen"
@@ -36,6 +37,10 @@ vi.mock(
 vi.mock(
   "@/data/quotes.repository",
   () => import("@/data/quotes.repository.fake")
+)
+vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
 )
 
 import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
@@ -87,6 +92,7 @@ function archiveOnOctober15(id: number) {
 beforeEach(() => {
   resetClientsFake()
   resetQuotesFake()
+  resetSettingsFake()
   save.mockClear()
   restore.mockClear()
   vi.spyOn(toast, "success").mockClear()
