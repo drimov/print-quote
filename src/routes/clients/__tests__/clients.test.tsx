@@ -9,7 +9,12 @@ import {
   fakeClientRows,
   resetClientsFake
 } from "@/data/clients.repository.fake"
-import { addQuote, resetQuotesFake } from "@/data/quotes.repository.fake"
+import {
+  addQuote,
+  markQuoteDecided,
+  markQuoteSent,
+  resetQuotesFake
+} from "@/data/quotes.repository.fake"
 import { resetSettingsFake } from "@/data/settings.repository.fake"
 import { CurrencyProvider } from "@/routes/-components/currency"
 import { ClientDetailScreen } from "@/routes/clients/-components/client-detail-screen"
@@ -28,7 +33,11 @@ import {
   updateClient,
   type NewClient
 } from "@/services/clients.service"
-import { listClientQuotes, listQuotes } from "@/services/quotes.service"
+import {
+  listClientQuotes,
+  listClientsWithRevenue,
+  listQuotes
+} from "@/services/quotes.service"
 
 vi.mock(
   "@/data/clients.repository",
@@ -65,7 +74,7 @@ const save = vi.fn((input: NewClient) => run(addClient(input)))
 const restore = vi.fn((id: number) => run(restoreClient(id)))
 
 async function renderClients(currency = "EUR") {
-  const clients = await run(listClients)
+  const clients = await run(listClientsWithRevenue)
   const archived = await run(listArchivedClients)
   return renderScreen(
     <CurrencyProvider currency={currency}>
@@ -119,6 +128,20 @@ describe("ClientsScreen", () => {
     expect(link.getAttribute("href")).toBe("/clients/1")
     expect(screen.getByText("commandes@tactical-lyon.fr")).toBeTruthy()
     expect(screen.getByText("0,00 €")).toBeTruthy()
+  })
+
+  it("shows each client's revenue from its accepted quotes", async () => {
+    const id = await run(addClient(boutique))
+    await run(addClient(garage))
+    const decidedAt = new Date("2026-12-09T10:00:00Z")
+    await run(addQuote(clientQuote(id, "2026-12-09"), clientQuoteLine()))
+    await run(markQuoteSent(1, decidedAt))
+    await run(markQuoteDecided(1, "accepted", decidedAt))
+    await renderClients()
+
+    const row = (name: RegExp) => within(screen.getByRole("link", { name }))
+    expect(row(/Boutique Tactical Lyon/).getByText("20,00 €")).toBeTruthy()
+    expect(row(/Garage Moreau/).getByText("0,00 €")).toBeTruthy()
   })
 
   it("shows the revenue in the currency of the settings", async () => {

@@ -51,7 +51,7 @@ import {
 import {
   addClient,
   listClients,
-  type ClientRow,
+  type ActiveClient,
   type NewClient
 } from "@/services/clients.service"
 import {
@@ -214,7 +214,7 @@ function NewQuotePage({
   importGcode: read = importGcode,
   addTo
 }: {
-  initialClients: ClientRow[]
+  initialClients: ActiveClient[]
   products: ProductRow[]
   importGcode?: ImportGcode
   addTo?: AddTo
