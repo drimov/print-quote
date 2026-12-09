@@ -1,4 +1,5 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router"
+import { getGlobalStartContext } from "@tanstack/react-start"
 
 import { NotFound } from "./routes/-components/not-found"
 import { routeTree } from "./routeTree.gen"
@@ -9,7 +10,11 @@ export function getRouter() {
     defaultNotFoundComponent: NotFound,
     scrollRestoration: true,
     defaultPreload: "intent",
-    defaultPreloadStaleTime: 0
+    defaultPreloadStaleTime: 0,
+    // The CSP nonce of the request (src/services/security.functions.ts), put
+    // by Start on the scripts and styles it renders; the client reads it back
+    // from the csp-nonce meta tag.
+    ssr: { nonce: getGlobalStartContext()?.nonce }
   })
 
   return router

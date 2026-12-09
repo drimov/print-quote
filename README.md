@@ -64,7 +64,7 @@ Les variables de dev (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `TEST_DATABASE_URL`)
 
 ### Avant la première mise en production
 
-- [ ] En-têtes de sécurité HTTP (#230) : à poser avant d'ouvrir l'application.
+- [x] En-têtes de sécurité HTTP (#230) : posés sur chaque réponse par le middleware global de `src/start.ts` (`src/lib/security-headers.ts`), CSP stricte avec un nonce par requête en production.
 - [ ] Audit de sécurité avec l'agent `security-auditor`, avant le merge `dev` → `main`.
 - [ ] Note A ou mieux sur [Mozilla HTTP Observatory](https://developer.mozilla.org/en-US/observatory), sur l'adresse déployée.
 - [ ] **Pas d'authentification** : `INTENT.md` (Contraintes) veut que l'outil tourne sur la machine de l'imprimeur ou son réseau local, jamais exposé sur Internet. Un déploiement public demande d'abord d'ajouter l'authentification (une décision produit, à inscrire dans `INTENT.md`), ou de garder l'adresse derrière un accès privé (VPN, réseau local, accès restreint de l'hébergeur).
