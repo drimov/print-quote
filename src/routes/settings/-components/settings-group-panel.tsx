@@ -1,6 +1,4 @@
-import { useRouter } from "@tanstack/react-router"
 import { Fragment, useState } from "react"
-import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,6 +15,10 @@ import {
   parsePercent,
   parseRate
 } from "@/lib/format"
+import {
+  panel,
+  useSavePanel
+} from "@/routes/settings/-components/settings-panel"
 import type { CheckResult } from "@/services/settings.validator"
 
 // How a value is shown and typed, with the message for a text that is not one.
@@ -58,9 +60,6 @@ export type GroupField<V> = {
 // Fields under an optional subtitle (the labor steps of one frequency).
 export type GroupSection<V> = { title: string | null; fields: GroupField<V>[] }
 
-const panel =
-  "mb-4 flex break-inside-avoid flex-col gap-2 rounded-lg border bg-card p-4"
-
 // A settings group of number fields, saved with its own button: the typed
 // texts are read, checked against the schema shared with the server, then sent.
 export function SettingsGroupPanel<V extends Record<string, number>>({
@@ -81,7 +80,6 @@ export function SettingsGroupPanel<V extends Record<string, number>>({
   savedMessage: string
   note?: string
 }) {
-  const router = useRouter()
   const fields = sections.flatMap((section) => section.fields)
   const [texts, setTexts] = useState(() =>
     Object.fromEntries(
@@ -92,7 +90,7 @@ export function SettingsGroupPanel<V extends Record<string, number>>({
     )
   )
   const [errors, setErrors] = useState<Partial<Record<keyof V, string>>>({})
-  const [saving, setSaving] = useState(false)
+  const { saving, run } = useSavePanel(savedMessage)
 
   function readForm(): CheckResult<V> {
     const typed: Record<string, number | undefined> = {}
@@ -113,16 +111,7 @@ export function SettingsGroupPanel<V extends Record<string, number>>({
       return
     }
     setErrors({})
-    setSaving(true)
-    try {
-      await save(result.value)
-      toast.success(savedMessage)
-      await router.invalidate()
-    } catch {
-      toast.error("Une erreur inattendue est survenue.")
-    } finally {
-      setSaving(false)
-    }
+    await run(() => save(result.value))
   }
 
   return (

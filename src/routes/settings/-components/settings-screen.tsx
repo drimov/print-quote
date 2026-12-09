@@ -16,6 +16,7 @@ import {
   ProductionCostsPanels,
   type SaveProductionCosts
 } from "@/routes/settings/-components/production-costs-panels"
+import { panel } from "@/routes/settings/-components/settings-panel"
 import type {
   SettingGroup,
   SettingSelect,
@@ -26,9 +27,6 @@ import type {
   FixedCostsView,
   ProductionCostsView
 } from "@/services/settings.service"
-
-const panel =
-  "mb-4 flex break-inside-avoid flex-col gap-2 rounded-lg border bg-card p-4"
 
 export function SettingsScreen({
   intro,
