@@ -305,10 +305,10 @@ En tant qu'imprimeur, je veux retrouver mes devis par statut et par client, pour
 - Écrans : `/quotes` (onglets), `/clients/$id` (devis du client).
 - Entités : —
 
-- [ ] Given des brouillons, when j'ouvre l'onglet des brouillons, then seuls les brouillons s'affichent.
-- [ ] Given un client, when j'ouvre sa fiche, then ses devis s'affichent.
-- [ ] Given un client qui a des devis, when je veux le supprimer, then seul l'archivage est possible, et ses devis restent.
-- [ ] Given aucun devis, when j'ouvre la liste, then l'état vide invite à en créer un.
+- [x] Given des brouillons, when j'ouvre l'onglet des brouillons, then seuls les brouillons s'affichent.
+- [x] Given un client, when j'ouvre sa fiche, then ses devis s'affichent.
+- [x] Given un client qui a des devis, when je veux le supprimer, then seul l'archivage est possible, et ses devis restent.
+- [x] Given aucun devis, when j'ouvre la liste, then l'état vide invite à en créer un.
 
 ## Story 34 · Choisir l'imprimante et la bobine d'un devis
 
