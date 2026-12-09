@@ -114,6 +114,18 @@ const quote = (issuedOn: string): Real.NewQuote => ({
   minimumPriceCents: 1500
 })
 
+// The header and the legal notices of the settings when a quote is sent.
+const pdfHeader: Real.SentPdfHeader = {
+  header: {
+    companyName: "Atelier Dupont 3D",
+    companyAddress: "12 rue des Imprimeurs, 69002 Lyon",
+    companySiret: "123 456 789 00012",
+    senderEmail: "devis@atelier-dupont.fr",
+    companyPhone: "04 72 00 00 00"
+  },
+  legalNotice: "Entreprise individuelle, dispensée d’immatriculation au RCS."
+}
+
 const line = (): Real.NewQuoteLine => ({
   productId: null,
   slicedFileId: references.slicedFileId,
@@ -189,6 +201,7 @@ describe.each(implementations)(
         dayNumber: 1,
         status: "draft",
         sentAt: null,
+        sentPdfHeader: null,
         cancelledAt: null,
         replacedById: null,
         decidedAt: null,
@@ -395,27 +408,38 @@ describe.each(implementations)(
       ).toBe(false)
     })
 
-    it("marks a draft sent at its moment, a draft only, and says whether it did", async () => {
+    it("marks a draft sent at its moment with the header of its PDF, a draft only, and says whether it did", async () => {
       await run(repository.addQuote(quote("2026-12-09"), line()))
       const draft = await run(repository.getQuote("2026-12-09", 1))
       if (!draft) throw new Error("The quote was not added")
-      expect(draft).toMatchObject({ status: "draft", sentAt: null })
+      expect(draft).toMatchObject({
+        status: "draft",
+        sentAt: null,
+        sentPdfHeader: null
+      })
       const sentAt = new Date("2026-12-10T08:30:00Z")
 
-      expect(await run(repository.markQuoteSent(draft.id, sentAt))).toBe(true)
+      expect(
+        await run(repository.markQuoteSent(draft.id, sentAt, pdfHeader))
+      ).toBe(true)
       expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
         status: "sent",
-        sentAt
+        sentAt,
+        sentPdfHeader: pdfHeader
       })
 
       expect(
         await run(
-          repository.markQuoteSent(draft.id, new Date("2026-12-11T08:30:00Z"))
+          repository.markQuoteSent(draft.id, new Date("2026-12-11T08:30:00Z"), {
+            ...pdfHeader,
+            legalNotice: null
+          })
         )
       ).toBe(false)
-      expect((await run(repository.getQuote("2026-12-09", 1)))?.sentAt).toEqual(
-        sentAt
-      )
+      expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
+        sentAt,
+        sentPdfHeader: pdfHeader
+      })
     })
 
     it("marks a sent quote accepted or declined at its moment, a sent one only, and says whether it did", async () => {
@@ -612,7 +636,7 @@ describe.each(implementations)(
       ).toBe(0)
     })
 
-    it("replaces a sent quote with a draft copy of the day, its lines as they are, and cancels it", async () => {
+    it("replaces a sent quote with a draft copy of the day, its lines as they are and no header kept, and cancels it", async () => {
       await run(
         repository.addQuote(
           {
@@ -634,7 +658,7 @@ describe.each(implementations)(
         })
       )
       const sentAt = new Date("2026-12-09T10:00:00Z")
-      await run(repository.markQuoteSent(sent.id, sentAt))
+      await run(repository.markQuoteSent(sent.id, sentAt, pdfHeader))
       const before = await run(repository.getQuote("2026-12-09", 1))
       if (!before) throw new Error("The quote was not sent")
       await run(repository.addQuote(quote("2026-12-10"), line()))
@@ -661,6 +685,7 @@ describe.each(implementations)(
         dayNumber: 2,
         status: "draft",
         sentAt: null,
+        sentPdfHeader: null,
         cancelledAt: null,
         replacedById: null,
         lines: lines.map((each) => ({

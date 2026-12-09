@@ -36,6 +36,7 @@ export const addQuote: typeof Real.addQuote = (quote, line) =>
       dayNumber,
       status: "draft",
       sentAt: null,
+      sentPdfHeader: null,
       cancelledAt: null,
       replacedById: null,
       decidedAt: null
@@ -136,12 +137,16 @@ export const listQuotes: typeof Real.listQuotes = Effect.sync(() =>
 export const listClientQuotes: typeof Real.listClientQuotes = (clientId) =>
   Effect.sync(() => latestFirst((quote) => quote.clientId === clientId))
 
-export const markQuoteSent: typeof Real.markQuoteSent = (id, sentAt) =>
+export const markQuoteSent: typeof Real.markQuoteSent = (
+  id,
+  sentAt,
+  sentPdfHeader
+) =>
   Effect.sync(() => {
     const draft = isDraft(id)
     if (draft)
       quoteRows = quoteRows.map((row) =>
-        row.id === id ? { ...row, status: "sent", sentAt } : row
+        row.id === id ? { ...row, status: "sent", sentAt, sentPdfHeader } : row
       )
     return draft
   })
@@ -164,6 +169,7 @@ export const replaceSentQuote: typeof Real.replaceSentQuote = (
       dayNumber,
       status: "draft",
       sentAt: null,
+      sentPdfHeader: null,
       cancelledAt: null,
       replacedById: null
     })
