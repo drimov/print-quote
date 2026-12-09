@@ -43,7 +43,7 @@ export function SpoolsScreen({
         onAdd={() => openSpool(null)}
       />
       {spools.length > 0 ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           {spools.map((spool) => (
             <SpoolCard
               key={spool.id}

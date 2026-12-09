@@ -44,7 +44,7 @@ function NewQuoteButton() {
 function Overview({ dashboard }: { dashboard: Dashboard }) {
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
         <IndicatorTile
           label="Chiffre d’affaires accepté"
           indicator={dashboard.revenue}

@@ -34,7 +34,12 @@ const archived: ArchivedItem[] = [
 ]
 
 const printerForm: FormFieldData[] = [
-  { id: "f-prname", label: "Modèle", placeholder: "Voron Trident 300" },
+  {
+    id: "f-prname",
+    label: "Modèle",
+    maxLength: 80,
+    placeholder: "Voron Trident 300"
+  },
   { id: "f-buy", label: "Prix d’achat", placeholder: "1 200 €" },
   { id: "f-life", label: "Durée de vie", placeholder: "8 000 h" },
   { id: "f-watt", label: "Puissance moyenne", placeholder: "150 W" }

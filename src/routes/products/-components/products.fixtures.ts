@@ -33,7 +33,12 @@ const laborSteps = [
 ] as const
 
 const productForm: FormFieldData[] = [
-  { id: "f-pname", label: "Nom", placeholder: "Silencieux long" },
+  {
+    id: "f-pname",
+    label: "Nom",
+    maxLength: 80,
+    placeholder: "Silencieux long"
+  },
   {
     id: "f-gcode",
     label: "G-code du plateau",

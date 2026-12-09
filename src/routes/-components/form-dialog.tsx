@@ -14,6 +14,8 @@ export type FormFieldData = {
   label: string
   value?: string
   placeholder?: string
+  // Longest accepted text, from INTENT.md.
+  maxLength?: number
 }
 
 // Record form in a dialog. Saving changes nothing yet: both buttons close it.
@@ -67,6 +69,7 @@ export function FormField({ field }: { field: FormFieldData }) {
         id={field.id}
         defaultValue={field.value}
         placeholder={field.placeholder}
+        maxLength={field.maxLength}
       />
     </div>
   )
@@ -100,6 +103,7 @@ export function InlineField({
       <Input
         id={field.id}
         defaultValue={field.value}
+        maxLength={field.maxLength}
         className="tabular-nums"
       />
     </div>

@@ -114,7 +114,7 @@ export function PdfDialog({ quote, open, onClose }: DialogProps) {
           </div>
           <Table className="text-[12.5px] tabular-nums">
             <TableHeader>
-              <TableRow className="border-b border-black hover:bg-transparent">
+              <TableRow className="border-b border-paper-foreground hover:bg-transparent">
                 <TableHead className="h-auto px-0 py-1 font-bold text-paper-foreground">
                   Désignation
                 </TableHead>
@@ -133,7 +133,7 @@ export function PdfDialog({ quote, open, onClose }: DialogProps) {
               {quote.lines.map((line) => (
                 <TableRow
                   key={line.name}
-                  className="border-b border-black/20 hover:bg-transparent"
+                  className="border-b border-paper-foreground/20 hover:bg-transparent"
                 >
                   <TableCell className="px-0 py-1.25 whitespace-normal">
                     {line.name}
@@ -157,7 +157,7 @@ export function PdfDialog({ quote, open, onClose }: DialogProps) {
             </p>
           ))}
           <p>{quote.pdf.terms}</p>
-          <div className="h-17.5 w-55 max-w-full self-end border border-black p-1.5">
+          <div className="h-17.5 w-55 max-w-full self-end border border-paper-foreground p-1.5">
             Bon pour accord, date et signature :
           </div>
         </article>

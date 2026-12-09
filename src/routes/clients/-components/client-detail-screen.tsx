@@ -26,7 +26,7 @@ export function ClientDetailScreen({ client }: { client: ClientDetail }) {
           Archiver
         </Button>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] items-start gap-4">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
         <section className="flex min-w-0 flex-col gap-1 rounded-lg border bg-card p-4 text-sm">
           <span className="text-muted-foreground">Contact</span>
           <b>{client.contact}</b>

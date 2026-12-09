@@ -36,7 +36,7 @@ export function NewQuoteScreen({
   return (
     <>
       <h1 className="text-3xl font-bold">Nouveau devis</h1>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] items-start gap-4">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
         {fileRead ? (
           <>
             <FileSummary slicedFile={slicedFile} />

@@ -35,13 +35,19 @@ const spoolForm: FormFieldData[] = [
   {
     id: "f-ref",
     label: "Matériau, marque, nom de couleur",
+    maxLength: 80,
     placeholder: "PETG Prusament orange"
   },
   { id: "f-net", label: "Poids net de filament", value: "1 000 g" },
   { id: "f-price", label: "Prix d’achat", placeholder: "29,99 €" },
   { id: "f-tare", label: "Poids de la bobine vide", placeholder: "210 g" },
   { id: "f-th", label: "Seuil d’alerte", value: "150 g" },
-  { id: "f-place", label: "Emplacement", placeholder: "Étagère A3" },
+  {
+    id: "f-place",
+    label: "Emplacement",
+    maxLength: 80,
+    placeholder: "Étagère A3"
+  },
   { id: "f-diam", label: "Diamètre", value: "1,75 mm" },
   { id: "f-supplier", label: "Fournisseur", placeholder: "Facultatif" },
   { id: "f-bought", label: "Date d’achat", placeholder: "9 déc. 2026" },

@@ -24,7 +24,7 @@ export function SettingsScreen({ intro, groups, printTimeNote }: SettingsData) {
         </h1>
         <p className="text-sm text-muted-foreground">{intro}</p>
       </div>
-      <div className="columns-[3_300px] gap-x-4">
+      <div className="gap-x-4 lg:columns-[3_300px]">
         {groups.map((group) => (
           <SettingGroupPanel key={group.title} group={group} />
         ))}
@@ -70,7 +70,11 @@ function SettingGroupPanel({ group }: { group: SettingGroup }) {
             >
               {field.label}
             </Label>
-            <Input id={field.id} defaultValue={field.value} />
+            <Input
+              id={field.id}
+              defaultValue={field.value}
+              maxLength={field.maxLength}
+            />
           </div>
         ) : (
           <InlineField key={field.id} field={field} />
@@ -87,6 +91,7 @@ function SettingGroupPanel({ group }: { group: SettingGroup }) {
           <Textarea
             id="s-legal"
             defaultValue={group.legalNotice}
+            maxLength={2000}
             className="field-sizing-fixed h-27.5 resize-y leading-normal"
           />
         </>

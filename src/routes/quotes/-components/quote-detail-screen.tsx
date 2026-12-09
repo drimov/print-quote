@@ -193,7 +193,11 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
                 label="Objet"
                 className="grid-cols-1 gap-1"
               >
-                <FieldInput id="q-title" defaultValue={quote.subject} />
+                <FieldInput
+                  id="q-title"
+                  defaultValue={quote.subject}
+                  maxLength={80}
+                />
               </QuoteField>
             </div>
           </section>

@@ -22,10 +22,21 @@ const clientForm: FormFieldData[] = [
   {
     id: "f-ccompany",
     label: "Société",
+    maxLength: 100,
     placeholder: "Airsoft Club des Monts d’Or"
   },
-  { id: "f-clast", label: "Nom du contact", placeholder: "Faure" },
-  { id: "f-cfirst", label: "Prénom du contact", placeholder: "Julien" },
+  {
+    id: "f-clast",
+    label: "Nom du contact",
+    maxLength: 20,
+    placeholder: "Faure"
+  },
+  {
+    id: "f-cfirst",
+    label: "Prénom du contact",
+    maxLength: 20,
+    placeholder: "Julien"
+  },
   { id: "f-cmail", label: "Email", placeholder: "contact@exemple.fr" },
   {
     id: "f-caddr",
