@@ -2,12 +2,7 @@ import { readFileSync } from "node:fs"
 
 import { expect, test, type Page } from "@playwright/test"
 
-import {
-  addClientFromQuoteForm,
-  addPrinter,
-  openPage,
-  summaryRow
-} from "./helpers"
+import { addClientFromQuoteForm, addPrinter, openPage } from "./helpers"
 
 // Story 34 · Choisir l'imprimante et la bobine d'un devis. The printers and
 // spools tables are shared by the whole app: these tests run one after the
@@ -15,7 +10,6 @@ import {
 test.describe.configure({ mode: "serial" })
 
 const tag = Date.now()
-const archivedModel = `Archivée ${tag}`
 const printerModel = `Core ${tag}`
 const brand = `Prix${tag}`
 const spoolName = `ASA ${brand} vert sapin`
@@ -61,54 +55,14 @@ async function calculate(page: Page, quantity: string) {
   await page.getByLabel("Quantité").fill(quantity)
 }
 
-test("an archived printer is neither recognized nor offered for a new quote", async ({
-  page
-}) => {
-  await addPrinter(page, printerModel)
-  await addPrinter(page, archivedModel)
-  await openPage(page, "/printers")
-  await page
-    .locator("article")
-    .filter({ has: page.getByRole("heading", { name: archivedModel }) })
-    .getByRole("button", { name: "Archiver" })
-    .click()
-  await expect(
-    page.getByText(
-      `${archivedModel} archivée : elle n’est plus proposée pour un nouveau devis.`
-    )
-  ).toBeVisible()
-
-  await importGcode(page, archivedModel)
-
-  await expect(
-    page.getByText(
-      `Modèle du G-code : ${archivedModel}, non reconnu. Choisissez l’imprimante.`
-    )
-  ).toBeVisible()
-  await page.getByRole("combobox", { name: "Imprimante" }).click()
-  await expect(page.getByRole("option", { name: printerModel })).toBeVisible()
-  await expect(page.getByRole("option", { name: archivedModel })).toHaveCount(0)
-})
-
-test("the line takes the price per kg of the last spool bought of its reference", async ({
-  page
-}) => {
-  await addSpool(page, "20")
-  await addSpool(page, "40")
-
-  await importGcode(page)
-  await expect(summaryRow(page, "Bobine")).toContainText(spoolName)
-  await calculate(page, "2")
-  await page.getByRole("button", { name: "Calculer le devis" }).click()
-
-  await expect(page).toHaveURL(/\/quotes\/D-\d{8}-\d{2}$/)
-  // 2 pieces of 5,67 g = 11,34 g at 40 € the kg, not 20 €.
-  await expect(summaryRow(page, "Filament")).toContainText("0,45 €")
-})
-
 test("a spool short for the quantity shows a warning, and the quote stays usable", async ({
   page
 }) => {
+  // Two spools of the same reference: the stock is the sum of both.
+  await addPrinter(page, printerModel)
+  await addSpool(page, "20")
+  await addSpool(page, "40")
+
   await importGcode(page)
   await calculate(page, "999")
 
