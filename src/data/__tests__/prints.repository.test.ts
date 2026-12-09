@@ -422,45 +422,77 @@ describe.each(implementations)(
         ])
       })
 
-      it("takes the minutes of a part replaced on a later day off the counter its replacement kept, not off the new part", async () => {
-        const added = await run(
-          repository.addPrint(
-            print({ printedOn: "2026-12-10" }),
-            ids.printers[0]
-          )
-        )
+      // A replacement is recorded now, by the database or the fake: a print
+      // recorded an hour before or after it.
+      const hourBefore = () => new Date(Date.now() - 3600 * 1000)
+      const hourAfter = () => new Date(Date.now() + 3600 * 1000)
+
+      const printerParts = async () => {
         const [nozzlePart, bedPart] = (
           await run(printerRepository.listWearParts)
         ).filter((part) => part.printerId === ids.printers[0])
         if (!nozzlePart || !bedPart) throw new Error("No wear part")
-        // The nozzle is replaced the next day, then twice more; the bed on
-        // the day of the print.
-        for (const replacedOn of ["2026-12-11", "2026-12-12"])
+        return { nozzlePart, bedPart }
+      }
+
+      it("takes the minutes of a print recorded before a replacement of the same day off the counter its first later replacement kept, not off the new part", async () => {
+        const added = await run(
+          repository.addPrint(
+            print({ printedOn: "2026-12-10", recordedAt: hourBefore() }),
+            ids.printers[0]
+          )
+        )
+        const { nozzlePart } = await printerParts()
+        // The nozzle is replaced twice after the print was recorded, on the
+        // day of the print; the bed is not.
+        for (const priceCents of [1200, 1300])
           await run(
             printerRepository.replaceWearPart(nozzlePart.id, {
-              replacedOn,
-              priceCents: 1200
+              replacedOn: "2026-12-10",
+              priceCents
             })
           )
         await run(
-          printerRepository.replaceWearPart(bedPart.id, {
-            replacedOn: "2026-12-10",
-            priceCents: 4500
-          })
+          repository.addPrint(
+            print({ minutes: 30, recordedAt: hourAfter() }),
+            ids.printers[0]
+          )
         )
-        await run(repository.addPrint(print({ minutes: 30 }), ids.printers[0]))
 
         await run(repository.deletePrint(added.id, ids.printers[0]))
 
         expect(await usedMinutes(ids.printers[0])).toEqual([
           ["Buse", 30],
-          ["Plateau PEI", 0]
+          ["Plateau PEI", 30]
         ])
         expect(await replacements()).toEqual([
-          ["2026-12-11", 100 * 60],
-          ["2026-12-12", 0],
-          ["2026-12-10", 125]
+          ["2026-12-10", 100 * 60],
+          ["2026-12-10", 0]
         ])
+      })
+
+      it("takes the minutes of a backdated print recorded after a replacement off the new part", async () => {
+        const { nozzlePart } = await printerParts()
+        await run(
+          printerRepository.replaceWearPart(nozzlePart.id, {
+            replacedOn: "2026-12-10",
+            priceCents: 1200
+          })
+        )
+        const added = await run(
+          repository.addPrint(
+            print({ printedOn: "2026-12-01", recordedAt: hourAfter() }),
+            ids.printers[0]
+          )
+        )
+
+        await run(repository.deletePrint(added.id, ids.printers[0]))
+
+        expect(await usedMinutes(ids.printers[0])).toEqual([
+          ["Buse", 0],
+          ["Plateau PEI", 0]
+        ])
+        expect(await replacements()).toEqual([["2026-12-10", 100 * 60]])
       })
     })
   }

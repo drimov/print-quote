@@ -228,7 +228,8 @@ export const deletePrint = (number: string, printId: number) =>
     const lastWeighing = (yield* listLastWeighings).find(
       (weighing) => weighing.spoolId === print.spoolId
     )
-    yield* deletePrintRow(print.id, line.printerId)
+    // Gone since it was read (another tab): nothing to give back.
+    yield* found(yield* deletePrintRow(print.id, line.printerId), "print")
     const deleted: DeletedPrint = {
       spoolName: spoolName(spool),
       returnedGrams:

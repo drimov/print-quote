@@ -112,7 +112,8 @@ export const wearParts = pgTable("wear_parts", {
 // Each replacement of a wear part: the day and the price paid, in cents, and
 // the part's counter (minutes) when it was replaced, before it restarts from 0.
 // From the second replacement on, that counter is the time printed between two
-// replacements: the part's real lifetime (INTENT.md, Imprimante).
+// replacements: the part's real lifetime (INTENT.md, Imprimante). The moment
+// it was recorded tells which counter a print's minutes went to.
 export const wearPartReplacements = pgTable("wear_part_replacements", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   wearPartId: integer()
@@ -120,7 +121,8 @@ export const wearPartReplacements = pgTable("wear_part_replacements", {
     .references(() => wearParts.id, { onDelete: "cascade" }),
   replacedOn: date({ mode: "string" }).notNull(),
   priceCents: integer().notNull(),
-  usedMinutes: integer().notNull()
+  usedMinutes: integer().notNull(),
+  recordedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 })
 
 // A new spool's filament weight and alert threshold when none is entered (INTENT.md, Bobine).

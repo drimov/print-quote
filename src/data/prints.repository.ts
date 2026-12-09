@@ -64,10 +64,10 @@ export const listMonthPrints = (
   })
 
 // Deletes a print recorded by mistake and takes its minutes back off the wear
-// parts of the printer it ran on, in one transaction, never below 0. A part
-// replaced on a later day than the print had those minutes counted on the
-// part it replaced: they come off the counter its first such replacement
-// kept, and its current counter stays. Gives back the deleted print; nothing
+// parts of the printer it ran on, in one transaction, never below 0: off the
+// counter addPrint added them to. A part replaced after the print was
+// recorded had them counted on the part it replaced: they come off the
+// counter its first such replacement kept, and its current counter stays. Gives back the deleted print; nothing
 // for a print that no longer exists.
 export const deletePrint = (
   id: number,
@@ -93,11 +93,11 @@ export const deletePrint = (
             .where(
               and(
                 eq(wearPartReplacements.wearPartId, part.id),
-                gt(wearPartReplacements.replacedOn, deleted.printedOn)
+                gt(wearPartReplacements.recordedAt, deleted.recordedAt)
               )
             )
             .orderBy(
-              asc(wearPartReplacements.replacedOn),
+              asc(wearPartReplacements.recordedAt),
               asc(wearPartReplacements.id)
             )
             .limit(1)

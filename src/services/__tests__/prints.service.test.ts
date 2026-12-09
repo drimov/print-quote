@@ -11,6 +11,7 @@ import {
   fakeWearPartRows,
   resetPrintersFake
 } from "@/data/printers.repository.fake"
+import { deletePrint as deletePrintRow } from "@/data/prints.repository"
 import { fakePrintRows, resetPrintsFake } from "@/data/prints.repository.fake"
 import {
   resetQuotesFake,
@@ -34,10 +35,11 @@ import {
 import { createQuote, getQuote } from "@/services/quotes.service"
 import { archiveSpool, listSpools } from "@/services/spool.service"
 
-vi.mock(
-  "@/data/prints.repository",
-  () => import("@/data/prints.repository.fake")
-)
+// The fake, whose deletion a test can make find nothing.
+vi.mock("@/data/prints.repository", async () => {
+  const fake = await import("@/data/prints.repository.fake")
+  return { ...fake, deletePrint: vi.fn(fake.deletePrint) }
+})
 vi.mock(
   "@/data/quotes.repository",
   () => import("@/data/quotes.repository.fake")
@@ -563,5 +565,15 @@ describe("deletePrint", () => {
     await expect(remove(9)).rejects.toThrow("No print")
     await expect(remove(2)).rejects.toThrow("No print")
     expect(fakePrintRows()).toHaveLength(2)
+  })
+})
+
+describe("deletePrint, a print already deleted", () => {
+  it("stops when the print is gone by the time it is deleted, from another tab", async () => {
+    await record()
+    // Another tab deletes it between the read and the deletion.
+    vi.mocked(deletePrintRow).mockReturnValueOnce(Effect.succeed(undefined))
+
+    await expect(run(deletePrint(number, 1))).rejects.toThrow("No print")
   })
 })

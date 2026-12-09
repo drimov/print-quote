@@ -66,6 +66,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 - **Prix au kg** = prix d'achat / poids net.
 - **Référence** = matériau + marque + couleur. Une ligne de devis choisit une référence ; son prix au kg est celui de la dernière bobine achetée de cette référence.
 - **Pesée** : restant = poids pesé − poids de la bobine vide. La pesée demande aussi le poids de la bobine vide, prérempli avec la dernière valeur gardée pour cette bobine et modifiable. Poids en grammes entiers : le poids pesé supérieur à 0, la bobine vide 0 ou plus, jamais plus lourde que le poids pesé.
+- Une pesée recale le stock, impressions comprises : supprimer une impression enregistrée avant la dernière pesée de sa bobine ne lui rend rien.
 - Sous le seuil d'alerte, la bobine est signalée à racheter. Si le stock d'une référence ne suffit pas pour un devis, l'outil le signale sans bloquer.
 - Une bobine vide reste dans le stock. L'imprimeur l'archive à la main ; une bobine archivée peut revenir.
 - À vérifier à l'implémentation : la teinte libre passe par le sélecteur de couleur du navigateur ; le tester sur téléphone et ordinateur, et proposer une autre solution s'il ne convient pas.

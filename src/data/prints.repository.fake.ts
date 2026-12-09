@@ -54,6 +54,6 @@ export const deletePrint: typeof Real.deletePrint = (id, printerId) =>
     const deleted = rows.find((row) => row.id === id)
     if (!deleted) return undefined
     rows = rows.filter((row) => row.id !== id)
-    takeFakeWearMinutes(printerId, deleted.minutes, deleted.printedOn)
+    takeFakeWearMinutes(printerId, deleted.minutes, deleted.recordedAt)
     return { ...deleted }
   })

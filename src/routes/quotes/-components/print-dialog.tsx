@@ -297,12 +297,12 @@ export function RecordedPrints({
     setDeleting(true)
     try {
       toast.success(deletedText(await deletePrint(quoteNumber, printId)))
-      await router.invalidate()
     } catch {
       toast.error(unexpectedError)
     } finally {
       setDeleting(false)
     }
+    await router.invalidate()
   }
 
   return (

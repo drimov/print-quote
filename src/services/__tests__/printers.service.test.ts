@@ -227,7 +227,14 @@ describe("replacing a wear part", () => {
     await run(replaceWearPart({ wearPartId: 1, ...replacement }))
 
     expect(fakeReplacementRows()).toEqual([
-      { id: 1, wearPartId: 1, ...replacement, usedMinutes: hours(455) }
+      {
+        id: 1,
+        wearPartId: 1,
+        ...replacement,
+        usedMinutes: hours(455),
+        // The moment it was recorded (story 32).
+        recordedAt: expect.any(Date)
+      }
     ])
     const [printer] = await run(listPrinters)
     expect(printer?.wearParts[0]).toEqual({

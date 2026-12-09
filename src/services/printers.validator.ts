@@ -177,14 +177,15 @@ export const isCalendarDay = Schema.makeFilter<string>(
 
 // A replacement of a wear part, from its table (INTENT.md, Imprimante: date and
 // price): a real day, a price paid of 0 or more as a part's price. The hours
-// done are the part's counter, read when the replacement is saved.
+// done are the part's counter, read when the replacement is saved; its moment
+// is set by the database.
 export const wearPartReplacementSchema = createInsertSchema(
   wearPartReplacements,
   {
     replacedOn: (schema) => schema.check(isCalendarDay),
     priceCents: atLeastZero("Le prix vaut 0 ou plus.")
   }
-).mapFields(Struct.omit(["usedMinutes"]))
+).mapFields(Struct.omit(["usedMinutes", "recordedAt"]))
 
 export const wearPartReplacementValidator = Schema.toStandardSchemaV1(
   wearPartReplacementSchema
