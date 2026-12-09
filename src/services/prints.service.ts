@@ -13,9 +13,9 @@ import {
   listLastWeighings
 } from "@/data/spool.repository"
 import type { PrintFields } from "@/services/prints.validator"
-import { ArchivedSpool, parseQuoteNumber } from "@/services/quotes.service"
+import { parseQuoteNumber } from "@/services/quotes.service"
 import { getQuoteSettings } from "@/services/settings.service"
-import { listSpools } from "@/services/spool.service"
+import { ArchivedSpool, listSpools } from "@/services/spool.service"
 import { spoolName } from "@/services/spool.validator"
 
 // Only an accepted quote is printed (INTENT.md, Impression): a page left open

@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option } from "effect"
+import { Data, DateTime, Effect, Option } from "effect"
 
 import {
   archiveSpool as archiveSpoolRow,
@@ -21,6 +21,10 @@ import {
   defaultNetWeightGrams,
   spoolName
 } from "@/services/spool.validator"
+
+// The spool chosen or edited is archived: another one in service is needed,
+// or the spool restored first.
+export class ArchivedSpool extends Data.TaggedError("ArchivedSpool")<{}> {}
 
 // A new spool as entered: weight and threshold may be left to their defaults.
 // Only a spool created from a G-code has a density.
@@ -167,10 +171,26 @@ function withDefaults(input: SpoolInput): NewSpool {
 export const addSpool = (input: SpoolInput) =>
   Effect.asVoid(insertSpool(withDefaults(input)))
 
-// Edits a spool: its price per kg follows at the next reading. Its weighings
-// stay, so a weighed spool keeps its remaining weight.
+// Whether the spool of this id is in the stock or archived. An id the screen
+// sent that matches no spool is a bug, not a user error.
+const spoolState = (id: number) =>
+  Effect.gen(function* () {
+    if ((yield* readSpools).some((spool) => spool.id === id))
+      return "inStock" as const
+    if ((yield* readArchivedSpools).some((spool) => spool.id === id))
+      return "archived" as const
+    return yield* Effect.die(`No spool ${id}`)
+  })
+
+// Edits a spool of the stock: its price per kg follows at the next reading.
+// Its weighings stay, so a weighed spool keeps its remaining weight. An
+// archived spool is restored before it is edited.
 export const updateSpool = (id: number, input: SpoolInput) =>
-  updateSpoolRow(id, withDefaults(input))
+  Effect.gen(function* () {
+    if ((yield* spoolState(id)) === "archived")
+      return yield* new ArchivedSpool()
+    yield* updateSpoolRow(id, withDefaults(input))
+  })
 
 export type ArchivedSpoolView = {
   id: number
@@ -206,11 +226,14 @@ export const listArchivedSpools = Effect.gen(function* () {
 
 // Archives a spool now: it leaves the stock, its row and weighings stay.
 export const archiveSpool = (id: number) =>
-  Effect.flatMap(DateTime.now, (now) =>
-    archiveSpoolRow(id, DateTime.toDateUtc(now))
-  )
+  Effect.gen(function* () {
+    yield* spoolState(id)
+    const now = yield* DateTime.now
+    yield* archiveSpoolRow(id, DateTime.toDateUtc(now))
+  })
 
-export const restoreSpool = (id: number) => restoreSpoolRow(id)
+export const restoreSpool = (id: number) =>
+  Effect.andThen(spoolState(id), restoreSpoolRow(id))
 
 export type WeighingInput = NewWeighing
 
