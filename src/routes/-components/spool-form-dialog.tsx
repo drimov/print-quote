@@ -5,8 +5,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { formatGrams, parseCents, parseGrams } from "@/lib/format"
-import { formatCents } from "@/lib/format"
+import { formatCents, formatGrams, parseCents, parseGrams } from "@/lib/format"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   DialogNote,
