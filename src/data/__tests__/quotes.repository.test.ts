@@ -102,6 +102,7 @@ const line = (): Real.NewQuoteLine => ({
   machineWearCents: 250,
   consumablesCents: 104,
   fixedCostsCents: 1460,
+  failuresCents: 95,
   laborRateDesignCents: 3000,
   laborRateSlicerCents: 3000,
   laborRateLaunchCents: 3000,

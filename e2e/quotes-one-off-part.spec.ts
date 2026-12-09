@@ -92,13 +92,17 @@ test("a one-off part is calculated into a draft quote, for a client created from
   ).toBeVisible()
   await expect(page.getByText("Brouillon")).toBeVisible()
   const piece = page.getByRole("button", { name: `10 × ${partName}` })
-  // 10 pieces of 5,67 g, 2 copies on each plate of 2 h 05.
+  // 10 pieces of 5,67 g, 2 copies on each plate of 2 h 05, or 3 h once
+  // another spec has the print time rounded up.
   await expect(piece).toContainText(`PETG ${brand} orange, 57 g`)
-  await expect(piece).toContainText(`${printerModel}, 5 plateaux de 2 h 05`)
+  await expect(piece).toContainText(
+    new RegExp(`${printerModel}, 5 plateaux de (2 h 05|3 h)`)
+  )
   for (const item of [
     "Filament",
     "Électricité",
     "Usure machine",
+    "Échecs",
     "Consommables",
     "Frais fixes",
     "Main-d’œuvre",

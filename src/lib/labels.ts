@@ -34,6 +34,7 @@ export const labels = {
     filament: "Filament",
     electricity: "Électricité",
     machineWear: "Usure machine",
+    failures: "Échecs",
     consumables: "Consommables",
     fixedCosts: "Frais fixes",
     labor: "Main-d’œuvre",

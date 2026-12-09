@@ -253,7 +253,8 @@ export const quoteDayCounters = pgTable("quote_day_counters", {
 // calculated with, kept so that a setting changed later changes nothing
 // (INTENT.md, Cycle de vie): the spool's name and the printer's model, the
 // filament counted (hundredths of g), the plates and the time of one plate
-// (seconds), each cost in cents and the hourly rate of each labor step.
+// (seconds) as counted, each cost in cents and the hourly rate of each labor
+// step. A line calculated before the failures were counted keeps 0 for them.
 export const quoteLines = pgTable("quote_lines", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   quoteId: integer()
@@ -288,6 +289,7 @@ export const quoteLines = pgTable("quote_lines", {
   machineWearCents: integer().notNull(),
   consumablesCents: integer().notNull(),
   fixedCostsCents: integer().notNull(),
+  failuresCents: integer().notNull().default(0),
   laborRateDesignCents: integer().notNull(),
   laborRateSlicerCents: integer().notNull(),
   laborRateLaunchCents: integer().notNull(),

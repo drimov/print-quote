@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1a6de1c7-f454-4457-a058-66f34e6e719e",
+  "prevIds": [
+    "5dd70751-66d4-4321-8ed2-01f843817b2c"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "quote_lines",
+        "failuresCents"
+      ],
+      "writes": [
+        "s|col|public.quote_lines.failuresCents",
+        "n|col|public.quote_lines.failuresCents",
+        "e|col|public.quote_lines.failuresCents"
+      ],
+      "reads": [
+        "n|tbl|public.quote_lines",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quote_lines",
+        "name": "failuresCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

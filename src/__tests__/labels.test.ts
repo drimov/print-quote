@@ -54,6 +54,7 @@ describe("labels", () => {
       "Filament",
       "Électricité",
       "Usure machine",
+      "Échecs",
       "Consommables",
       "Frais fixes",
       "Main-d’œuvre",
