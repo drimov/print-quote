@@ -86,7 +86,7 @@ export const printable = (text: string) =>
     return base !== "" && Array.from(base).every(isWindows1252) ? base : "?"
   }).join("")
 
-const printablePdf = (pdf: QuotePdf): QuotePdf => ({
+export const printablePdf = (pdf: QuotePdf): QuotePdf => ({
   ...pdf,
   title: printable(pdf.title),
   company: {

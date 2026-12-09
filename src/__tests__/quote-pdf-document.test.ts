@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { printable, renderQuotePdf } from "@/lib/quote-pdf-document"
+import {
+  printable,
+  printablePdf,
+  renderQuotePdf
+} from "@/lib/quote-pdf-document"
 import type { QuotePdf } from "@/services/quote-pdf.service"
 
 // A quote with every part of the PDF: header, adjustments, legal notices.
@@ -83,5 +87,37 @@ describe("printable", () => {
     })
 
     expect(new TextDecoder().decode(file.slice(0, 5))).toBe("%PDF-")
+  })
+
+  it("makes every text field of the PDF printable", () => {
+    const dirty = (text: string) => `${text} 株ć−`
+    const result = printablePdf({
+      ...pdf,
+      title: dirty(pdf.title),
+      company: { name: dirty("Atelier"), lines: pdf.company.lines.map(dirty) },
+      client: { name: dirty("Client"), lines: ["😀"] },
+      intro: dirty(pdf.intro),
+      lines: [
+        {
+          ...pdf.lines[0],
+          name: dirty("n"),
+          unitPrice: dirty("1"),
+          total: dirty("2")
+        }
+      ],
+      totals: pdf.totals.map((t) => ({
+        label: dirty(t.label),
+        value: dirty(t.value)
+      })),
+      terms: pdf.terms.map(dirty),
+      approval: dirty(pdf.approval)
+    })
+    const { fileName: _fileName, ...texts } = result
+    const strings = JSON.stringify(texts).match(/"(?:[^"\\]|\\.)*"/g) ?? []
+
+    expect(JSON.stringify(texts)).toContain("?c-")
+    expect(JSON.stringify(texts)).not.toMatch(/[株ć−😀]/u)
+    expect(result.title).toBe(printable(dirty(pdf.title)))
+    expect(strings.length).toBeGreaterThan(20)
   })
 })
