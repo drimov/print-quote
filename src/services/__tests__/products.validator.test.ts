@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test"
 import {
   checkProduct,
   defaultMinutes,
+  productIdValidator,
+  updateProductValidator,
   type NewProductFields
 } from "@/services/products.validator"
 
@@ -74,5 +76,46 @@ describe("checkProduct", () => {
       designMinutes: "Les minutes valent 0 ou plus, en nombre entier."
     })
     expect(checkProduct({ ...product, qualityMinutes: 1.5 }).ok).toBe(false)
+  })
+})
+
+type Validated = { value?: unknown; issues?: readonly unknown[] }
+
+describe("updateProductValidator", () => {
+  const validate = (input: unknown) =>
+    updateProductValidator["~standard"].validate(input) as Validated
+
+  it("accepts an edited product: its id and the fields of the product form", () => {
+    const edited = { id: 1, ...product, realMarginPercent: 40 }
+    expect(validate(edited)).toEqual({ value: edited })
+  })
+
+  it("refuses an edited product with a margin above 95 %", () => {
+    expect(
+      validate({ id: 1, ...product, realMarginPercent: 96 }).issues
+    ).toHaveLength(1)
+  })
+
+  it("refuses an edited product without its id", () => {
+    expect(validate(product).issues).toHaveLength(1)
+  })
+
+  it("does not take an archiving time from the form", () => {
+    expect(
+      validate({ id: 1, ...product, archivedAt: new Date() }).value
+    ).toEqual({ id: 1, ...product })
+  })
+})
+
+describe("productIdValidator", () => {
+  const validate = (input: unknown) =>
+    productIdValidator["~standard"].validate(input) as Validated
+
+  it.each([1, 2_147_483_647])("accepts the id %i", (id) => {
+    expect(validate({ id })).toEqual({ value: { id } })
+  })
+
+  it.each([0, 1.5, 2_147_483_648])("refuses the id %d", (id) => {
+    expect(validate({ id }).issues).toHaveLength(1)
   })
 })

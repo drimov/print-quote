@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { Effect } from "effect"
+import { TestClock } from "effect/testing"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
@@ -13,8 +15,13 @@ import { ProductsScreen } from "@/routes/products/-components/products-screen"
 import { gcodeFile, sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
   addProduct,
+  archiveProduct,
+  listArchivedProducts,
   listProducts,
-  type NewProduct
+  restoreProduct,
+  updateProduct,
+  type NewProduct,
+  type ProductUpdate
 } from "@/services/products.service"
 import { defaultMinutes } from "@/services/products.validator"
 import { importSlicedFile } from "@/services/sliced-file.service"
@@ -40,6 +47,9 @@ import {
 
 // The server functions, run on the fakes.
 const save = vi.fn((input: NewProduct) => run(addProduct(input)))
+const edit = vi.fn((input: ProductUpdate) => run(updateProduct(input)))
+const archive = vi.fn((input: { id: number }) => run(archiveProduct(input)))
+const restore = vi.fn((input: { id: number }) => run(restoreProduct(input)))
 const importGcode = vi.fn((form: FormData) =>
   runResultOnFakes(importSlicedFile(decodeGcodeUpload(form)))
 )
@@ -49,6 +59,9 @@ beforeEach(() => {
   resetProductsFake()
   resetSlicedFilesFake()
   save.mockClear()
+  edit.mockClear()
+  archive.mockClear()
+  restore.mockClear()
   importGcode.mockClear()
   vi.spyOn(toast, "success").mockClear()
   vi.spyOn(toast, "error").mockClear()
@@ -57,10 +70,15 @@ afterEach(cleanup)
 
 async function renderProducts() {
   const products = await run(listProducts)
+  const archived = await run(listArchivedProducts)
   return renderScreen(
     <ProductsScreen
       products={products}
+      archived={archived}
       addProduct={save}
+      updateProduct={edit}
+      archiveProduct={archive}
+      restoreProduct={restore}
       importGcode={importGcode}
     />
   )
@@ -282,5 +300,222 @@ describe("ProductsScreen", () => {
       )
     )
     expect(form.queryByText("notes.txt")).toBeNull()
+  })
+})
+
+// A product of the catalog: the phone stand, 50 %, the default minutes.
+async function addPhoneStand() {
+  const file = await run(addSlicedFile(sampleValues))
+  return run(
+    addProduct({
+      name: "Support de téléphone",
+      slicedFileId: file.id,
+      ...defaultMinutes,
+      realMarginPercent: 50
+    })
+  )
+}
+
+// Archives a product on October 12, 2026.
+function archiveOnOctober12(id: number) {
+  return run(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-10-12T08:00:00Z"))
+      yield* archiveProduct({ id })
+    }).pipe(Effect.provide(TestClock.layer()))
+  )
+}
+
+// What the screen shows once the router has loaded the products again.
+async function reload() {
+  cleanup()
+  await renderProducts()
+}
+
+const card = (name: string) =>
+  within(
+    screen.getByRole("heading", { name }).closest("article") as HTMLElement
+  )
+
+describe("editing a product", () => {
+  async function openEditForm() {
+    fireEvent.click(
+      card("Support de téléphone").getByRole("button", { name: "Modifier" })
+    )
+    return within(
+      await screen.findByRole("dialog", {
+        name: "Modifier : Support de téléphone"
+      })
+    )
+  }
+
+  it("opens the form filled with the product's values", async () => {
+    await addPhoneStand()
+    await renderProducts()
+
+    const form = await openEditForm()
+
+    expect((form.getByLabelText("Nom") as HTMLInputElement).value).toBe(
+      "Support de téléphone"
+    )
+    expect(form.getByText("phone-stand.gcode")).toBeTruthy()
+    expect(form.getByText("0,20 mm · 25 % · 4 parois")).toBeTruthy()
+    expect(
+      (form.getByLabelText("Marge réelle") as HTMLInputElement).value
+    ).toBe("50 %")
+    expect(
+      minuteLabels.map(
+        (label) => (form.getByLabelText(label) as HTMLInputElement).value
+      )
+    ).toEqual(["0 min", "10 min", "5 min", "3 min", "5 min", "2 min"])
+  })
+
+  it("saves a new name, minutes and margin, confirms, and the catalog shows them", async () => {
+    const id = await addPhoneStand()
+    await renderProducts()
+    const form = await openEditForm()
+
+    fill(form, [
+      ["Nom", "Support de téléphone XL"],
+      ["Marge réelle", "40 %"],
+      ["Finition (par pièce), minutes", "12 min"]
+    ])
+    fireEvent.click(saveButton(form))
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Produit modifié : les prochains devis reprennent ses nouvelles valeurs."
+      )
+    )
+    expect(edit).toHaveBeenCalledWith({
+      id,
+      name: "Support de téléphone XL",
+      slicedFileId: 1,
+      ...defaultMinutes,
+      finishingMinutes: 12,
+      realMarginPercent: 40
+    })
+    expect(save).not.toHaveBeenCalled()
+    await reload()
+    const edited = card("Support de téléphone XL")
+    expect(edited.getByText("40 %")).toBeTruthy()
+  })
+
+  it("replaces the product's G-code with a new one read on the server", async () => {
+    const id = await addPhoneStand()
+    await renderProducts()
+    const form = await openEditForm()
+
+    await chooseGcode(form, gcodeFile(undefined, "canon.gcode"))
+    await form.findByText("canon.gcode")
+    fireEvent.click(saveButton(form))
+
+    await vi.waitFor(() => expect(edit).toHaveBeenCalledOnce())
+    expect(edit.mock.calls[0]?.[0]).toMatchObject({ id, slicedFileId: 2 })
+  })
+
+  it("refuses a real margin above 95 %", async () => {
+    await addPhoneStand()
+    await renderProducts()
+    const form = await openEditForm()
+
+    fill(form, [["Marge réelle", "96 %"]])
+    fireEvent.click(saveButton(form))
+
+    expect(
+      await form.findByText("La marge réelle va de 0 à 95 %.")
+    ).toBeTruthy()
+    expect(edit).not.toHaveBeenCalled()
+  })
+
+  it("shows the generic message when the product cannot be saved", async () => {
+    edit.mockRejectedValueOnce(new Error("database down"))
+    await addPhoneStand()
+    await renderProducts()
+    const form = await openEditForm()
+
+    fireEvent.click(saveButton(form))
+
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Une erreur inattendue est survenue."
+      )
+    )
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe("archives", () => {
+  it("archives a product, then confirms: it leaves the catalog for the archives", async () => {
+    const id = await addPhoneStand()
+    await renderProducts()
+
+    fireEvent.click(
+      card("Support de téléphone").getByRole("button", { name: "Archiver" })
+    )
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Support de téléphone archivé : retiré du catalogue, les devis qui l’utilisent ne changent pas."
+      )
+    )
+    expect(archive).toHaveBeenCalledWith({ id })
+    await reload()
+    expect(
+      screen.queryByRole("heading", { name: "Support de téléphone" })
+    ).toBeNull()
+    expect(screen.getByRole("button", { name: "Archives (1)" })).toBeTruthy()
+  })
+
+  it("lists the archived products with their archiving day", async () => {
+    const id = await addPhoneStand()
+    await archiveOnOctober12(id)
+    await renderProducts()
+
+    fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
+
+    const archives = within(
+      screen
+        .getByRole("heading", { name: "Archives" })
+        .closest("section") as HTMLElement
+    )
+    expect(archives.getByText("Support de téléphone")).toBeTruthy()
+    expect(archives.getByText("archivé le 12 oct.")).toBeTruthy()
+  })
+
+  it("restores an archived product, then confirms: it comes back to the catalog", async () => {
+    const id = await addPhoneStand()
+    await archiveOnOctober12(id)
+    await renderProducts()
+
+    fireEvent.click(screen.getByRole("button", { name: "Archives (1)" }))
+    fireEvent.click(screen.getByRole("button", { name: "Restaurer" }))
+
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Support de téléphone restauré."
+      )
+    )
+    expect(restore).toHaveBeenCalledWith({ id })
+    await reload()
+    expect(card("Support de téléphone").getByText("50 %")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Archives (0)" })).toBeTruthy()
+  })
+
+  it("shows the generic message when a product cannot be archived", async () => {
+    archive.mockRejectedValueOnce(new Error("database down"))
+    await addPhoneStand()
+    await renderProducts()
+
+    fireEvent.click(
+      card("Support de téléphone").getByRole("button", { name: "Archiver" })
+    )
+
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Une erreur inattendue est survenue."
+      )
+    )
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })

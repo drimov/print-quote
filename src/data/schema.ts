@@ -188,7 +188,8 @@ export const slicedFiles = pgTable("sliced_files", {
 // du catalogue). Its plate's G-code is the sliced file it was read into; the
 // labor minutes of each step are whole minutes, the real margin a whole
 // percent. The name's 80 characters and the margin's 0 to 95 % are checked by
-// the form schema.
+// the form schema. A product taken out of the catalog is archived: its archiving
+// time is set, null while it is in the catalog.
 export const products = pgTable("products", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   name: text().notNull(),
@@ -201,5 +202,6 @@ export const products = pgTable("products", {
   removalMinutes: integer().notNull(),
   finishingMinutes: integer().notNull(),
   qualityMinutes: integer().notNull(),
-  realMarginPercent: integer().notNull()
+  realMarginPercent: integer().notNull(),
+  archivedAt: timestamp({ withTimezone: true })
 })

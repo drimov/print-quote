@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
+  formatPercent,
   formatPrintSettings,
   formatWholeNumber,
   parsePercent,
@@ -21,12 +22,18 @@ import {
   useGcodeImport,
   type ImportGcode
 } from "@/routes/-components/gcode-import"
-import type { NewProduct } from "@/services/products.service"
+import type { NewProduct, ProductRow } from "@/services/products.service"
 import { checkProduct, defaultMinutes } from "@/services/products.validator"
 import type { SlicedFileView } from "@/services/sliced-file.service"
 
 type MinutesField = keyof typeof defaultMinutes
 type Errors = Partial<Record<keyof NewProduct, string>>
+// The plate's G-code as the form shows it: its sliced file, its name and print
+// settings.
+type GcodeSummary = Pick<
+  SlicedFileView,
+  "id" | "fileName" | "layerHeightMicrons" | "infillPercent" | "wallLoops"
+>
 
 // The labor steps, with their counting unit (INTENT.md, Ligne de devis).
 const laborSteps: { id: string; name: MinutesField; label: string }[] = [
@@ -67,13 +74,14 @@ type Texts = { name: string; realMarginPercent: string } & Record<
   string
 >
 
-// A new product's texts: no name nor margin, the minutes prefilled.
-function newTexts(): Texts {
-  const minutes = (name: MinutesField) =>
-    formatWholeNumber(defaultMinutes[name], "min")
+// The form's texts: a product's values to edit it; for a new product, no name
+// nor margin, the minutes prefilled.
+function initialTexts(product: ProductRow | null): Texts {
+  const values = product ?? defaultMinutes
+  const minutes = (name: MinutesField) => formatWholeNumber(values[name], "min")
   return {
-    name: "",
-    realMarginPercent: "",
+    name: product?.name ?? "",
+    realMarginPercent: product ? formatPercent(product.realMarginPercent) : "",
     designMinutes: minutes("designMinutes"),
     slicerMinutes: minutes("slicerMinutes"),
     launchMinutes: minutes("launchMinutes"),
@@ -89,7 +97,7 @@ const marginMessage = "La marge réelle va de 0 à 95 %."
 // Reads the typed texts: a margin or minutes that are not whole numbers are
 // refused here; the product is then checked against the schema shared with the
 // server. Without a G-code read, the sliced file id 0 is refused by the schema.
-function readForm(texts: Texts, slicedFile: SlicedFileView | null) {
+function readForm(texts: Texts, slicedFile: GcodeSummary | null) {
   const errors: Errors = {}
   const read = (
     name: keyof NewProduct,
@@ -123,23 +131,38 @@ function readForm(texts: Texts, slicedFile: SlicedFileView | null) {
   }
 }
 
-// The "Nouveau produit" form. Render it with a new `key` at each opening: it
-// starts empty, its minutes prefilled. The plate's G-code is read on the server
-// as soon as it is chosen; once saved, the form confirms and closes.
+// The product form: "Nouveau produit", empty with its minutes prefilled, or
+// "Modifier : <nom>", filled with the product's values. Render it with a new
+// `key` at each opening. The plate's G-code is read on the server as soon as it
+// is chosen, and replaces the product's one; once saved, the form confirms and
+// closes.
 export function ProductFormDialog({
   open,
   onOpenChange,
+  product,
   save,
   importGcode
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  // The product to edit; null for a new product.
+  product: ProductRow | null
   save: (input: NewProduct) => Promise<unknown>
   importGcode: ImportGcode
 }) {
   const router = useRouter()
-  const [texts, setTexts] = useState(newTexts)
-  const [slicedFile, setSlicedFile] = useState<SlicedFileView | null>(null)
+  const [texts, setTexts] = useState(() => initialTexts(product))
+  const [slicedFile, setSlicedFile] = useState<GcodeSummary | null>(() =>
+    product
+      ? {
+          id: product.slicedFileId,
+          fileName: product.fileName,
+          layerHeightMicrons: product.layerHeightMicrons,
+          infillPercent: product.infillPercent,
+          wallLoops: product.wallLoops
+        }
+      : null
+  )
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
 
@@ -154,7 +177,11 @@ export function ProductFormDialog({
     try {
       await save(result.value)
       onOpenChange(false)
-      toast.success("Produit ajouté.")
+      toast.success(
+        product
+          ? "Produit modifié : les prochains devis reprennent ses nouvelles valeurs."
+          : "Produit ajouté."
+      )
       await router.invalidate()
     } catch {
       toast.error(unexpectedError)
@@ -183,7 +210,7 @@ export function ProductFormDialog({
       onOpenChange={(next) => {
         if (!saving) onOpenChange(next)
       }}
-      title="Nouveau produit"
+      title={product ? `Modifier : ${product.name}` : "Nouveau produit"}
       onSave={() => void submit()}
       saving={saving}
     >
@@ -217,7 +244,7 @@ function GcodeField({
   onRead,
   error
 }: {
-  slicedFile: SlicedFileView | null
+  slicedFile: GcodeSummary | null
   importGcode: ImportGcode
   onRead: (slicedFile: SlicedFileView) => void
   error?: string
