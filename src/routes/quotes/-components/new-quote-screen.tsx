@@ -1,8 +1,9 @@
-import { Link } from "@tanstack/react-router"
+import { useRouter } from "@tanstack/react-router"
 import { Layers, TriangleAlert } from "lucide-react"
 import { useRef, useState } from "react"
+import { toast } from "sonner"
 
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -22,23 +23,26 @@ import {
   formatDuration,
   formatGrams,
   formatHundredths,
-  formatPrintSettings
+  formatPrintSettings,
+  parsePercent,
+  parseWholeNumber
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
+import { unexpectedError } from "@/lib/messages"
 import { cn } from "@/lib/utils"
+import { ClientFormDialog } from "@/routes/-components/client-form-dialog"
 import {
   useGcodeImport,
   type ImportGcode
 } from "@/routes/-components/gcode-import"
 import {
   SpoolFormDialog,
-  spoolFormFields
+  spoolFormFields,
+  spoolPalette
 } from "@/routes/-components/spool-form-dialog"
-import type { Swatch } from "@/routes/-components/spool-form-dialog"
-import type {
-  NewQuoteData,
-  NewQuoteForm
-} from "@/routes/quotes/-components/new-quote.fixtures"
+import type { ClientRow, NewClient } from "@/services/clients.service"
+import type { NewQuoteFields } from "@/services/quotes.validator"
+import { checkNewQuote } from "@/services/quotes.validator"
 import type {
   PrinterChoice,
   SlicedFileView,
@@ -53,6 +57,12 @@ export type CreateSpool = (
   spool: SpoolInput
 ) => Promise<SpoolMatch>
 
+// Creates the quote (createQuoteFn); gives back its number.
+export type CreateQuote = (input: NewQuoteFields) => Promise<string>
+
+// Adds a client (addClientFn); gives back its id.
+export type AddClient = (input: NewClient) => Promise<number>
+
 const panel = "rounded-lg border border-border bg-card"
 // Label on the left, control on the right (prototype .field).
 const field =
@@ -65,13 +75,31 @@ const clientField =
 const fieldLabel = "font-normal leading-[1.45] text-muted-foreground"
 
 export function NewQuoteScreen({
-  form,
-  swatches,
-  draftQuoteNumber,
+  clients,
   importGcode,
-  createSpool
-}: NewQuoteData & { importGcode: ImportGcode; createSpool: CreateSpool }) {
+  createSpool,
+  createQuote,
+  addClient
+}: {
+  clients: ClientRow[]
+  importGcode: ImportGcode
+  createSpool: CreateSpool
+  createQuote: CreateQuote
+  addClient: AddClient
+}) {
   const [slicedFile, setSlicedFile] = useState<SlicedFileView | null>(null)
+  // The spool chosen among those of the G-code's material and brand, and the
+  // printer chosen when its model is not recognized.
+  const [chosenSpoolId, setChosenSpoolId] = useState<number | null>(null)
+  const [chosenPrinterId, setChosenPrinterId] = useState<number | null>(null)
+  const match = slicedFile?.spool
+  const spoolId =
+    match?.status === "recognized"
+      ? match.spool.id
+      : match?.status === "choose"
+        ? chosenSpoolId
+        : null
+  const printerId = slicedFile?.printer?.id ?? chosenPrinterId
 
   return (
     <>
@@ -81,14 +109,20 @@ export function NewQuoteScreen({
           <>
             <FileSummary
               slicedFile={slicedFile}
-              swatches={swatches}
+              chosenSpoolId={chosenSpoolId}
+              onChooseSpool={setChosenSpoolId}
+              onChoosePrinter={setChosenPrinterId}
               createSpool={(spool) => createSpool(slicedFile.id, spool)}
               onSpoolMatch={(spool) => setSlicedFile({ ...slicedFile, spool })}
             />
             <QuoteForm
-              form={form}
+              clients={clients}
+              slicedFileId={slicedFile.id}
               partName={slicedFile.partName}
-              draftQuoteNumber={draftQuoteNumber}
+              spoolId={spoolId}
+              printerId={printerId}
+              createQuote={createQuote}
+              addClient={addClient}
             />
           </>
         ) : (
@@ -161,18 +195,20 @@ function supportsText({ supportsEnabled, supportType }: SlicedFileView) {
 
 function FileSummary({
   slicedFile,
-  swatches,
+  chosenSpoolId: chosenId,
+  onChooseSpool,
+  onChoosePrinter,
   createSpool,
   onSpoolMatch
 }: {
   slicedFile: SlicedFileView
-  swatches: Swatch[]
+  chosenSpoolId: number | null
+  onChooseSpool: (id: number) => void
+  onChoosePrinter: (id: number) => void
   createSpool: (spool: SpoolInput) => Promise<SpoolMatch>
   onSpoolMatch: (spool: SpoolMatch) => void
 }) {
   const match = slicedFile.spool
-  // The spool chosen among those of the G-code's material and brand.
-  const [chosenId, setChosenId] = useState<number | null>(null)
   const spool =
     match.status === "recognized"
       ? match.spool
@@ -192,7 +228,7 @@ function FileSummary({
         key="spool"
         match={match}
         spool={spool}
-        onChoose={setChosenId}
+        onChoose={onChooseSpool}
       />
     ],
     [
@@ -200,7 +236,11 @@ function FileSummary({
       slicedFile.printer ? (
         slicedFile.printer.model
       ) : (
-        <PrinterChoiceSelect key="printer" printers={slicedFile.printers} />
+        <PrinterChoiceSelect
+          key="printer"
+          printers={slicedFile.printers}
+          onChoose={onChoosePrinter}
+        />
       )
     ],
     ["Pièces sur le plateau", String(slicedFile.copies)],
@@ -274,7 +314,6 @@ function FileSummary({
         <SpoolToCreate
           slicedFile={slicedFile}
           unknown={match.status === "unknown"}
-          swatches={swatches}
           createSpool={createSpool}
           onSpoolMatch={onSpoolMatch}
         />
@@ -283,15 +322,20 @@ function FileSummary({
   )
 }
 
-// The printer to choose when its model is not recognized. The choice belongs to
-// the quote line (story 15): it stays on the screen.
-function PrinterChoiceSelect({ printers }: { printers: PrinterChoice[] }) {
+// The printer to choose when its model is not recognized: the quote line's.
+function PrinterChoiceSelect({
+  printers,
+  onChoose
+}: {
+  printers: PrinterChoice[]
+  onChoose: (id: number) => void
+}) {
   const items = printers.map((printer) => ({
     value: String(printer.id),
     label: printer.model
   }))
   return (
-    <Select items={items}>
+    <Select items={items} onValueChange={(value) => onChoose(Number(value))}>
       <SelectTrigger
         aria-label="Imprimante"
         className="ml-auto w-full max-w-56 min-w-0 bg-card"
@@ -398,14 +442,12 @@ const spoolNote =
 function SpoolToCreate({
   slicedFile,
   unknown,
-  swatches,
   createSpool,
   onSpoolMatch
 }: {
   slicedFile: SlicedFileView
   // No spool of this material and brand at all.
   unknown: boolean
-  swatches: Swatch[]
   createSpool: (spool: SpoolInput) => Promise<SpoolMatch>
   onSpoolMatch: (spool: SpoolMatch) => void
 }) {
@@ -458,7 +500,7 @@ function SpoolToCreate({
         onOpenChange={setOpen}
         title="Nouvelle bobine"
         fields={fields}
-        swatches={swatches}
+        swatches={spoolPalette}
         color={color}
         onColorChange={setColor}
         note={spoolNote}
@@ -481,22 +523,164 @@ function SpoolDot({ color, className }: { color: string; className?: string }) {
   )
 }
 
-// The quote form, on fixtures until story 15, except the designation: the part
-// name read in the G-code.
+type Texts = {
+  subject: string
+  name: string
+  realMarginPercent: string
+  quantity: string
+}
+type Errors = Partial<Record<keyof NewQuoteFields, string>>
+
+const quantityMessage = "La quantité va de 1 à 999, en nombre entier."
+const marginMessage = "La marge réelle va de 0 à 95 %."
+
+// Reads the typed texts: a quantity or a margin that is not a whole number is
+// refused here; the quote is then checked against the schema shared with the
+// server. A client, spool or printer not chosen is sent as 0, which it refuses.
+function readForm(
+  texts: Texts,
+  picked: {
+    clientId: number | null
+    slicedFileId: number
+    spoolId: number | null
+    printerId: number | null
+  }
+) {
+  const errors: Errors = {}
+  const read = (
+    name: keyof NewQuoteFields,
+    value: number | undefined,
+    message: string
+  ) => {
+    if (value === undefined) errors[name] = message
+    return value ?? 0
+  }
+  const result = checkNewQuote({
+    clientId: picked.clientId ?? 0,
+    subject: texts.subject.trim(),
+    slicedFileId: picked.slicedFileId,
+    spoolId: picked.spoolId ?? 0,
+    printerId: picked.printerId ?? 0,
+    name: texts.name.trim(),
+    quantity: read(
+      "quantity",
+      parseWholeNumber(texts.quantity, "pièces"),
+      quantityMessage
+    ),
+    realMarginPercent: read(
+      "realMarginPercent",
+      parsePercent(texts.realMarginPercent),
+      marginMessage
+    )
+  })
+  if (result.ok && Object.keys(errors).length === 0) return result
+  return {
+    ok: false as const,
+    errors: { ...(result.ok ? {} : result.errors), ...errors }
+  }
+}
+
+const newClient = "new"
+
+// The quote form of a one-off part: its client (or a new one), its subject and
+// designation filled with the part name, its real margin and quantity. The
+// spool and printer are those of the sliced file.
 function QuoteForm({
-  form,
+  clients,
+  slicedFileId,
   partName,
-  draftQuoteNumber
+  spoolId,
+  printerId,
+  createQuote,
+  addClient
 }: {
-  form: NewQuoteForm
+  clients: ClientRow[]
+  slicedFileId: number
   partName: string
-  draftQuoteNumber: string
+  spoolId: number | null
+  printerId: number | null
+  createQuote: CreateQuote
+  addClient: AddClient
 }) {
-  const [kind, setKind] = useState<"product" | "oneOffPart">("oneOffPart")
-  const kinds = [
-    ["product", labels.quoteKind.product],
-    ["oneOffPart", labels.quoteKind.oneOffPart]
-  ] as const
+  const router = useRouter()
+  const [clientId, setClientId] = useState<number | null>(null)
+  const [clientFormOpen, setClientFormOpen] = useState(false)
+  // A new key at each opening starts the client form empty.
+  const [clientFormKey, setClientFormKey] = useState(0)
+  const [texts, setTexts] = useState<Texts>({
+    subject: partName,
+    name: partName,
+    realMarginPercent: "",
+    quantity: "1"
+  })
+  const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
+  const clientItems = [
+    ...clients.map((client) => ({
+      value: String(client.id),
+      label: client.name
+    })),
+    { value: newClient, label: "Nouveau client…" }
+  ]
+
+  async function submit() {
+    const result = readForm(texts, {
+      clientId,
+      slicedFileId,
+      spoolId,
+      printerId
+    })
+    if (!result.ok) {
+      setErrors(result.errors)
+      return
+    }
+    setErrors({})
+    setSaving(true)
+    try {
+      const number = await createQuote(result.value)
+      toast.success("Devis calculé.")
+      await router.navigate({ to: "/quotes/$number", params: { number } })
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const textField = (
+    id: string,
+    name: keyof Texts,
+    label: string,
+    className: string,
+    options: {
+      maxLength?: number
+      placeholder?: string
+      numeric?: boolean
+    } = {}
+  ) => (
+    <div className={className}>
+      <Label htmlFor={id} className={fieldLabel}>
+        {label}
+      </Label>
+      <Input
+        id={id}
+        value={texts[name]}
+        maxLength={options.maxLength}
+        placeholder={options.placeholder}
+        className={options.numeric ? "tabular-nums" : undefined}
+        aria-invalid={errors[name] ? true : undefined}
+        aria-describedby={errors[name] ? `${id}-error` : undefined}
+        onChange={(event) => setTexts({ ...texts, [name]: event.target.value })}
+      />
+      <FieldError
+        id={`${id}-error`}
+        error={errors[name]}
+        className="col-span-full"
+      />
+    </div>
+  )
+  // The choices made in the sliced file's summary.
+  const choiceErrors = [errors.spoolId, errors.printerId, errors.slicedFileId]
 
   return (
     <div className={cn(panel, "flex min-w-0 flex-col gap-2.5 p-4")}>
@@ -504,115 +688,101 @@ function QuoteForm({
         <Label htmlFor="n-client" className={fieldLabel}>
           Client
         </Label>
-        <FixtureSelect
-          id="n-client"
-          defaultValue={form.client}
-          options={form.clients}
+        <Select
+          items={clientItems}
+          value={clientId === null ? null : String(clientId)}
+          onValueChange={(value) => {
+            if (value === newClient) {
+              setClientFormKey((key) => key + 1)
+              setClientFormOpen(true)
+            } else setClientId(Number(value))
+          }}
+        >
+          <SelectTrigger
+            id="n-client"
+            className="w-full min-w-0"
+            aria-invalid={errors.clientId ? true : undefined}
+          >
+            <SelectValue placeholder="Choisir" />
+          </SelectTrigger>
+          <SelectContent>
+            {clientItems.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FieldError
+          id="n-client-error"
+          error={errors.clientId}
+          className="col-start-2"
         />
       </div>
+      {textField("n-title", "subject", "Objet", stackedField, {
+        maxLength: 80
+      })}
       <div className={stackedField}>
-        <Label htmlFor="n-title" className={fieldLabel}>
-          Objet
-        </Label>
-        <Input id="n-title" defaultValue={form.subject} maxLength={80} />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm text-muted-foreground">Cette pièce est</span>
-        <div className="flex flex-wrap gap-1.5">
-          {kinds.map(([value, label]) => (
-            <Button
-              key={value}
-              variant={kind === value ? "default" : "outline"}
-              aria-pressed={kind === value}
-              onClick={() => setKind(value)}
-              className={cn(
-                "h-9 px-3.5 font-semibold",
-                kind !== value && "bg-card"
-              )}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-      </div>
-      {kind === "product" ? (
-        <div className={stackedField}>
-          <Label htmlFor="n-prod" className={fieldLabel}>
-            Produit
-          </Label>
-          <FixtureSelect
-            id="n-prod"
-            defaultValue={form.product}
-            options={form.products}
-          />
-        </div>
-      ) : (
-        <>
-          <div className={stackedField}>
-            <Label htmlFor="n-name" className={fieldLabel}>
-              Désignation
-            </Label>
-            <Input id="n-name" defaultValue={partName} maxLength={80} />
-            <span className="text-xs text-muted-foreground">
-              Repris du nom du fichier STL, à corriger au besoin.
-            </span>
-          </div>
-          <div className={field}>
-            <Label htmlFor="n-margin" className={fieldLabel}>
-              Marge réelle
-            </Label>
-            <Input
-              id="n-margin"
-              defaultValue={form.realMargin}
-              className="tabular-nums"
-            />
-          </div>
-        </>
-      )}
-      <div className={field}>
-        <Label htmlFor="n-qty" className={fieldLabel}>
-          Quantité
+        <Label htmlFor="n-name" className={fieldLabel}>
+          Désignation
         </Label>
         <Input
-          id="n-qty"
-          defaultValue={form.quantity}
-          className="tabular-nums"
+          id="n-name"
+          value={texts.name}
+          maxLength={80}
+          aria-invalid={errors.name ? true : undefined}
+          onChange={(event) => setTexts({ ...texts, name: event.target.value })}
         />
+        <span className="text-xs text-muted-foreground">
+          Repris du nom du fichier STL, à corriger au besoin.
+        </span>
+        <FieldError id="n-name-error" error={errors.name} />
       </div>
-      <Link
-        to="/quotes/$number"
-        params={{ number: draftQuoteNumber }}
-        className={buttonVariants({
-          className: "h-9 w-full px-3.5 font-semibold"
-        })}
+      {textField("n-margin", "realMarginPercent", "Marge réelle", field, {
+        placeholder: "55 %",
+        numeric: true
+      })}
+      {textField("n-qty", "quantity", "Quantité", field, { numeric: true })}
+      {choiceErrors.map((error) =>
+        error ? (
+          <p key={error} className="text-[13px] text-destructive">
+            {error}
+          </p>
+        ) : null
+      )}
+      <Button
+        className="h-9 w-full px-3.5 font-semibold"
+        disabled={saving}
+        onClick={() => void submit()}
       >
-        Calculer le devis
-      </Link>
+        {saving ? "Calcul du devis…" : "Calculer le devis"}
+      </Button>
+      <ClientFormDialog
+        key={clientFormKey}
+        open={clientFormOpen}
+        onOpenChange={setClientFormOpen}
+        title="Nouveau client"
+        save={async (input) => setClientId(await addClient(input))}
+        done="Client ajouté."
+      />
     </div>
   )
 }
 
-function FixtureSelect({
+// The message of a refused field, under it.
+function FieldError({
   id,
-  defaultValue,
-  options
+  error,
+  className
 }: {
   id: string
-  defaultValue: string
-  options: string[]
+  error: string | undefined
+  className?: string
 }) {
+  if (!error) return null
   return (
-    <Select defaultValue={defaultValue}>
-      <SelectTrigger id={id} className="w-full min-w-0">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option} value={option}>
-            {option}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <p id={id} className={cn("text-[13px] text-destructive", className)}>
+      {error}
+    </p>
   )
 }

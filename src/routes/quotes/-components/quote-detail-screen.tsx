@@ -1,36 +1,40 @@
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
-import { Layers, TriangleAlert } from "lucide-react"
+import { Layers } from "lucide-react"
 import { useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger
-} from "@/components/ui/popover"
+  formatBusinessDays,
+  formatCents,
+  formatDay,
+  formatDays,
+  formatGrams,
+  formatMinutes,
+  formatPercent,
+  formatPlates,
+  formatRate,
+  formatShortDay
+} from "@/lib/format"
 import { labels } from "@/lib/labels"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   EmailDialog,
-  PdfDialog,
-  PrintDialog
+  PdfDialog
 } from "@/routes/quotes/-components/quote-detail-dialogs"
-import type {
-  QuoteDetail,
-  QuoteStatus
-} from "@/routes/quotes/-components/quote-detail.fixtures"
 import {
   FieldInput,
   OptionSelect,
   QuoteField
 } from "@/routes/quotes/-components/quote-field"
 import { QuoteLinePanel } from "@/routes/quotes/-components/quote-line-panel"
+import type { QuoteView } from "@/services/quotes.service"
 
 // Label above its control, across the whole width.
 const stacked = "grid-cols-1 gap-1"
 
-type DialogName = "email" | "pdf" | "print"
+type DialogName = "email" | "pdf"
 
 type Action = {
   label: string
@@ -38,7 +42,8 @@ type Action = {
   dialog?: DialogName
 }
 
-const actionsByStatus: Record<QuoteStatus, Action[]> = {
+// The actions of each status; recording a print comes with story 31.
+const actionsByStatus: Record<QuoteView["status"], Action[]> = {
   draft: [
     { label: "Envoyer au client", variant: "default", dialog: "email" },
     { label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }
@@ -50,24 +55,37 @@ const actionsByStatus: Record<QuoteStatus, Action[]> = {
     { label: "Renvoyer par email", variant: "ghost", dialog: "email" }
   ],
   accepted: [
-    {
-      label: "Enregistrer une impression",
-      variant: "default",
-      dialog: "print"
-    },
+    { label: "Enregistrer une impression", variant: "default" },
     { label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }
   ],
   declined: [{ label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }],
   cancelled: [{ label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }]
 }
 
-export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
+// A figure, or a dash when there is none (no total, no time spent).
+const orDash = (value: string | null) => value ?? "—"
+
+export function QuoteDetailScreen({ quote }: { quote: QuoteView }) {
+  const currency = useCurrency()
+  const money = (cents: number) => formatCents(cents, currency)
   const [selected, setSelected] = useState(0)
   const [dialog, setDialog] = useState<DialogName | null>(null)
   const line = quote.lines[selected] ?? quote.lines[0]
   const status = labels.status[quote.status]
   const close = () => setDialog(null)
   const primaryAction = actionsByStatus[quote.status][0]
+  const realMargin = orDash(
+    quote.realMarginPercent === null
+      ? null
+      : formatPercent(quote.realMarginPercent)
+  )
+  // The deposit asked, under the total (rush surcharge and discount: story 18).
+  const summaryLines = [
+    {
+      label: `Acompte de ${formatPercent(quote.depositPercent)}`,
+      value: money(quote.depositCents)
+    }
+  ]
 
   return (
     <>
@@ -90,31 +108,11 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
           <Badge variant={status.variant}>{status.label}</Badge>
         </div>
         <p className="text-muted-foreground">
-          {quote.clientName}, {quote.subject}. Émis le {quote.issuedOn}, valable
-          jusqu’au {quote.validUntil}.
+          {quote.clientName}, {quote.subject}. Émis le{" "}
+          {formatShortDay(quote.issuedOn)}, valable jusqu’au{" "}
+          {formatDay(quote.validUntil)}.
         </p>
       </header>
-
-      {quote.settingsChanged && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-status-draft bg-status-draft/10 px-3 py-2.5">
-          <span className="font-semibold">
-            Réglages modifiés depuis le calcul de ce brouillon.
-          </span>
-          <Button variant="outline" size="lg" className="bg-card">
-            Recalculer
-          </Button>
-        </div>
-      )}
-      {quote.cancelNote && (
-        <p className="rounded-lg border border-dashed border-status-cancelled px-3 py-2.5 font-semibold text-muted-foreground">
-          {quote.cancelNote}
-        </p>
-      )}
-      {quote.stockWarning && (
-        <p className="rounded-lg border border-status-declined bg-status-declined/10 px-3 py-2.5 text-[15px] font-semibold text-status-declined">
-          {quote.stockWarning}
-        </p>
-      )}
 
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_290px] lg:grid-cols-[minmax(220px,300px)_minmax(260px,1fr)_minmax(220px,290px)]">
         <section className="flex min-w-0 flex-col gap-2.5 md:col-span-full lg:col-span-1">
@@ -137,7 +135,7 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
           <h2 className="font-heading text-base font-bold">Pièces</h2>
           {quote.lines.map((piece, index) => (
             <Button
-              key={piece.name}
+              key={piece.id}
               variant="outline"
               aria-pressed={index === selected}
               onClick={() => setSelected(index)}
@@ -158,17 +156,20 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
                   {piece.quantity} × {piece.name}
                 </span>
                 <span className="text-[13px] text-muted-foreground">
-                  {piece.origin}
+                  Pièce ponctuelle
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
-                  Marge réelle {piece.realMargin}
+                  Marge réelle {formatPercent(piece.realMarginPercent)}
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
-                  {piece.spool},{" "}
-                  <span className="whitespace-nowrap">{piece.grams}</span>
+                  {piece.spoolName},{" "}
+                  <span className="whitespace-nowrap">
+                    {formatGrams(piece.filamentGrams)}
+                  </span>
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
-                  {piece.printer}, {piece.plates}
+                  {piece.printerModel},{" "}
+                  {formatPlates(piece.plates, piece.plateMinutes)}
                 </span>
               </span>
             </Button>
@@ -190,44 +191,47 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
             <QuoteField id="q-urg" label="Urgence">
               <FieldInput
                 id="q-urg"
-                defaultValue={quote.adjustments.rushSurcharge}
+                defaultValue={formatPercent(quote.rushSurchargePercent)}
               />
             </QuoteField>
             <QuoteField id="q-rem" label="Remise sur le total">
               <FieldInput
                 id="q-rem"
-                defaultValue={quote.adjustments.discount}
+                defaultValue={formatPercent(quote.discountPercent)}
               />
             </QuoteField>
             <QuoteField id="q-dep" label="Acompte demandé">
-              <FieldInput id="q-dep" defaultValue={quote.adjustments.deposit} />
+              <FieldInput
+                id="q-dep"
+                defaultValue={formatPercent(quote.depositPercent)}
+              />
             </QuoteField>
             <QuoteField id="q-valid" label="Validité">
               <FieldInput
                 id="q-valid"
-                defaultValue={quote.adjustments.validity}
+                defaultValue={formatDays(quote.validityDays)}
               />
             </QuoteField>
             <QuoteField id="q-delay" label="Délai de réalisation">
               <FieldInput
                 id="q-delay"
-                defaultValue={quote.adjustments.leadTime}
+                defaultValue={formatBusinessDays(quote.leadTimeBusinessDays)}
               />
             </QuoteField>
           </div>
         </section>
 
-        {line && <QuoteLinePanel key={selected} line={line} />}
+        {line && <QuoteLinePanel key={line.id} line={line} />}
 
         <aside className="order-last flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 md:order-none lg:sticky lg:top-0">
           <div>
             <p className="text-[13px] text-muted-foreground">Total HT</p>
             <p className="font-heading text-4xl leading-[1.1] font-bold whitespace-nowrap tabular-nums">
-              {quote.total}
+              {money(quote.totalCents)}
             </p>
           </div>
           <dl className="flex flex-col text-sm">
-            {quote.summaryLines.map((figure) => (
+            {summaryLines.map((figure) => (
               <div
                 key={figure.label}
                 className="flex justify-between gap-2 border-b border-border py-1.5"
@@ -242,14 +246,21 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
           <div className="flex flex-col gap-0.5 px-3.5 py-3 pei-plate corner-cut">
             <span className="text-[13px] font-semibold">Bénéfice net</span>
             <span className="font-heading text-[26px] font-bold whitespace-nowrap tabular-nums">
-              {quote.netProfit}
+              {money(quote.netProfitCents)}
             </span>
             <dl className="mt-1.5 mb-3.25 flex flex-col text-[13px]">
               {[
-                ["Coût de revient", quote.costPrice],
-                ["Marge réelle", quote.realMargin],
-                ["Gain horaire", quote.hourlyEarnings],
-                ["Temps passé", quote.timeSpent]
+                ["Coût de revient", money(quote.costPriceCents)],
+                ["Marge réelle", realMargin],
+                [
+                  "Gain horaire",
+                  orDash(
+                    quote.hourlyEarningsCents === null
+                      ? null
+                      : formatRate(quote.hourlyEarningsCents, currency)
+                  )
+                ],
+                ["Temps passé", formatMinutes(quote.timeSpentMinutes)]
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -270,28 +281,6 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
               onOpen={setDialog}
             />
           ))}
-          {quote.prints.length > 0 && (
-            <div className="flex flex-col gap-1 text-[13px]">
-              <span className="text-muted-foreground">
-                Impressions enregistrées
-              </span>
-              {quote.prints.map((print) => (
-                <span
-                  key={print}
-                  className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5"
-                >
-                  <span className="min-w-0">{print}</span>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="text-[13px] text-destructive underline"
-                  >
-                    Supprimer
-                  </Button>
-                </span>
-              ))}
-            </div>
-          )}
         </aside>
       </div>
 
@@ -304,31 +293,15 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
             <div className="flex min-w-0 flex-col">
               <span className="text-xs text-muted-foreground">Total HT</span>
               <span className="font-heading text-[22px] leading-[1.1] font-bold whitespace-nowrap tabular-nums">
-                {quote.total}
+                {money(quote.totalCents)}
               </span>
             </div>
             <div className="flex flex-col px-2.5 py-1.5 pei-plate [--cut-size:8px] corner-cut">
               <span className="text-[11px] font-semibold">Bénéfice net</span>
               <span className="font-heading text-[15px] font-bold whitespace-nowrap tabular-nums">
-                {quote.netProfit} · {quote.realMargin}
+                {money(quote.netProfitCents)} · {realMargin}
               </span>
             </div>
-            {quote.issues && (
-              <Popover>
-                <PopoverTrigger
-                  openOnHover
-                  aria-label={quote.issues}
-                  className="inline-flex cursor-help text-status-declined"
-                >
-                  <TriangleAlert
-                    aria-hidden
-                    className="size-5"
-                    strokeWidth={2.2}
-                  />
-                </PopoverTrigger>
-                <PopoverContent>{quote.issues}</PopoverContent>
-              </Popover>
-            )}
           </div>
           <div className="flex min-w-0 justify-center">
             <ActionButton
@@ -342,7 +315,6 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
 
       <EmailDialog quote={quote} open={dialog === "email"} onClose={close} />
       <PdfDialog quote={quote} open={dialog === "pdf"} onClose={close} />
-      <PrintDialog quote={quote} open={dialog === "print"} onClose={close} />
     </>
   )
 }

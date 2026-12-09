@@ -14,6 +14,31 @@ export const labels = {
     product: "Un produit du catalogue",
     oneOffPart: "Une pièce ponctuelle"
   },
+  // The labor steps of a line, in their order.
+  laborStep: {
+    design: "Design et réparation",
+    slicer: "Préparation dans le slicer",
+    launch: "Lancement",
+    removal: "Retrait et supports",
+    finishing: "Finition",
+    quality: "Contrôle qualité"
+  },
+  // How often a labor step counts.
+  laborUnit: {
+    batch: "Une fois par lot",
+    plate: "À chaque plateau",
+    piece: "À chaque pièce"
+  },
+  // The items of a line's cost price, in their order.
+  costItem: {
+    filament: "Filament",
+    electricity: "Électricité",
+    machineWear: "Usure machine",
+    consumables: "Consommables",
+    fixedCosts: "Frais fixes",
+    labor: "Main-d’œuvre",
+    otherCosts: "Autres coûts"
+  },
   // Outcome of a print, chosen in the print dialog.
   printOutcome: { succeeded: "Réussie", failed: "Ratée" },
   // Business error tags, translated for the user.

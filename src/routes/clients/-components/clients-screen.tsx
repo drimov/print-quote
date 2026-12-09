@@ -4,12 +4,12 @@ import { toast } from "sonner"
 
 import { formatCents } from "@/lib/format"
 import { unexpectedError } from "@/lib/messages"
+import { ClientFormDialog } from "@/routes/-components/client-form-dialog"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   EmptyPanel,
   ListPageHeader
 } from "@/routes/-components/list-page-header"
-import { ClientFormDialog } from "@/routes/clients/-components/client-form-dialog"
 import type {
   ArchivedClientRow,
   ClientRow,

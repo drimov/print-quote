@@ -35,4 +35,29 @@ describe("labels", () => {
   it("has a single success label shared by badge and toast", () => {
     expect(labels.success).toBe("Succès")
   })
+
+  it("names each labor step, its unit and each item of a cost price", () => {
+    expect(Object.values(labels.laborStep)).toEqual([
+      "Design et réparation",
+      "Préparation dans le slicer",
+      "Lancement",
+      "Retrait et supports",
+      "Finition",
+      "Contrôle qualité"
+    ])
+    expect(labels.laborUnit).toEqual({
+      batch: "Une fois par lot",
+      plate: "À chaque plateau",
+      piece: "À chaque pièce"
+    })
+    expect(Object.values(labels.costItem)).toEqual([
+      "Filament",
+      "Électricité",
+      "Usure machine",
+      "Consommables",
+      "Frais fixes",
+      "Main-d’œuvre",
+      "Autres coûts"
+    ])
+  })
 })

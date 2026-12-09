@@ -1,327 +1,304 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vite-plus/test"
+import { Effect } from "effect"
+import { TestClock } from "effect/testing"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
+import {
+  electricityExample,
+  fixedCostsExample,
+  laborRatesExample,
+  quoteDefaultsExample
+} from "@/data/__tests__/settings-fixtures"
+import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
+import { resetPrintersFake } from "@/data/printers.repository.fake"
+import { resetQuotesFake } from "@/data/quotes.repository.fake"
+import { resetSettingsFake } from "@/data/settings.repository.fake"
+import {
+  addSlicedFile,
+  resetSlicedFilesFake
+} from "@/data/sliced-file.repository.fake"
+import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
-import { quoteDetails } from "@/routes/quotes/-components/quote-detail.fixtures"
+import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+import {
+  createQuote,
+  getQuote,
+  type QuoteView
+} from "@/services/quotes.service"
 
-function quote(quoteNumber: string) {
-  const found = quoteDetails[quoteNumber]
-  if (!found) throw new Error(`Missing fixture ${quoteNumber}`)
-  return found
+vi.mock(
+  "@/data/quotes.repository",
+  () => import("@/data/quotes.repository.fake")
+)
+vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
+vi.mock(
+  "@/data/printers.repository",
+  () => import("@/data/printers.repository.fake")
+)
+vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
+vi.mock(
+  "@/data/sliced-file.repository",
+  () => import("@/data/sliced-file.repository.fake")
+)
+vi.mock(
+  "@/data/clients.repository",
+  () => import("@/data/clients.repository.fake")
+)
+
+import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+
+// 10 pieces of 20 g, 4 copies on a plate of 2 h: 3 plates, 200 g at 25 € the
+// kg, on a printer at 0,26 €/h, with the settings of the prototype.
+async function calculatedQuote(): Promise<QuoteView> {
+  resetQuotesFake()
+  resetSettingsFake({
+    ...laborRatesExample,
+    ...electricityExample,
+    kwhPriceTenThousandths: 2000,
+    ...fixedCostsExample,
+    ...quoteDefaultsExample,
+    currency: "EUR",
+    timeZone: "Europe/Paris"
+  })
+  resetPrintersFake(
+    [
+      {
+        model: "Voron 2.4 350",
+        purchasePriceCents: 160000,
+        upgradesCents: 0,
+        resaleValueCents: 0,
+        lifetimeMinutes: 8000 * 60,
+        powerWatts: 200,
+        preheatMinutes: 0
+      }
+    ],
+    [
+      {
+        printerId: 1,
+        name: "Buse",
+        priceCents: 3000,
+        lifetimeMinutes: 500 * 60,
+        usedMinutes: 0
+      }
+    ]
+  )
+  resetSpoolsFake([
+    {
+      id: 1,
+      material: "PETG",
+      brand: "Prusament",
+      colorName: "orange",
+      color: "#f2701d",
+      netWeightGrams: 1000,
+      purchasePriceCents: 2500,
+      alertThresholdGrams: 150,
+      densityThousandths: null,
+      archivedAt: null
+    }
+  ])
+  resetSlicedFilesFake()
+  resetClientsFake()
+  const clientId = await run(
+    addClient({
+      company: "Garage Moreau",
+      contactLastName: null,
+      contactFirstName: null,
+      email: "contact@garage-moreau.fr",
+      address: "3 place Carnot, 69002 Lyon"
+    })
+  )
+  const file = await run(
+    addSlicedFile({
+      ...sampleValues,
+      copies: 4,
+      filamentHundredthsGrams: 8000,
+      printSeconds: 7200
+    })
+  )
+  const number = await run(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-09T09:00:00Z"))
+      return yield* createQuote({
+        clientId,
+        subject: "Supports de téléphone",
+        slicedFileId: file.id,
+        spoolId: 1,
+        printerId: 1,
+        name: "phone-stand",
+        quantity: 10,
+        realMarginPercent: 50
+      })
+    }).pipe(Effect.provide(TestClock.layer()))
+  )
+  const quote = await run(getQuote(number))
+  if (!quote) throw new Error("The quote was not created")
+  return quote
 }
+
+let quote: QuoteView
+beforeEach(async () => {
+  quote = await calculatedQuote()
+})
+afterEach(cleanup)
 
 // The summary column; the bar below `lg` repeats its main action.
 const summary = () => within(screen.getByRole("complementary"))
 
-afterEach(cleanup)
+const costRow = (label: string) =>
+  screen.getByText(label, { selector: "td" }).closest("tr")?.textContent
 
 describe("QuoteDetailScreen", () => {
-  it("gives a one-off piece the default minutes of the settings", () => {
-    // Defaults: 3 min removal, 5 min finishing, 2 min inspection, per piece.
-    const perPiece = {
-      "Retrait et supports": 3,
-      Finition: 5,
-      "Contrôle qualité": 2
-    }
-    let checked = 0
-    for (const detail of Object.values(quoteDetails)) {
-      for (const line of detail.lines) {
-        if (line.origin !== "Pièce ponctuelle") continue
-        const group = line.laborGroups.find((g) => g.title === "À chaque pièce")
-        for (const step of group?.steps ?? []) {
-          const each = perPiece[step.label as keyof typeof perPiece]
-          expect(
-            step.minutes,
-            `${detail.quoteNumber} ${line.name} ${step.label}`
-          ).toBe(`${each * Number(line.quantity)} min`)
-          checked++
-        }
-      }
-    }
-    expect(checked).toBeGreaterThan(0)
-  })
-
-  it("shows an accepted quote with its pieces, cost breakdown and summary", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261202-01")} />)
+  it("opens a calculated quote as a draft, with its client, subject and dates", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote} />)
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "D-20261202-01" })
+      screen.getByRole("heading", { level: 1, name: "D-20261209-01" })
     ).toBeTruthy()
-    expect(screen.getByText("Accepté")).toBeTruthy()
-    expect(
-      screen.getByText(
-        "Boutique Tactical Lyon, Gearbox MP7 et silencieux. Émis le 2 déc., valable jusqu’au 1 janv. 2027."
-      )
-    ).toBeTruthy()
-    expect(screen.getByRole("button", { name: /4 × Gearbox MP7/ })).toBeTruthy()
-    expect(screen.getByRole("button", { name: /10 × Silencieux/ })).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Ajouter une pièce" })).toBeTruthy()
-    expect(screen.getByText("Ajustements du devis")).toBeTruthy()
-    expect(
-      screen.getByRole("combobox", { name: "Client" }).textContent
-    ).toContain("Boutique Tactical Lyon")
-    expect(
-      (screen.getByRole("textbox", { name: "Objet" }) as HTMLInputElement).value
-    ).toBe("Gearbox MP7 et silencieux")
-    expect(
-      screen.getByText("Ajustements du devis").parentElement?.textContent
-    ).not.toContain("Objet")
-
-    const column = summary()
-    expect(column.getByText("1 410,23 €")).toBeTruthy()
-    expect(screen.getByText("Acompte de 30 %")).toBeTruthy()
-    expect(screen.queryByText("Sous-total des pièces")).toBeNull()
-    expect(column.getByText("1 156,06 €")).toBeTruthy()
-    expect(screen.getByText("26,43 €/h")).toBeTruthy()
-    expect(screen.getByText("43 h 44")).toBeTruthy()
-
-    expect(screen.getByText("1 156,28 €")).toBeTruthy()
-    expect(screen.getByText("289,07 €")).toBeTruthy()
-    expect(screen.getByText("Usure machine")).toBeTruthy()
-    expect(screen.getByText("127,19 €")).toBeTruthy()
-
-    expect(
-      column.getByRole("button", { name: "Enregistrer une impression" })
-    ).toBeTruthy()
-    expect(column.getByRole("button", { name: "Aperçu du PDF" })).toBeTruthy()
-    expect(
-      screen.getByText("3 déc. : Gearbox MP7, 95 g d’ASA, réussie")
-    ).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Supprimer" })).toBeTruthy()
-  })
-
-  it("shows the piece picked in the list", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261202-01")} />)
-
-    const second = screen.getByRole("button", { name: /10 × Silencieux/ })
-    fireEvent.click(second)
-
-    expect(second.getAttribute("aria-pressed")).toBe("true")
-    expect(
-      screen.getByRole("heading", { level: 2, name: "10 × Silencieux" })
-    ).toBeTruthy()
-    expect(screen.getByText("253,95 €")).toBeTruthy()
-    expect(screen.getByText("82,50 €")).toBeTruthy()
-  })
-
-  it("offers to recalculate a draft and opens the email to send it", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261208-01")} />)
-
     expect(screen.getByText("Brouillon")).toBeTruthy()
     expect(
-      screen.getByText("Réglages modifiés depuis le calcul de ce brouillon.")
-    ).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Recalculer" })).toBeTruthy()
-
-    fireEvent.click(
-      summary().getByRole("button", {
-        name: "Envoyer au client"
-      })
-    )
-    const dialog = await screen.findByRole("dialog")
-    expect(
-      within(dialog).getByText("Envoyer le devis D-20261208-01")
-    ).toBeTruthy()
-    expect(
-      within(dialog).getByDisplayValue("thomas.rey@exemple.fr")
-    ).toBeTruthy()
-    expect(
-      within(dialog).getByDisplayValue(
-        "Devis D-20261208-01 : Canon court, pièce unique"
-      )
-    ).toBeTruthy()
-    expect(within(dialog).getByText("D-20261208-01.pdf joint")).toBeTruthy()
-  })
-
-  it("warns about missing stock on a sent quote and lists its actions", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261201-01")} />)
-
-    expect(screen.getByText("Envoyé")).toBeTruthy()
-    expect(
       screen.getByText(
-        "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en bobine.",
-        { selector: "p" }
+        "Garage Moreau, Supports de téléphone. Émis le 9 déc., valable jusqu’au 7 févr. 2027."
       )
     ).toBeTruthy()
-    for (const name of [
-      "Marquer accepté",
-      "Marquer refusé",
-      "Modifier",
-      "Renvoyer par email"
-    ]) {
-      expect(summary().getByRole("button", { name })).toBeTruthy()
-    }
-    expect(screen.queryByText("Recalculer")).toBeNull()
-  })
-
-  it("shows the subtotal and the rush surcharge only on a rushed quote", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261110-01")} />)
-
-    expect(screen.getByText("Sous-total des pièces")).toBeTruthy()
-    expect(screen.getByText("+ 20 %, soit 8,53 €")).toBeTruthy()
-  })
-
-  it("explains why a quote was cancelled", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261126-01")} />)
-
-    expect(screen.getByText("Annulé")).toBeTruthy()
     expect(
-      screen.getByText("Annulé le 1 déc. : remplacé par D-20261201-01.")
-    ).toBeTruthy()
+      screen.getByRole("combobox", { name: "Client" }).textContent
+    ).toContain("Garage Moreau")
     expect(
-      summary().getByRole("button", { name: "Aperçu du PDF" })
-    ).toBeTruthy()
+      (screen.getByRole("textbox", { name: "Objet" }) as HTMLInputElement).value
+    ).toBe("Supports de téléphone")
   })
 
-  it("shows a declined quote with only the PDF preview", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261114-01")} />)
+  it("lists the piece with its spool, the filament counted and its plates", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote} />)
 
-    expect(screen.getByText("Refusé")).toBeTruthy()
-    expect(
-      summary().getByRole("button", { name: "Aperçu du PDF" })
-    ).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Marquer accepté" })).toBeNull()
+    const piece = screen.getByRole("button", { name: /10 × phone-stand/ })
+    expect(piece.textContent).toContain("Pièce ponctuelle")
+    expect(piece.textContent).toContain("Marge réelle 50 %")
+    expect(piece.textContent).toContain("PETG Prusament orange, 200 g")
+    expect(piece.textContent).toContain("Voron 2.4 350, 3 plateaux de 2 h")
+    expect(screen.getByRole("link", { name: "Ajouter une pièce" })).toBeTruthy()
   })
 
-  it("previews the PDF without costs or margin", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261202-01")} />)
+  it("details the cost price of the piece, item by item, and its sale price", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote} />)
 
-    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
-    const dialog = await screen.findByRole("dialog")
-    expect(within(dialog).getByText("Devis D-20261202-01")).toBeTruthy()
-    expect(
-      within(dialog).getByText("14 rue Paul-Bert, 69003 Lyon")
-    ).toBeTruthy()
-    expect(within(dialog).getByText("987,16 €")).toBeTruthy()
-    expect(within(dialog).queryByText(/Coût de revient/)).toBeNull()
-    expect(within(dialog).queryByText(/Marge réelle/)).toBeNull()
-  })
-
-  it("records a print with a success or failure toggle", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261202-01")} />)
-
-    fireEvent.click(
-      summary().getByRole("button", { name: "Enregistrer une impression" })
-    )
-    const dialog = await screen.findByRole("dialog")
-    expect(within(dialog).getByDisplayValue("95 g")).toBeTruthy()
-    const success = within(dialog).getByRole("button", { name: "Réussie" })
-    const failure = within(dialog).getByRole("button", { name: "Ratée" })
-    expect(success.getAttribute("aria-pressed")).toBe("true")
-
-    fireEvent.click(failure)
-    expect(failure.getAttribute("aria-pressed")).toBe("true")
-    expect(success.getAttribute("aria-pressed")).toBe("false")
-  })
-  it("asks only the amount of other costs", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261202-01")} />)
-
+    expect(costRow("Filament")).toBe("Filament5,00 €")
+    expect(costRow("Électricité")).toBe("Électricité0,24 €")
+    // 6 h × (0,20 € of depreciation + 0,06 € of wear).
+    expect(costRow("Usure machine")).toBe("Usure machine1,56 €")
+    expect(costRow("Consommables")).toBe("Consommables0,60 €")
+    expect(costRow("Frais fixes")).toBe("Frais fixes8,40 €")
+    expect(costRow("Main-d’œuvre")).toBe("Main-d’œuvre72,50 €")
+    expect(costRow("Autres coûts")).toBe("Autres coûts0,00 €")
+    expect(costRow("Coût de revient")).toBe("Coût de revient88,30 €")
+    expect(screen.queryByText("Échecs")).toBeNull()
+    expect(screen.getByText("176,60 €", { selector: "dd" })).toBeTruthy()
+    expect(screen.getByText("17,66 €")).toBeTruthy()
     expect(
       (screen.getByLabelText("Autres coûts") as HTMLInputElement).value
     ).toBe("0,00 €")
-    expect(screen.queryByLabelText("Libellé des autres coûts")).toBeNull()
   })
 
-  it("lists the labor steps read-only, grouped by when they occur", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261201-01")} />)
+  it("prefills the labor minutes of the one-off part, by unit, with their amount", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote} />)
 
     const labor = within(
       screen.getByRole("region", { name: "Main-d’œuvre, par étape" })
     )
-    expect(labor.queryByRole("textbox")).toBeNull()
     expect(
       labor.getAllByRole("heading", { level: 4 }).map((h) => h.textContent)
     ).toEqual(["Une fois par lot", "À chaque plateau", "À chaque pièce"])
-    expect(labor.getByText("Finition")).toBeTruthy()
-    expect(labor.queryByText(/\(par /)).toBeNull()
-    expect(labor.getByText("3 h 20 à 30 €/h")).toBeTruthy()
-    expect(labor.getByText("40 min à 60 €/h")).toBeTruthy()
+    const minutes = (label: string) =>
+      (labor.getByLabelText(label) as HTMLInputElement).value
+    expect(minutes("Design et réparation")).toBe("0 min")
+    expect(minutes("Préparation dans le slicer")).toBe("10 min")
+    expect(minutes("Lancement")).toBe("5 min")
+    expect(minutes("Retrait et supports")).toBe("3 min")
+    expect(minutes("Finition")).toBe("5 min")
+    expect(minutes("Contrôle qualité")).toBe("2 min")
+    // 5 min on each of the 3 plates, 5 min on each of the 10 pieces.
+    expect(labor.getByText("7,50 €")).toBeTruthy()
+    expect(labor.getByText("25,00 €")).toBeTruthy()
   })
 
-  it("says where to change the minutes of a catalog product", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261201-01")} />)
+  it("sums the quote up: total, deposit, net profit, real margin, hourly earnings and time spent", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote} />)
 
+    const column = summary()
+    expect(column.getByText("176,60 €")).toBeTruthy()
+    expect(column.getByText("Acompte de 40 %")).toBeTruthy()
+    expect(column.getByText("70,64 €")).toBeTruthy()
+    expect(column.getAllByText("88,30 €")).toHaveLength(2)
+    expect(column.getByText("50 %")).toBeTruthy()
+    // 88,30 € over 6 h of print and 2 h 05 of labor.
+    expect(column.getByText("10,92 €/h")).toBeTruthy()
+    expect(column.getByText("8 h 05")).toBeTruthy()
     expect(
-      screen.getByText("Minutes du produit, à modifier dans Produits.")
+      column.getByRole("button", { name: "Envoyer au client" })
     ).toBeTruthy()
+    expect(column.getByRole("button", { name: "Aperçu du PDF" })).toBeTruthy()
   })
 
-  it("types the minutes of a one-off piece on a draft, step by step", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261128-01")} />)
+  it("shows the adjustments taken from the settings", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote} />)
 
-    const labor = within(
-      screen.getByRole("region", { name: "Main-d’œuvre, par étape" })
+    const value = (label: string) =>
+      (screen.getByLabelText(label) as HTMLInputElement).value
+    expect(value("Urgence")).toBe("0 %")
+    expect(value("Remise sur le total")).toBe("0 %")
+    expect(value("Acompte demandé")).toBe("40 %")
+    expect(value("Validité")).toBe("60 jours")
+    expect(value("Délai de réalisation")).toBe("5 jours ouvrés")
+  })
+
+  it("sums the quote up in a bar with its main action, without warning", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote} />)
+
+    const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
+    expect(bar.getByText("176,60 €")).toBeTruthy()
+    expect(bar.getByText("88,30 € · 50 %")).toBeTruthy()
+    expect(bar.getByRole("button", { name: "Envoyer au client" })).toBeTruthy()
+    expect(screen.queryByText("Recalculer")).toBeNull()
+  })
+
+  it("opens the email to the client of the quote", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote} />)
+
+    fireEvent.click(
+      summary().getByRole("button", { name: "Envoyer au client" })
     )
+    const dialog = await screen.findByRole("dialog")
     expect(
-      labor.getAllByRole("heading", { level: 4 }).map((h) => h.textContent)
-    ).toEqual(["Une fois par lot", "À chaque plateau", "À chaque pièce"])
+      within(dialog).getByText("Envoyer le devis D-20261209-01")
+    ).toBeTruthy()
     expect(
-      (labor.getByLabelText("Design et réparation") as HTMLInputElement).value
-    ).toBe("20 min")
+      within(dialog).getByDisplayValue("contact@garage-moreau.fr")
+    ).toBeTruthy()
     expect(
-      (labor.getByLabelText("Contrôle qualité") as HTMLInputElement).value
-    ).toBe("1 min")
-    expect(labor.getByText("10,00 €")).toBeTruthy()
-    expect(
-      labor.getByText(
-        "Minutes de cette pièce ponctuelle, par lot, par plateau ou par pièce ; le taux vient des Réglages."
+      within(dialog).getByDisplayValue(
+        "Devis D-20261209-01 : Supports de téléphone"
       )
     ).toBeTruthy()
-    expect(
-      labor.queryByText("Minutes du produit, à modifier dans Produits.")
-    ).toBeNull()
+    expect(within(dialog).getByText("D-20261209-01.pdf joint")).toBeTruthy()
   })
 
-  it("leaves out a labor group without steps", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261202-01")} />)
+  it("previews the PDF with the price of each piece, without costs or margin", async () => {
+    await renderScreen(<QuoteDetailScreen quote={quote} />)
 
-    const labor = within(
-      screen.getByRole("region", { name: "Main-d’œuvre, par étape" })
-    )
-    expect(labor.getByText("Préparation dans le slicer")).toBeTruthy()
-    expect(labor.queryByText("Design et réparation")).toBeNull()
-  })
-
-  it("sums the quote up in a bar with its main action and its warning", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261201-01")} />)
-
-    const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
-    expect(bar.getByText("Total HT")).toBeTruthy()
-    expect(bar.getByText("520,07 €")).toBeTruthy()
-    expect(bar.getByText("Bénéfice net")).toBeTruthy()
-    expect(bar.getByText("171,62 € · 33 %")).toBeTruthy()
-    const stock =
-      "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en bobine."
-    fireEvent.click(bar.getByRole("button", { name: stock }))
+    fireEvent.click(summary().getByRole("button", { name: "Aperçu du PDF" }))
+    const dialog = within(await screen.findByRole("dialog"))
+    expect(dialog.getByText("Devis D-20261209-01")).toBeTruthy()
+    expect(dialog.getByText("3 place Carnot, 69002 Lyon")).toBeTruthy()
+    expect(dialog.getByText("17,66 €")).toBeTruthy()
+    expect(dialog.getByText("105,96 €")).toBeTruthy()
     expect(
-      await screen.findByText(stock, {
-        selector: "[data-slot=popover-content]"
-      })
+      dialog.getByText(/Délai de réalisation : 5 jours ouvrés/)
     ).toBeTruthy()
-    expect(bar.getByRole("button", { name: "Marquer accepté" })).toBeTruthy()
-  })
-
-  it("warns in the bar that a draft must be recalculated", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261208-01")} />)
-
-    const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
-    const warning = "Réglages modifiés depuis le calcul : à recalculer."
-    fireEvent.click(bar.getByRole("button", { name: warning }))
-    expect(
-      await screen.findByText(warning, {
-        selector: "[data-slot=popover-content]"
-      })
-    ).toBeTruthy()
-
-    fireEvent.click(bar.getByRole("button", { name: "Envoyer au client" }))
-    expect(await screen.findByRole("dialog")).toBeTruthy()
-  })
-
-  it("shows no warning in the bar of a quote without issue", async () => {
-    await renderScreen(<QuoteDetailScreen quote={quote("D-20261202-01")} />)
-
-    const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
-    expect(bar.queryByTitle(/./)).toBeNull()
+    expect(dialog.queryByText(/Coût de revient/)).toBeNull()
+    expect(dialog.queryByText(/Marge réelle/)).toBeNull()
   })
 })

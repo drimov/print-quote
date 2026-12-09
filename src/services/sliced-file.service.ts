@@ -244,15 +244,18 @@ function secondsOrUndefined(text: string | undefined) {
 const sameText = (text: string) =>
   text.trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR")
 
-// A new quote line starts with one piece: the quantity typed in the quote
-// comes with story 15.
+// The stock of the spool is checked for one piece: the quantity of the quote
+// line comes with story 34.
 const firstQuantity = 1
 
 // The file's filament, in hundredths of g: the slicer's weight, or volume ×
 // density when the spool has a density other than the profile's (INTENT.md,
 // Fichier tranché). A spool without a density takes the profile's.
 export function filamentHundredthsGrams(
-  file: SlicedFile,
+  file: Pick<
+    SlicedFile,
+    "filamentHundredthsGrams" | "filamentHundredthsCm3" | "densityThousandths"
+  >,
   spoolDensityThousandths: number | null
 ) {
   if (

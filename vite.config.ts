@@ -603,7 +603,20 @@ const config = defineConfig({
           name: "node",
           environment: "node",
           include: ["src/**/*.test.ts"],
-          globalSetup: ["src/data/__tests__/global-setup.ts"]
+          exclude: ["src/data/**"]
+        }
+      },
+      {
+        extends: true,
+        test: {
+          // The repository contracts share the test database, whose tables
+          // reference each other: one file at a time, so that a table emptied
+          // by one contract never empties another's rows mid-test.
+          name: "data",
+          environment: "node",
+          include: ["src/data/**/*.test.ts"],
+          globalSetup: ["src/data/__tests__/global-setup.ts"],
+          fileParallelism: false
         }
       },
       {

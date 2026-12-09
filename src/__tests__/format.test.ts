@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test"
 import {
   formatBusinessDays,
   formatCents,
+  formatDay,
   formatDays,
   formatDuration,
   formatFactor,
@@ -12,8 +13,10 @@ import {
   formatLayerHeight,
   formatMinutes,
   formatPercent,
+  formatPlates,
   formatPrintSettings,
   formatRate,
+  formatShortDay,
   formatUsage,
   formatWholeNumber,
   parseBusinessDays,
@@ -252,5 +255,23 @@ describe("print settings", () => {
         wallLoops: 1
       })
     ).toBe("0,16 mm · 40 % · 1 paroi")
+  })
+})
+
+describe("quote dates", () => {
+  it("shows a day without its year, as the issue date of a quote", () => {
+    expect(formatShortDay("2026-12-09")).toBe("9 déc.")
+  })
+
+  it("shows a day with its year, as the end of validity of a quote", () => {
+    expect(formatDay("2027-01-08")).toBe("8 janv. 2027")
+  })
+})
+
+describe("formatPlates", () => {
+  it("shows the plates of a line with the time of one plate", () => {
+    expect(formatPlates(1, 73)).toBe("1 plateau de 1 h 13")
+    expect(formatPlates(3, 120)).toBe("3 plateaux de 2 h")
+    expect(formatPlates(2, 36)).toBe("2 plateaux de 36 min")
   })
 })

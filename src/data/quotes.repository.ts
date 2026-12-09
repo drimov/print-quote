@@ -1,0 +1,70 @@
+import { and, asc, eq, sql } from "drizzle-orm"
+import { Effect } from "effect"
+
+import { Database } from "@/data/database"
+import { quoteDayCounters, quoteLines, quotes } from "@/data/schema"
+
+export type Quote = typeof quotes.$inferSelect
+// A new quote: its rank of the day is given when it is added, its status is a draft.
+export type NewQuote = Omit<Quote, "id" | "dayNumber" | "status">
+export type QuoteLine = typeof quoteLines.$inferSelect
+// A new line, without the quote it is added to.
+export type NewQuoteLine = Omit<QuoteLine, "id" | "quoteId">
+// A quote with its lines, in the order they were added.
+export type QuoteWithLines = Quote & { lines: QuoteLine[] }
+
+// Adds a quote and its line, in one transaction: the quote takes the next rank
+// of its day, never given before; gives back that rank.
+export const addQuote = (
+  quote: NewQuote,
+  line: NewQuoteLine
+): Effect.Effect<number, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    return yield* Effect.promise(() =>
+      db.transaction(async (tx) => {
+        const [counter] = await tx
+          .insert(quoteDayCounters)
+          .values({ day: quote.issuedOn, lastNumber: 1 })
+          .onConflictDoUpdate({
+            target: quoteDayCounters.day,
+            set: { lastNumber: sql`${quoteDayCounters.lastNumber} + 1` }
+          })
+          .returning({ lastNumber: quoteDayCounters.lastNumber })
+        if (!counter) throw new Error("No rank for the day")
+        const [added] = await tx
+          .insert(quotes)
+          .values({ ...quote, dayNumber: counter.lastNumber })
+          .returning({ id: quotes.id })
+        if (!added) throw new Error("The quote was not added")
+        await tx.insert(quoteLines).values({ ...line, quoteId: added.id })
+        return counter.lastNumber
+      })
+    )
+  })
+
+// The quote of this day and rank, with its lines; undefined when there is none.
+export const getQuote = (
+  issuedOn: string,
+  dayNumber: number
+): Effect.Effect<QuoteWithLines | undefined, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const [quote] = yield* Effect.promise(() =>
+      db
+        .select()
+        .from(quotes)
+        .where(
+          and(eq(quotes.issuedOn, issuedOn), eq(quotes.dayNumber, dayNumber))
+        )
+    )
+    if (!quote) return undefined
+    const lines = yield* Effect.promise(() =>
+      db
+        .select()
+        .from(quoteLines)
+        .where(eq(quoteLines.quoteId, quote.id))
+        .orderBy(asc(quoteLines.id))
+    )
+    return { ...quote, lines }
+  })
