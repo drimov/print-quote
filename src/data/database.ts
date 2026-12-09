@@ -1,6 +1,8 @@
 import { drizzle } from "drizzle-orm/node-postgres"
-import { Config, Context, Effect, Layer, Redacted } from "effect"
+import { Context, Effect, Layer, Redacted } from "effect"
 import { Pool } from "pg"
+
+import { databaseUrl } from "@/lib/config"
 
 export function openDatabase(url: string) {
   return drizzle({ client: new Pool({ connectionString: url }) })
@@ -14,7 +16,7 @@ export class Database extends Context.Service<Database, Db>()("Database") {}
 export const databaseLayer = Layer.effect(
   Database,
   Effect.gen(function* () {
-    const url = yield* Config.Redacted("DATABASE_URL")
+    const url = yield* databaseUrl
     return openDatabase(Redacted.value(url))
   })
 )
