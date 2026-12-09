@@ -280,3 +280,37 @@ const months = new Intl.DateTimeFormat("fr-FR", {
 export function formatMonth(isoMonth: string) {
   return months.format(new Date(`${isoMonth}-01T00:00:00Z`))
 }
+
+const shortMonths = new Intl.DateTimeFormat("fr-FR", {
+  month: "short",
+  timeZone: "UTC"
+})
+
+const monthYear = (isoMonth: string) =>
+  `${formatMonth(isoMonth)} ${isoMonth.slice(0, 4)}`
+
+// A calendar month with its year, as a title: "2026-11" → "Novembre 2026"
+export function formatMonthYear(isoMonth: string) {
+  const name = monthYear(isoMonth)
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
+// The short name of a month, under a bar of a chart: "2026-01" → "janv."
+export function formatShortMonth(isoMonth: string) {
+  return shortMonths.format(new Date(`${isoMonth}-01T00:00:00Z`))
+}
+
+// The initial of a month, under a bar of a narrow chart: "2026-01" → "J"
+export function formatMonthInitial(isoMonth: string) {
+  return formatMonth(isoMonth).charAt(0).toUpperCase()
+}
+
+// A span of months: "2026-01", "2026-12" → "janvier à décembre 2026";
+// "2026-02", "2027-01" → "février 2026 à janvier 2027"
+export function formatMonthSpan(first: string, last: string) {
+  const start =
+    first.slice(0, 4) === last.slice(0, 4)
+      ? formatMonth(first)
+      : monthYear(first)
+  return `${start} à ${monthYear(last)}`
+}
