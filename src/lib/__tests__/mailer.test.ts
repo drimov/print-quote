@@ -107,6 +107,22 @@ describe("mailerLayer with RESEND_API_KEY", () => {
     )
   })
 
+  it("quotes a sender name holding <, > or a comma, as the SMTP path does", async () => {
+    await sendWith(
+      { RESEND_API_KEY: "re_test_key" },
+      {
+        ...message,
+        from: { name: 'Dupont, <3D> "Pro"', address: "devis@atelier.fr" }
+      }
+    )
+
+    expect(fakes.resendSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: '"Dupont, <3D> \\"Pro\\"" <devis@atelier.fr>'
+      })
+    )
+  })
+
   it("fails with MailNotSent when Resend answers with an error", async () => {
     fakes.resendSend.mockResolvedValue({
       data: null,
