@@ -18,13 +18,18 @@ test("the euro and Europe/Paris are chosen before any choice", async ({
   const panel = group(page, "Devise et fuseau horaire")
   await expect(panel.getByLabel("Devise")).toContainText("Euro (€)")
   await expect(panel.getByLabel("Fuseau horaire")).toContainText("Europe/Paris")
+  // The whole list of time zones, not a short sample.
+  await panel.getByLabel("Fuseau horaire").click()
+  await expect(
+    page.getByRole("option", { name: "Pacific/Auckland" })
+  ).toBeVisible()
 })
 
 test("the time zone chosen is kept once saved", async ({ page }) => {
   await openPage(page, "/settings")
   const panel = group(page, "Devise et fuseau horaire")
   await panel.getByLabel("Fuseau horaire").click()
-  await page.getByRole("option", { name: "America/Montreal" }).click()
+  await page.getByRole("option", { name: "America/Toronto" }).click()
   await panel.getByRole("button", { name: "Enregistrer" }).click()
 
   await expect(
@@ -33,7 +38,7 @@ test("the time zone chosen is kept once saved", async ({ page }) => {
   await page.reload()
   await expect(
     group(page, "Devise et fuseau horaire").getByLabel("Fuseau horaire")
-  ).toContainText("America/Montreal")
+  ).toContainText("America/Toronto")
 })
 
 test("the validity of a new quote is kept once saved, and refused beyond 365 days", async ({
