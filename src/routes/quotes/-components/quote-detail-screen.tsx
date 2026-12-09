@@ -251,10 +251,8 @@ export function QuoteDetailScreen({
       if (deleted.ok) {
         toast.success(`${quote.quoteNumber} supprimé.`)
         await router.navigate({ to: "/quotes" })
-      } else {
-        toast.error(labels.errors[deleted.error])
-        await router.invalidate()
-      }
+      } else toast.error(labels.errors[deleted.error])
+      await router.invalidate()
     } catch {
       toast.error(unexpectedError)
     } finally {

@@ -40,7 +40,8 @@ export default defineConfig({
       testIgnore: [
         "**/production.spec.ts",
         "**/clients.spec.ts",
-        "**/dashboard.spec.ts"
+        "**/dashboard.spec.ts",
+        "**/dashboard-workshop.spec.ts"
       ],
       dependencies: ["empty-tables"],
       use: { ...devices["Desktop Chrome"] }
@@ -49,7 +50,7 @@ export default defineConfig({
       // The revenue of the month moves with every quote accepted by the other
       // specs: the dashboard is checked once they are done.
       name: "dashboard",
-      testMatch: "**/dashboard.spec.ts",
+      testMatch: ["**/dashboard.spec.ts", "**/dashboard-workshop.spec.ts"],
       dependencies: ["chromium"],
       use: { ...devices["Desktop Chrome"] }
     },

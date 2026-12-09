@@ -126,22 +126,31 @@ export async function acceptSentQuote(page: Page, quoteNumber: string) {
 }
 
 // Records a print of an accepted quote's piece from its dialog (story 31):
-// its weight, failed or not; the day and the spool stay as prefilled (today,
-// the piece's spool, checked to be this one).
+// its weight, failed or not; the day, the piece and the spool stay as
+// prefilled, the spool checked to be this one when named. Opens the quote
+// when its number is given.
 export async function recordQuotePrint(
   page: Page,
   {
+    quoteNumber,
     spoolName,
     weight,
     failed
-  }: { spoolName: string; weight: string; failed: boolean }
+  }: {
+    quoteNumber?: string
+    spoolName?: string
+    weight: string
+    failed: boolean
+  }
 ) {
+  if (quoteNumber) await openPage(page, `/quotes/${quoteNumber}`)
   await page
     .getByRole("complementary")
     .getByRole("button", { name: "Enregistrer une impression" })
     .click()
   const dialog = page.getByRole("dialog")
-  await expect(dialog.getByLabel("Bobine utilisée")).toContainText(spoolName)
+  if (spoolName)
+    await expect(dialog.getByLabel("Bobine utilisée")).toContainText(spoolName)
   await dialog.getByLabel("Filament utilisé").fill(weight)
   if (failed) await dialog.getByRole("button", { name: "Ratée" }).click()
   await dialog.getByRole("button", { name: "Enregistrer et déduire" }).click()

@@ -1216,3 +1216,7 @@ export const recalculateQuote = (number: string) =>
     const updated = yield* repriceQuoteLines(quote.id, lines)
     if (!updated) return yield* new QuoteNotDraft()
   })
+
+// The dashboard (story 35) cancels the expired quotes before following the
+// sent ones, and reads their end of validity as the quote's screen does.
+export { addDays, cancelExpired }
