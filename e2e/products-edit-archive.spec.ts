@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { archives, openPage } from "./helpers"
 
 // Story 22 · Modifier ou archiver un produit. The products table is shared by
 // the whole app: these tests run one after the other, on the product the first
@@ -17,11 +17,6 @@ const editedName = `Silencieux long e2e ${runId}`
 const card = (page: Page, productName: string) =>
   page.locator("article").filter({
     has: page.getByRole("heading", { name: productName, exact: true })
-  })
-
-const archives = (page: Page) =>
-  page.locator("section").filter({
-    has: page.getByRole("heading", { name: "Archives" })
   })
 
 test("an edited product shows its new name, margin and minutes in the catalog", async ({

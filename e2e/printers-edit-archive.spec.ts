@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { archives, openPage } from "./helpers"
 
 // Story 5 · Modifier ou archiver une imprimante. The printers table is shared
 // by the whole app: these tests run one after the other, on the printer the
@@ -12,11 +12,6 @@ const model = "Voron 2.4 e2e archive"
 const card = (page: Page) =>
   page.locator("article").filter({
     has: page.getByRole("heading", { name: model })
-  })
-
-const archives = (page: Page) =>
-  page.locator("section").filter({
-    has: page.getByRole("heading", { name: "Archives" })
   })
 
 test("an edited purchase price computes the hourly depreciation again", async ({
