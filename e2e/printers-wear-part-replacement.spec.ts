@@ -23,8 +23,9 @@ async function setNozzleHours(page: Page, hours: string) {
   const form = page.getByRole("dialog")
   await form.getByLabel("Heures déjà faites").fill(hours)
   await form.getByRole("button", { name: "Enregistrer" }).click()
-  // The previous toast may still be shown: the last one is this save's.
-  await expect(page.getByText("Pièce d’usure modifiée.").last()).toBeVisible()
+  // The dialog closes once this save is done; the newest toast is the first.
+  await expect(form).toBeHidden()
+  await expect(page.getByText("Pièce d’usure modifiée.").first()).toBeVisible()
 }
 
 // Notes a replacement of the nozzle, on this day and at this price.
@@ -37,8 +38,9 @@ async function replaceNozzle(page: Page, day: string, price: string) {
   await form.getByLabel("Date", { exact: true }).fill(day)
   await form.getByLabel("Prix payé").fill(price)
   await form.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(form).toBeHidden()
   await expect(
-    page.getByText("Remplacement noté : compteur remis à 0 h.").last()
+    page.getByText("Remplacement noté : compteur remis à 0 h.").first()
   ).toBeVisible()
 }
 
