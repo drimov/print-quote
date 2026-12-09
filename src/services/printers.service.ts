@@ -87,18 +87,33 @@ export function hourlyDepreciationCents(
   return Effect.succeed(Math.round((costCents * 60) / printer.lifetimeMinutes))
 }
 
-// Hourly wear = sum of price / lifetime of each wear part, rounded once to the
-// cent per hour. The nozzle's wear factor only applies to a quote (story 16).
-// Fails with MissingWearPartLifetime when a part has no lifetime.
+// The nozzle among the wear parts: the part named "Buse", as the tool proposes
+// it, or "Buse acier trempé", whatever the case.
+export function isNozzle(part: Pick<WearPart, "name">) {
+  return /^\s*buse\b/iu.test(part.name)
+}
+
+// Hourly wear = sum of price / lifetime of each wear part, the nozzle's share
+// multiplied by the wear factor of the filament printed (in hundredths, 1 for
+// the printer's own figure), rounded once to the cent per hour. Fails with
+// MissingWearPartLifetime when a part has no lifetime.
 export function hourlyWearCents(
-  parts: readonly Pick<WearPart, "priceCents" | "lifetimeMinutes">[]
+  parts: readonly (Pick<WearPart, "priceCents" | "lifetimeMinutes"> &
+    Partial<Pick<WearPart, "name">>)[],
+  nozzleWearFactorHundredths = 100
 ): Effect.Effect<number, MissingWearPartLifetime> {
   if (parts.some((part) => part.lifetimeMinutes <= 0))
     return Effect.fail(new MissingWearPartLifetime())
-  const centsPerHour = parts.reduce(
-    (sum, part) => sum + (part.priceCents * 60) / part.lifetimeMinutes,
-    0
-  )
+  const centsPerHour = parts.reduce((sum, part) => {
+    const factorHundredths =
+      part.name !== undefined && isNozzle({ name: part.name })
+        ? nozzleWearFactorHundredths
+        : 100
+    return (
+      sum +
+      (part.priceCents * 60 * factorHundredths) / (part.lifetimeMinutes * 100)
+    )
+  }, 0)
   return Effect.succeed(Math.round(centsPerHour))
 }
 

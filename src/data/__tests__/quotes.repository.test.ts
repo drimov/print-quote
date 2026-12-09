@@ -22,6 +22,7 @@ import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 let db: Db
 let references: {
   clientId: number
+  otherClientId: number
   slicedFileId: number
   spoolId: number
   printerId: number
@@ -34,6 +35,13 @@ beforeAll(async () => {
   const [client] = await db
     .insert(clients)
     .values({ company: "Garage Moreau", email: "contact@garage-moreau.fr" })
+    .returning()
+  const [otherClient] = await db
+    .insert(clients)
+    .values({
+      company: "Boutique Tactical Lyon",
+      email: "commandes@tactical-lyon.fr"
+    })
     .returning()
   const [file] = await db.insert(slicedFiles).values(sampleValues).returning()
   const [spool] = await db
@@ -58,10 +66,11 @@ beforeAll(async () => {
       preheatMinutes: 0
     })
     .returning()
-  if (!client || !file || !spool || !printer)
+  if (!client || !otherClient || !file || !spool || !printer)
     throw new Error("The references were not added")
   references = {
     clientId: client.id,
+    otherClientId: otherClient.id,
     slicedFileId: file.id,
     spoolId: spool.id,
     printerId: printer.id
@@ -105,6 +114,7 @@ const line = (): Real.NewQuoteLine => ({
   machineWearCents: 250,
   consumablesCents: 104,
   fixedCostsCents: 1460,
+  failuresCents: 95,
   laborRateDesignCents: 3000,
   laborRateSlicerCents: 3000,
   laborRateLaunchCents: 3000,
@@ -196,6 +206,55 @@ describe.each(implementations)(
       expect(await run(repository.getQuote("2026-12-09", 2))).toMatchObject(
         quote("2026-12-09")
       )
+    })
+
+    it("lists no quote when there is none", async () => {
+      expect(await run(repository.listQuotes)).toEqual([])
+      expect(
+        await run(repository.listClientQuotes(references.clientId))
+      ).toEqual([])
+    })
+
+    it("lists every quote with its lines, the latest first", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(
+        repository.addQuote(
+          { ...quote("2026-12-09"), clientId: references.otherClientId },
+          { ...line(), quantity: 2 }
+        )
+      )
+      await run(repository.addQuote(quote("2026-12-10"), line()))
+
+      const listed = await run(repository.listQuotes)
+
+      expect(
+        listed.map((each) => [each.issuedOn, each.dayNumber, each.clientId])
+      ).toEqual([
+        ["2026-12-10", 1, references.clientId],
+        ["2026-12-09", 2, references.otherClientId],
+        ["2026-12-09", 1, references.clientId]
+      ])
+      expect(listed[1]).toEqual(await run(repository.getQuote("2026-12-09", 2)))
+      expect(listed[1]?.lines.map((each) => each.quantity)).toEqual([2])
+    })
+
+    it("lists a client's quotes only, the latest first", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(
+        repository.addQuote(
+          { ...quote("2026-12-09"), clientId: references.otherClientId },
+          line()
+        )
+      )
+      await run(repository.addQuote(quote("2026-12-10"), line()))
+
+      const listed = await run(repository.listClientQuotes(references.clientId))
+
+      expect(listed.map((each) => [each.issuedOn, each.dayNumber])).toEqual([
+        ["2026-12-10", 1],
+        ["2026-12-09", 1]
+      ])
+      expect(listed[0]).toEqual(await run(repository.getQuote("2026-12-10", 1)))
     })
   }
 )

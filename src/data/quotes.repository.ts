@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { Database } from "@/data/database"
@@ -89,3 +89,53 @@ export const updateQuoteAdjustments = (
       db.update(quotes).set(adjustments).where(eq(quotes.id, id))
     )
   })
+
+// These quotes with their lines, read in one query, in the order given.
+const withLines = (
+  rows: Quote[]
+): Effect.Effect<QuoteWithLines[], never, Database> =>
+  Effect.gen(function* () {
+    if (rows.length === 0) return []
+    const db = yield* Database
+    const lines = yield* Effect.promise(() =>
+      db
+        .select()
+        .from(quoteLines)
+        .where(
+          inArray(
+            quoteLines.quoteId,
+            rows.map((row) => row.id)
+          )
+        )
+        .orderBy(asc(quoteLines.id))
+    )
+    return rows.map((row) => ({
+      ...row,
+      lines: lines.filter((line) => line.quoteId === row.id)
+    }))
+  })
+
+// Some quotes, the latest first: by issue day, then by rank of the day.
+const latestFirst = (clientId?: number) =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const rows = yield* Effect.promise(() =>
+      db
+        .select()
+        .from(quotes)
+        .where(
+          clientId === undefined ? undefined : eq(quotes.clientId, clientId)
+        )
+        .orderBy(desc(quotes.issuedOn), desc(quotes.dayNumber))
+    )
+    return yield* withLines(rows)
+  })
+
+// Every quote with its lines, the latest first.
+export const listQuotes: Effect.Effect<QuoteWithLines[], never, Database> =
+  latestFirst()
+
+// A client's quotes with their lines, the latest first.
+export const listClientQuotes = (
+  clientId: number
+): Effect.Effect<QuoteWithLines[], never, Database> => latestFirst(clientId)

@@ -1,6 +1,13 @@
 import { createServerFn } from "@tanstack/react-start"
 
-import { adjustQuote, createQuote, getQuote } from "@/services/quotes.service"
+import { clientIdValidator } from "@/services/clients.validator"
+import {
+  adjustQuote,
+  createQuote,
+  getQuote,
+  listClientQuotes,
+  listQuotes
+} from "@/services/quotes.service"
 import {
   adjustQuoteValidator,
   newQuoteValidator,
@@ -9,10 +16,10 @@ import {
 import { toResult } from "@/services/result"
 import { run } from "@/services/runtime"
 
-// Creates a draft quote for a one-off part; gives back its number.
+// Creates a draft quote for a one-off part; gives back its number, or the tag of a missing rate.
 export const createQuoteFn = createServerFn({ method: "POST" })
   .validator(newQuoteValidator)
-  .handler(({ data }) => run(createQuote(data)))
+  .handler(({ data }) => run(toResult(createQuote(data))))
 
 // A quote ready to show; null when there is none with this number.
 export const getQuoteFn = createServerFn({ method: "GET" })
@@ -26,3 +33,13 @@ export const adjustQuoteFn = createServerFn({ method: "POST" })
   .handler(({ data: { number, ...adjustments } }) =>
     run(toResult(adjustQuote(number, adjustments)))
   )
+
+// Every quote, in the tab of its status.
+export const listQuotesFn = createServerFn({ method: "GET" }).handler(() =>
+  run(listQuotes)
+)
+
+// A client's quotes, the latest first.
+export const listClientQuotesFn = createServerFn({ method: "GET" })
+  .validator(clientIdValidator)
+  .handler(({ data }) => run(listClientQuotes(data.id)))

@@ -122,16 +122,18 @@ async function calculatedQuote(): Promise<QuoteView> {
   const number = await run(
     Effect.gen(function* () {
       yield* TestClock.setTime(Date.parse("2026-12-09T09:00:00Z"))
-      return yield* createQuote({
-        clientId,
-        subject: "Supports de téléphone",
-        slicedFileId: file.id,
-        spoolId: 1,
-        printerId: 1,
-        name: "phone-stand",
-        quantity: 10,
-        realMarginPercent: 50
-      })
+      return yield* Effect.orDie(
+        createQuote({
+          clientId,
+          subject: "Supports de téléphone",
+          slicedFileId: file.id,
+          spoolId: 1,
+          printerId: 1,
+          name: "phone-stand",
+          quantity: 10,
+          realMarginPercent: 50
+        })
+      )
     }).pipe(Effect.provide(TestClock.layer()))
   )
   const quote = await run(getQuote(number))
@@ -199,12 +201,13 @@ describe("QuoteDetailScreen", () => {
     expect(costRow("Électricité")).toBe("Électricité0,24 €")
     // 6 h × (0,20 € of depreciation + 0,06 € of wear).
     expect(costRow("Usure machine")).toBe("Usure machine1,56 €")
+    // Without a failure rate saved for PETG.
+    expect(costRow("Échecs")).toBe("Échecs0,00 €")
     expect(costRow("Consommables")).toBe("Consommables0,60 €")
     expect(costRow("Frais fixes")).toBe("Frais fixes8,40 €")
     expect(costRow("Main-d’œuvre")).toBe("Main-d’œuvre72,50 €")
     expect(costRow("Autres coûts")).toBe("Autres coûts0,00 €")
     expect(costRow("Coût de revient")).toBe("Coût de revient88,30 €")
-    expect(screen.queryByText("Échecs")).toBeNull()
     expect(screen.getByText("176,60 €", { selector: "dd" })).toBeTruthy()
     expect(screen.getByText("17,66 €")).toBeTruthy()
     expect(

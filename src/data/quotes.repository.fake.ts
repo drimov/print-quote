@@ -56,3 +56,26 @@ export const updateQuoteAdjustments: typeof Real.updateQuoteAdjustments = (
 export function setFakeQuoteStatus(id: number, status: QuoteStatus) {
   quoteRows = quoteRows.map((row) => (row.id === id ? { ...row, status } : row))
 }
+
+// The quotes kept by this test, with their lines, the latest first.
+function latestFirst(keep: (quote: Real.Quote) => boolean) {
+  return quoteRows
+    .filter(keep)
+    .sort(
+      (a, b) =>
+        b.issuedOn.localeCompare(a.issuedOn) || b.dayNumber - a.dayNumber
+    )
+    .map((quote) => ({
+      ...quote,
+      lines: lineRows
+        .filter((line) => line.quoteId === quote.id)
+        .map((line) => ({ ...line }))
+    }))
+}
+
+export const listQuotes: typeof Real.listQuotes = Effect.sync(() =>
+  latestFirst(() => true)
+)
+
+export const listClientQuotes: typeof Real.listClientQuotes = (clientId) =>
+  Effect.sync(() => latestFirst((quote) => quote.clientId === clientId))
