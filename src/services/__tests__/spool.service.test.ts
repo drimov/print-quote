@@ -2,6 +2,8 @@ import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
+import type { Print } from "@/data/prints.repository"
+import { resetPrintsFake } from "@/data/prints.repository.fake"
 import {
   fakeSpoolRows,
   fakeWeighingRows,
@@ -33,7 +35,10 @@ const petg = {
   alertThresholdGrams: 150
 }
 
-beforeEach(() => resetSpoolsFake())
+beforeEach(() => {
+  resetSpoolsFake()
+  resetPrintsFake()
+})
 
 describe("pricePerKgCents", () => {
   it("divides the purchase price by the net weight", () => {
@@ -363,5 +368,76 @@ describe("filamentReference", () => {
       pricePerKgCents: 2999,
       remainingGrams: 1000
     })
+  })
+})
+
+describe("listSpools after prints (story 31)", () => {
+  // A print of this weight on spool 1, recorded at this moment.
+  const print = (grams: number, recordedAt: string, spoolId = 1): Print => ({
+    id: grams,
+    quoteLineId: 1,
+    spoolId,
+    printedOn: recordedAt.slice(0, 10),
+    grams,
+    failed: false,
+    minutes: 125,
+    costCents: 300,
+    recordedAt: new Date(recordedAt)
+  })
+  const spool = { ...petg, id: 1, densityThousandths: null, archivedAt: null }
+
+  it("deducts every print, succeeded or failed, from the net weight of a spool never weighed", async () => {
+    resetSpoolsFake([spool, { ...spool, id: 2, material: "PLA" }])
+    resetPrintsFake([
+      print(95, "2026-12-10T09:00:00Z"),
+      { ...print(40, "2026-12-11T09:00:00Z"), failed: true },
+      print(30, "2026-12-11T10:00:00Z", 2)
+    ])
+
+    const spools = await run(listSpools)
+    expect(spools.map((each) => [each.id, each.remainingGrams])).toEqual([
+      [1, 865],
+      [2, 970]
+    ])
+  })
+
+  it("deducts only the prints recorded after the last weighing", async () => {
+    resetSpoolsFake(
+      [spool],
+      [
+        {
+          id: 1,
+          spoolId: 1,
+          weighedGrams: 620,
+          emptySpoolGrams: 210,
+          weighedAt: new Date("2026-12-10T12:00:00Z")
+        }
+      ]
+    )
+    resetPrintsFake([
+      print(95, "2026-12-10T09:00:00Z"),
+      print(60, "2026-12-11T09:00:00Z")
+    ])
+
+    const [weighed] = await run(listSpools)
+    expect(weighed).toMatchObject({ remainingGrams: 350, remainingPercent: 35 })
+  })
+
+  it("flags a spool under its alert threshold once its prints are deducted", async () => {
+    resetSpoolsFake([spool])
+    resetPrintsFake([print(900, "2026-12-10T09:00:00Z")])
+
+    const [printed] = await run(listSpools)
+    expect(printed).toMatchObject({ remainingGrams: 100, belowThreshold: true })
+  })
+
+  it("marks an archived spool empty once its prints used it up", async () => {
+    resetSpoolsFake([
+      { ...spool, archivedAt: new Date("2026-12-12T09:00:00Z") }
+    ])
+    resetPrintsFake([print(1000, "2026-12-10T09:00:00Z")])
+
+    const [archived] = await run(listArchivedSpools)
+    expect(archived?.empty).toBe(true)
   })
 })

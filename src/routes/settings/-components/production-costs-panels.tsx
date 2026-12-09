@@ -163,6 +163,7 @@ const wearSections: GroupSection<WearFactors>[] = [
 
 // Labor, electricity, failed prints and nozzle wear: one panel each, each
 // saved with its own button. A panel restarts from its values once they are saved.
+// The key names the group: groups never saved are all null, and would share one.
 export function ProductionCostsPanels({
   productionCosts,
   save
@@ -175,7 +176,7 @@ export function ProductionCostsPanels({
       <SettingsGroupPanel
         title="Taux de main-d’œuvre par étape"
         sections={laborSections}
-        key={JSON.stringify(productionCosts.laborRates)}
+        key={`laborRates ${JSON.stringify(productionCosts.laborRates)}`}
         values={productionCosts.laborRates}
         check={checkLaborRates}
         save={save.laborRates}
@@ -185,7 +186,7 @@ export function ProductionCostsPanels({
       <SettingsGroupPanel
         title="Électricité et consommables"
         sections={electricitySections}
-        key={JSON.stringify(productionCosts.electricity)}
+        key={`electricity ${JSON.stringify(productionCosts.electricity)}`}
         values={productionCosts.electricity}
         check={checkElectricity}
         save={save.electricity}
@@ -194,7 +195,7 @@ export function ProductionCostsPanels({
       <SettingsGroupPanel
         title="Impressions ratées, par matériau"
         sections={failureSections}
-        key={JSON.stringify(productionCosts.failureRates)}
+        key={`failureRates ${JSON.stringify(productionCosts.failureRates)}`}
         values={productionCosts.failureRates}
         check={checkFailureRates}
         save={save.failureRates}
@@ -203,7 +204,7 @@ export function ProductionCostsPanels({
       <SettingsGroupPanel
         title="Usure de la buse, selon le filament"
         sections={wearSections}
-        key={JSON.stringify(productionCosts.wearFactors)}
+        key={`wearFactors ${JSON.stringify(productionCosts.wearFactors)}`}
         values={productionCosts.wearFactors}
         check={checkWearFactors}
         save={save.wearFactors}

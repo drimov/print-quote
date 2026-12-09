@@ -154,7 +154,7 @@ const implementations = [
     repository: Real,
     reset: () =>
       db.execute(
-        sql`truncate table quote_lines, quotes, quote_day_counters restart identity`
+        sql`truncate table prints, quote_lines, quotes, quote_day_counters restart identity`
       ),
     send: (id: number) =>
       db.update(quotes).set({ status: "sent" }).where(eq(quotes.id, id))

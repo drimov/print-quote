@@ -2,7 +2,7 @@ import { asc, desc, eq, isNotNull, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { Database } from "@/data/database"
-import { spools, weighings } from "@/data/schema"
+import { prints, spools, weighings } from "@/data/schema"
 
 export type Spool = typeof spools.$inferSelect
 // What the spool form enters, and the density of the G-code it was created
@@ -128,3 +128,24 @@ export const listLastWeighings: Effect.Effect<Weighing[], never, Database> =
         .orderBy(asc(weighings.spoolId), desc(weighings.id))
     )
   })
+
+// The spool, weight and moment of each print, deducted from its spool.
+export type PrintedWeight = { spoolId: number; grams: number; recordedAt: Date }
+
+export const listPrintedWeights: Effect.Effect<
+  PrintedWeight[],
+  never,
+  Database
+> = Effect.gen(function* () {
+  const db = yield* Database
+  return yield* Effect.promise(() =>
+    db
+      .select({
+        spoolId: prints.spoolId,
+        grams: prints.grams,
+        recordedAt: prints.recordedAt
+      })
+      .from(prints)
+      .orderBy(asc(prints.id))
+  )
+})

@@ -145,7 +145,7 @@ export function checkPrinter(input: unknown): CheckResult<PrinterFields> {
 
 // A day of the calendar, as "2026-12-09" (an <input type="date">): checked as a
 // real date, so "2026-02-30" is refused.
-const isCalendarDay = Schema.makeFilter<string>(
+export const isCalendarDay = Schema.makeFilter<string>(
   (text) => {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
     if (!match) return false

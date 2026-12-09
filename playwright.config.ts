@@ -7,10 +7,12 @@ import { defineConfig, devices } from "@playwright/test"
 if (existsSync(".env.local")) process.loadEnvFile(".env.local")
 const testDatabaseUrl = process.env.TEST_DATABASE_URL
 if (!testDatabaseUrl) throw new Error("TEST_DATABASE_URL is required")
-// The emails leave through Mailpit (compose.yml), read back by its API.
+// The emails leave through Mailpit (compose.yml), read back by its API: an
+// empty RESEND_API_KEY keeps a key of .env.local from sending real emails.
 const testEnv = {
   DATABASE_URL: testDatabaseUrl,
-  SMTP_URL: "smtp://localhost:1025"
+  SMTP_URL: "smtp://localhost:1025",
+  RESEND_API_KEY: ""
 }
 
 const baseURL = "http://localhost:3000"

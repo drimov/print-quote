@@ -1,0 +1,293 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7d037489-1302-4b6b-81be-3fc41bdc4359",
+  "prevIds": [
+    "5e0cca44-fa26-4f7d-b59d-2c1f4049d173"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "prints"
+      ],
+      "writes": [
+        "s|tbl|public.prints",
+        "n|tbl|public.prints",
+        "e|tbl|public.prints",
+        "n|rel|public.prints",
+        "n|type|public.prints",
+        "n|rel|public.prints_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "prints"
+      ],
+      "writes": [
+        "s|fk|public.prints.prints_quoteLineId_quote_lines_id_fkey",
+        "n|fk|public.prints.prints_quoteLineId_quote_lines_id_fkey",
+        "e|fk|public.prints.prints_quoteLineId_quote_lines_id_fkey",
+        "n|con|public.prints.prints_quoteLineId_quote_lines_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.prints",
+        "n|sch|public",
+        "n|tbl|public.quote_lines",
+        "n|sch|public",
+        "n|col|public.prints.quoteLineId",
+        "n|col|public.quote_lines.id",
+        "e|uniqueness|public.quote_lines.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "prints"
+      ],
+      "writes": [
+        "s|fk|public.prints.prints_spoolId_spools_id_fkey",
+        "n|fk|public.prints.prints_spoolId_spools_id_fkey",
+        "e|fk|public.prints.prints_spoolId_spools_id_fkey",
+        "n|con|public.prints.prints_spoolId_spools_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.prints",
+        "n|sch|public",
+        "n|tbl|public.spools",
+        "n|sch|public",
+        "n|col|public.prints.spoolId",
+        "n|col|public.spools.id",
+        "e|uniqueness|public.spools.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "prints",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "prints_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "quoteLineId",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "spoolId",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "printedOn",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "grams",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "failed",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "minutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "costCents",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "recordedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "prints_quoteLineId_quote_lines_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "quoteLineId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "quote_lines",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "prints_spoolId_spools_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "spoolId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "spools",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "prints_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

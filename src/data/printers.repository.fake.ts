@@ -122,3 +122,13 @@ export const replaceWearPart: typeof Real.replaceWearPart = (
 
 export const listWearPartReplacements: typeof Real.listWearPartReplacements =
   Effect.sync(() => fakeReplacementRows())
+
+// Moves on every wear part of a printer by these minutes, as a recorded print
+// does (prints.repository.fake.ts).
+export function addFakeWearMinutes(printerId: number, minutes: number) {
+  partRows = partRows.map((row) =>
+    row.printerId === printerId
+      ? { ...row, usedMinutes: row.usedMinutes + minutes }
+      : row
+  )
+}

@@ -64,6 +64,8 @@ export const labels = {
       "L’email n’est pas parti : le devis reste en brouillon. Vérifiez la connexion au serveur d’envoi, puis réessayez.",
     MissingSenderEmail:
       "Aucune adresse d’envoi : renseignez l’email d’envoi dans les réglages (En-tête du devis PDF).",
+    QuoteNotAccepted:
+      "Ce devis n’est pas accepté : ses impressions ne s’enregistrent pas.",
     UnreadableGcode:
       "Ce fichier n’est pas un G-code d’OrcaSlicer lisible : exportez-le à nouveau depuis OrcaSlicer."
   },
