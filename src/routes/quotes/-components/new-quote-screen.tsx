@@ -6,6 +6,11 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger
+} from "@/components/ui/popover"
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -155,16 +160,20 @@ function SpoolValue({ spool }: { spool: GcodeSpool }) {
         {spool.name}
       </span>
       {spool.status === "lowStock" ? (
-        <span
-          title={spool.warning}
-          className="ml-1.5 inline-flex cursor-help align-[-3px] text-status-declined"
-        >
-          <TriangleAlert
+        <Popover>
+          <PopoverTrigger
+            openOnHover
             aria-label={spool.warning}
-            className="size-4.25"
-            strokeWidth={2.2}
-          />
-        </span>
+            className="ml-1.5 inline-flex cursor-help align-[-3px] text-status-declined"
+          >
+            <TriangleAlert
+              aria-hidden="true"
+              className="size-4.25"
+              strokeWidth={2.2}
+            />
+          </PopoverTrigger>
+          <PopoverContent>{spool.warning}</PopoverContent>
+        </Popover>
       ) : null}
     </>
   )

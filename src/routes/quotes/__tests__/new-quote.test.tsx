@@ -61,9 +61,13 @@ describe("NewQuoteScreen", () => {
     const warning = screen.getByLabelText(
       "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock"
     )
-    expect(warning.parentElement?.getAttribute("title")).toBe(
-      "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock"
-    )
+    fireEvent.click(warning)
+    expect(
+      await screen.findByText(
+        "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock",
+        { selector: "[data-slot=popover-content]" }
+      )
+    ).toBeTruthy()
     expect(summaryValue("Bobine")).toBe("ABS Artillery turquoise")
   })
 
