@@ -12,7 +12,7 @@ import {
   parsePercent,
   parseWholeNumber
 } from "@/lib/format"
-import { unexpectedError } from "@/lib/messages"
+import { marginMessage, unexpectedError } from "@/lib/messages"
 import {
   DialogNote,
   FormDialog,
@@ -92,7 +92,6 @@ function initialTexts(product: ProductRow | null): Texts {
 }
 
 const minutesMessage = "Les minutes valent 0 ou plus, en nombre entier."
-const marginMessage = "La marge réelle va de 0 à 95 %."
 
 // Reads the typed texts: a margin or minutes that are not whole numbers are
 // refused here; the product is then checked against the schema shared with the

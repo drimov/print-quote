@@ -28,7 +28,7 @@ import {
   parseWholeNumber
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
-import { unexpectedError } from "@/lib/messages"
+import { marginMessage, quantityMessage, unexpectedError } from "@/lib/messages"
 import { cn } from "@/lib/utils"
 import { ClientFormDialog } from "@/routes/-components/client-form-dialog"
 import {
@@ -720,9 +720,6 @@ type Texts = {
 type Errors = Partial<
   Record<keyof NewQuoteFields | keyof NewProductQuoteFields, string>
 >
-
-const quantityMessage = "La quantité va de 1 à 999, en nombre entier."
-const marginMessage = "La marge réelle va de 0 à 95 %."
 
 // Reads the typed texts: a quantity or a margin that is not a whole number is
 // refused here; the piece is then checked against the schema shared with the

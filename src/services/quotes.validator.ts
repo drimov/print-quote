@@ -5,6 +5,7 @@ import {
 import { Schema, Struct } from "effect"
 
 import { quoteLines, quotes } from "@/data/schema"
+import { marginMessage, quantityMessage } from "@/lib/messages"
 import { check, type CheckResult } from "@/services/settings.validator"
 
 // An id the screen picked: a whole number of the integer column (1 to
@@ -25,7 +26,7 @@ const shortText = (message: string) => (schema: Schema.String) =>
 // A quantity of a quote line: from 1 to 999 (INTENT.md, Ligne de devis).
 const quantityRange = Schema.isBetween(
   { minimum: 1, maximum: 999 },
-  { message: "La quantité va de 1 à 999, en nombre entier." }
+  { message: quantityMessage }
 )
 
 // A new quote for a one-off part, from its tables (INTENT.md, Devis and Ligne
@@ -49,7 +50,7 @@ export const newQuoteSchema = Schema.Struct({
       schema.check(
         Schema.isBetween(
           { minimum: 0, maximum: 95 },
-          { message: "La marge réelle va de 0 à 95 %." }
+          { message: marginMessage }
         )
       )
   }).mapFields(

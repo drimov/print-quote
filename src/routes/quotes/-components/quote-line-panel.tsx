@@ -22,6 +22,7 @@ import {
   parseWholeNumber
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
+import { marginMessage, quantityMessage } from "@/lib/messages"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   ChoiceSelect,
@@ -73,9 +74,6 @@ const swatch: Record<CostItem, string> = {
 // 10 → "10 min", 200 → "3 h 20".
 const minutesText = (minutes: number) =>
   minutes < 60 ? formatWholeNumber(minutes, "min") : formatMinutes(minutes)
-
-const quantityMessage = "La quantité va de 1 à 999, en nombre entier."
-const marginMessage = "La marge réelle va de 0 à 95 %."
 
 const wideField =
   "grid-cols-1 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] md:gap-2"
