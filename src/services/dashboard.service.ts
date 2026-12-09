@@ -16,6 +16,7 @@ import {
   formatQuoteNumber,
   lineView,
   quoteFigures,
+  revenueByClient,
   stockShortages,
   type LineNeed,
   type QuoteLineView
@@ -253,11 +254,12 @@ export const getDashboard = Effect.gen(function* () {
 
   // A product brings in its lines' part of each total: the rush surcharge,
   // the discount and the minimum price count as in the revenue.
+  const ofChart = acceptedQuotes.filter((quote) =>
+    monthKeys.includes(quote.month)
+  )
   const productAmounts = new Map<number, number>()
-  const clientAmounts = new Map<number, number>()
-  for (const quote of acceptedQuotes) {
-    if (!monthKeys.includes(quote.month)) continue
-    add(clientAmounts, quote.quote.clientId, quote.totalCents)
+  const clientAmounts = revenueByClient(ofChart.map((quote) => quote.quote))
+  for (const quote of ofChart) {
     for (const line of quote.lines) {
       if (line.productId === null) continue
       add(

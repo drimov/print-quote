@@ -14,12 +14,15 @@ import type { NewClientFields } from "@/services/clients.validator"
 // A client as the form and its server functions check it.
 export type NewClient = NewClientFields
 
-export type ClientRow = {
+// An active client, as the lists and the choices of a quote name it.
+export type ActiveClient = {
   id: number
   name: string
   email: string
-  revenueCents: number
 }
+
+// A client of the list, with the revenue of its accepted quotes in cents.
+export type ClientRow = ActiveClient & { revenueCents: number }
 
 export type ArchivedClientRow = {
   id: number
@@ -65,14 +68,13 @@ const archivingDay = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris"
 })
 
-// The client list, ready to show. The revenue comes from accepted quotes,
-// which do not exist yet: every client stands at 0 until then.
+// The active clients, in the order they were added. Their revenue comes from
+// their quotes: listClientsWithRevenue in the quotes service.
 export const listClients = Effect.map(readClients, (clients) =>
-  clients.map((client): ClientRow => ({
+  clients.map((client): ActiveClient => ({
     id: client.id,
     name: clientName(client),
-    email: client.email,
-    revenueCents: 0
+    email: client.email
   }))
 )
 

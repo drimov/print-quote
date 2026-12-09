@@ -5,7 +5,6 @@ import {
   archiveClient,
   getClient,
   listArchivedClients,
-  listClients,
   restoreClient,
   updateClient
 } from "@/services/clients.service"
@@ -14,10 +13,11 @@ import {
   newClientValidator,
   updateClientValidator
 } from "@/services/clients.validator"
+import { listClientsWithRevenue } from "@/services/quotes.service"
 import { run } from "@/services/runtime"
 
 export const listClientsFn = createServerFn({ method: "GET" }).handler(() =>
-  run(listClients)
+  run(listClientsWithRevenue)
 )
 
 export const listArchivedClientsFn = createServerFn({ method: "GET" }).handler(

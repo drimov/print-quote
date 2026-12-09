@@ -40,7 +40,7 @@ import {
   spoolFormFields,
   spoolPalette
 } from "@/routes/-components/spool-form-dialog"
-import type { ClientRow, NewClient } from "@/services/clients.service"
+import type { ActiveClient, NewClient } from "@/services/clients.service"
 import type { ProductRow } from "@/services/products.service"
 import type {
   NewProductQuoteFields,
@@ -154,7 +154,7 @@ export function NewQuoteScreen({
 }: {
   // The draft a piece is added to; none for a new quote.
   addTo?: AddTo
-  clients: ClientRow[]
+  clients: ActiveClient[]
   // The products of the catalog: never an archived one.
   products: ProductRow[]
   importGcode: ImportGcode
@@ -828,7 +828,7 @@ function QuoteForm({
 }: {
   // The draft the piece is added to: no client nor subject asked.
   addTo: AddTo | undefined
-  clients: ClientRow[]
+  clients: ActiveClient[]
   // Null until the product is chosen.
   slicedFileId: number | null
   partName: string
