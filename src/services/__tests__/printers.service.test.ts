@@ -1,11 +1,12 @@
-import { Option } from "effect"
+import { Effect } from "effect"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { resetPrintersFake } from "@/data/printers.repository.fake"
 import {
   addPrinter,
   hourlyDepreciationCents,
-  listPrinters
+  listPrinters,
+  MissingLifetime
 } from "@/services/printers.service"
 
 vi.mock(
@@ -29,25 +30,31 @@ beforeEach(() => resetPrintersFake())
 
 describe("hourlyDepreciationCents", () => {
   it("spreads 1 650 € + 250 € − 400 € over 8 000 h as 0,19 € per hour", () => {
-    expect(hourlyDepreciationCents(voron)).toEqual(Option.some(19))
+    expect(Effect.runSync(hourlyDepreciationCents(voron))).toEqual(19)
   })
 
   it("counts the minutes of the lifetime", () => {
     expect(
-      hourlyDepreciationCents({
-        ...voron,
-        purchasePriceCents: 1000,
-        upgradesCents: 0,
-        resaleValueCents: 0,
-        lifetimeMinutes: 30
-      })
-    ).toEqual(Option.some(2000))
+      Effect.runSync(
+        hourlyDepreciationCents({
+          ...voron,
+          purchasePriceCents: 1000,
+          upgradesCents: 0,
+          resaleValueCents: 0,
+          lifetimeMinutes: 30
+        })
+      )
+    ).toEqual(2000)
   })
 
-  it("has no hourly depreciation without a lifetime", () => {
-    expect(hourlyDepreciationCents({ ...voron, lifetimeMinutes: 0 })).toEqual(
-      Option.none()
+  it("fails with a typed MissingLifetime error without a lifetime", () => {
+    const exit = Effect.runSyncExit(
+      hourlyDepreciationCents({ ...voron, lifetimeMinutes: 0 })
     )
+
+    expect(exit._tag).toBe("Failure")
+    expect(JSON.stringify(exit)).toContain("MissingLifetime")
+    expect(new MissingLifetime()._tag).toBe("MissingLifetime")
   })
 })
 
