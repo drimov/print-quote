@@ -11,9 +11,9 @@ import { renderQuotePdf } from "@/lib/quote-pdf-document"
 import { getQuote, type QuoteView } from "@/services/quotes.service"
 import { QUOTE_NUMBER_MAX_LENGTH } from "@/services/quotes.validator"
 import {
-  getCompanyLogo,
+  getCompanyLogoFile,
   getQuoteSettings,
-  logoDataUrl,
+  pdfLogoDataUrl,
   type QuoteSettingsView
 } from "@/services/settings.service"
 
@@ -178,9 +178,11 @@ export const getQuotePdf = (number: string) =>
       ...(quote.sentPdfHeader ?? pdfHeader(settings)),
       currency: settings.currencyAndTimeZone.currency,
       // A quote sent with its header keeps the logo it was sent with, or none.
-      logo: quote.sentPdfHeader
-        ? logoDataUrl(yield* getSentLogo(quote.quoteId))
-        : yield* getCompanyLogo
+      logo: yield* pdfLogoDataUrl(
+        quote.sentPdfHeader
+          ? yield* getSentLogo(quote.quoteId)
+          : yield* getCompanyLogoFile
+      )
     })
   })
 

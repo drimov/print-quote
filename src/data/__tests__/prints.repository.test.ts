@@ -422,10 +422,11 @@ describe.each(implementations)(
         ])
       })
 
-      // A replacement is recorded now, by the database or the fake: a print
-      // recorded an hour before or after it.
-      const hourBefore = () => new Date(Date.now() - 3600 * 1000)
-      const hourAfter = () => new Date(Date.now() + 3600 * 1000)
+      // A replacement recorded at noon, on the application's clock, as a
+      // print: a print recorded an hour before or after it.
+      const replacedAt = new Date("2026-12-10T12:00:00Z")
+      const hourBefore = () => new Date("2026-12-10T11:00:00Z")
+      const hourAfter = () => new Date("2026-12-10T13:00:00Z")
 
       const printerParts = async () => {
         const [nozzlePart, bedPart] = (
@@ -447,10 +448,11 @@ describe.each(implementations)(
         // day of the print; the bed is not.
         for (const priceCents of [1200, 1300])
           await run(
-            printerRepository.replaceWearPart(nozzlePart.id, {
-              replacedOn: "2026-12-10",
-              priceCents
-            })
+            printerRepository.replaceWearPart(
+              nozzlePart.id,
+              { replacedOn: "2026-12-10", priceCents },
+              replacedAt
+            )
           )
         await run(
           repository.addPrint(
@@ -474,10 +476,11 @@ describe.each(implementations)(
       it("takes the minutes of a backdated print recorded after a replacement off the new part", async () => {
         const { nozzlePart } = await printerParts()
         await run(
-          printerRepository.replaceWearPart(nozzlePart.id, {
-            replacedOn: "2026-12-10",
-            priceCents: 1200
-          })
+          printerRepository.replaceWearPart(
+            nozzlePart.id,
+            { replacedOn: "2026-12-10", priceCents: 1200 },
+            replacedAt
+          )
         )
         const added = await run(
           repository.addPrint(

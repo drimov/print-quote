@@ -104,7 +104,8 @@ export function fakeReplacementRows() {
 
 export const replaceWearPart: typeof Real.replaceWearPart = (
   wearPartId,
-  fields
+  fields,
+  recordedAt
 ) =>
   Effect.sync(() => {
     const part = partRows.find((row) => row.id === wearPartId)
@@ -115,7 +116,7 @@ export const replaceWearPart: typeof Real.replaceWearPart = (
       replacedOn: fields.replacedOn,
       priceCents: fields.priceCents,
       usedMinutes: part.usedMinutes,
-      recordedAt: new Date()
+      recordedAt
     })
     partRows = partRows.map((row) =>
       row.id === wearPartId ? { ...row, usedMinutes: 0 } : row

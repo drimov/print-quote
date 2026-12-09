@@ -219,9 +219,13 @@ export const updateWearPart = ({ id, ...fields }: WearPartUpdate) =>
 
 export const deleteWearPart = ({ id }: { id: number }) => removeWearPart(id)
 
-// Notes a replacement (day, price paid): the part's counter restarts from 0 h.
+// Notes a replacement (day, price paid) now: the part's counter restarts from
+// 0 h. Recorded on the application's clock, as a print, so that deleting a
+// print finds the replacements recorded after it (story 32).
 export const replaceWearPart = ({ wearPartId, ...fields }: ReplacementInput) =>
-  insertReplacement(wearPartId, fields)
+  Effect.flatMap(DateTime.now, (now) =>
+    insertReplacement(wearPartId, fields, DateTime.toDateUtc(now))
+  )
 
 export const updatePrinter = ({ id, ...fields }: PrinterUpdate) =>
   writePrinter(id, fields)

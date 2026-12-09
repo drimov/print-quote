@@ -64,3 +64,44 @@ test("an SVG is refused, then the logo is removed", async ({ page }) => {
   await expect(page.getByText("Logo retiré.")).toBeVisible()
   await expect(header(page).getByText("Aucun logo.")).toBeVisible()
 })
+
+// A logo form well over 1 Mo is refused from its announced size, before the
+// server reads it into memory (issue #227); a small one is read.
+test("a logo form well over 1 Mo is refused before it is read", async ({
+  page,
+  request,
+  baseURL
+}) => {
+  await openPage(page, "/settings")
+  const captured = page.waitForRequest((call) =>
+    call.url().includes("/_serverFn/")
+  )
+  // An SVG: refused by the server, nothing saved.
+  await header(page)
+    .getByLabel("Logo")
+    .setInputFiles({
+      name: "logo.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+    })
+  const call = await captured
+  const replay = (size: number) =>
+    request.fetch(call.url(), {
+      method: "POST",
+      headers: {
+        origin: new URL(baseURL ?? "").origin,
+        "sec-fetch-site": "same-origin",
+        "x-tsr-serverfn": "true"
+      },
+      multipart: {
+        file: {
+          name: "logo.png",
+          mimeType: "image/png",
+          buffer: Buffer.alloc(size)
+        }
+      }
+    })
+
+  expect((await replay(2 * 1024 * 1024)).status()).toBe(413)
+  expect((await replay(1024)).status()).toBe(200)
+})

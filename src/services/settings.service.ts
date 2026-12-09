@@ -29,6 +29,7 @@ import {
   type QuoteSettings,
   type WearFactors
 } from "@/data/settings.repository"
+import { isReadableImage } from "@/lib/logo-image"
 import { isLogoTooLarge, logoMimeType } from "@/services/settings.validator"
 
 export type FixedCostsInput = FixedCosts
@@ -261,17 +262,21 @@ export const saveCurrencyAndTimeZone = (input: CurrencyAndTimeZone) =>
 // The logo is over 1 Mo.
 export class LogoTooLarge extends Data.TaggedError("LogoTooLarge")<{}> {}
 
-// The logo is neither a PNG nor a JPEG (an SVG among others).
+// The logo is neither a PNG nor a JPEG (an SVG among others), or does not
+// decode as one (issue #227).
 export class UnsupportedLogo extends Data.TaggedError("UnsupportedLogo")<{}> {}
 
 // Saves the logo of the PDF header, replacing the one before: a PNG or a JPEG
-// of 1 Mo at most, its type read from its bytes (INTENT.md, Réglages).
+// of 1 Mo at most, its type read from its bytes (INTENT.md, Réglages), that
+// really decodes: a corrupted body would break the PDF.
 export const saveCompanyLogo = (file: File) =>
   Effect.gen(function* () {
     if (isLogoTooLarge(file.size)) return yield* new LogoTooLarge()
     const bytes = Buffer.from(yield* Effect.promise(() => file.arrayBuffer()))
     const mimeType = logoMimeType(bytes)
     if (!mimeType) return yield* new UnsupportedLogo()
+    if (!(yield* Effect.promise(() => isReadableImage(bytes, mimeType))))
+      return yield* new UnsupportedLogo()
     yield* writeCompanyLogo({ bytes, mimeType })
   })
 
@@ -281,6 +286,17 @@ export const removeCompanyLogo = deleteCompanyLogo
 // PDF file; null without a logo.
 export const logoDataUrl = (logo: CompanyLogo | undefined) =>
   logo ? `data:${logo.mimeType};base64,${logo.bytes.toString("base64")}` : null
+
+// A logo as a data URL for the PDF; null without a logo, or for one that does
+// not decode, saved before the server checked it (issue #227): the PDF is
+// then drawn without it instead of failing.
+export const pdfLogoDataUrl = (logo: CompanyLogo | undefined) =>
+  Effect.map(
+    Effect.promise(async () =>
+      logo ? isReadableImage(logo.bytes, logo.mimeType) : false
+    ),
+    (readable) => (readable ? logoDataUrl(logo) : null)
+  )
 
 // The logo of the settings, as a file: kept on a quote when it is sent.
 export const getCompanyLogoFile = readCompanyLogo
