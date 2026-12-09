@@ -18,7 +18,7 @@ Issue #91. Branche `story-28`, depuis `story-26` (en review, pas encore fusionn�
 
 ### business
 
-- `quotes.service.ts` : `cancelExpired` (à la fin) calcule le jour d’aujourd’hui dans le fuseau des réglages et appelle `cancelExpiredQuotes`. Il passe d’abord, en une ligne, dans `getQuote` (détail, PDF, email), `listQuotes`, `listClientQuotes` et `decideQuote`.
+- `quotes.service.ts` : `cancelExpired` (à la fin) calcule le jour d’aujourd’hui dans le fuseau des réglages et appelle `cancelExpiredQuotes`. Il passe d’abord, en une ligne, dans `getQuote` (détail, PDF, email), `listQuotes`, `listClientQuotes`, `decideQuote` et `reviseQuote`.
 
 ### ui
 
@@ -41,7 +41,7 @@ Points mineurs tranchés par l’agent (validation déléguée), à partir de `I
 1. **Quand l’annulation se fait : à la lecture**. `INTENT.md` dit seulement qu’un envoyé « dont la date de validité passe sans acceptation devient annulé », et le critère « when je l’ouvre, then il est annulé » ; le prototype n’a pas de tâche planifiée. Chaque lecture des devis (liste, fiche client, détail, PDF, email) et chaque décision commence par une seule requête qui annule les envoyés expirés : le statut gardé en base reste la seule vérité, pour les onglets, la garde de `decideQuote` et le tableau de bord à venir. Pas de tâche planifiée : rien à lancer ni à surveiller, et un devis n’est jamais vu envoyé après sa fin de validité.
 2. **Expiré quand** : le jour d’aujourd’hui, dans le fuseau des réglages, est après la date de fin de validité (date d’émission + validité). Le dernier jour de validité, le devis est encore envoyé.
 3. **Seul un envoyé expire** : un brouillon garde son statut (il n’est pas parti) ; un accepté ou un refusé aussi.
-4. **Pas de colonne** : aucune donnée nouvelle n’est nécessaire. La story 27 ajoute `cancelledAt` et `replacedById` ; une fois les deux fusionnées, la requête pourra aussi remplir `cancelledAt` (fusion simple, aucune migration en double).
+4. **Pas de colonne nouvelle** : aucune donnée nouvelle n’est nécessaire. La story 27 ajoute `cancelledAt` et `replacedById` ; la requête remplit `cancelledAt` (voir la décision 10).
 5. **Pas de note « expiré » à l’écran** : le badge « Annulé » et l’en-tête « valable jusqu’au … » disent déjà pourquoi ; une note distincte de celle de la story 27 (« remplacé par ») demanderait de savoir si le devis a été remplacé, ce que seule la story 27 garde.
 6. **e2e** : une spec écrite pour C3 par l’écran (brouillon, envoyé, accepté, refusé, chacun dans son onglet) passe sur le code de départ : retirée, comme tout test vert avant le code, et signalée.
 7. **Tests existants** : `quotes-list.service.test.ts`, `quotes-list.test.tsx` et `clients.test.tsx` prennent le fake des réglages, que la liste lit désormais (fuseau horaire).
