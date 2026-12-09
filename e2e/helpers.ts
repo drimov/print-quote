@@ -19,24 +19,30 @@ export const archives = (page: Page) =>
     has: page.getByRole("heading", { name: "Archives" })
   })
 
+// The sample OrcaSlicer G-code (2 copies of 11,34 g of PETG, 2 h 5 min 12 s)
+// with a printer, a brand and a part of this run: "Core One <tag>",
+// "Atelier<tag>", "piece-<tag>".
+export function taggedGcode(tag: string) {
+  return readFileSync("src/services/__tests__/fixtures/sample.gcode", "utf8")
+    .replace(
+      "; filament_vendor = Prusament",
+      `; filament_vendor = Atelier${tag}`
+    )
+    .replace(
+      "; printer_model = Voron 2.4 350",
+      `; printer_model = Core One ${tag}`
+    )
+    .replaceAll("phone-stand.stl", `piece-${tag}.stl`)
+}
+
 // Creates a draft quote through the screens, with a printer, a spool, a part
 // and a new client of this run (names ending with `tag`), for this subject;
 // gives back its number and the client's name.
 export async function createQuote(page: Page, tag: string, subject: string) {
   const printerModel = `Core One ${tag}`
-  const brand = `Atelier${tag}`
   const partName = `piece-${tag}`
   const company = `Client ${tag}`
-  const gcode = readFileSync(
-    "src/services/__tests__/fixtures/sample.gcode",
-    "utf8"
-  )
-    .replace("; filament_vendor = Prusament", `; filament_vendor = ${brand}`)
-    .replace(
-      "; printer_model = Voron 2.4 350",
-      `; printer_model = ${printerModel}`
-    )
-    .replaceAll("phone-stand.stl", `${partName}.stl`)
+  const gcode = taggedGcode(tag)
 
   await openPage(page, "/printers")
   await page.getByRole("button", { name: "Ajouter une imprimante" }).click()

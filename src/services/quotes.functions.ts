@@ -2,12 +2,14 @@ import { createServerFn } from "@tanstack/react-start"
 
 import { clientIdValidator } from "@/services/clients.validator"
 import {
+  createProductQuote,
   createQuote,
   getQuote,
   listClientQuotes,
   listQuotes
 } from "@/services/quotes.service"
 import {
+  newProductQuoteValidator,
   newQuoteValidator,
   quoteNumberValidator
 } from "@/services/quotes.validator"
@@ -18,6 +20,12 @@ import { run } from "@/services/runtime"
 export const createQuoteFn = createServerFn({ method: "POST" })
   .validator(newQuoteValidator)
   .handler(({ data }) => run(toResult(createQuote(data))))
+
+// Creates a draft quote for a product of the catalog; gives back its number,
+// or the tag of a missing rate.
+export const createProductQuoteFn = createServerFn({ method: "POST" })
+  .validator(newProductQuoteValidator)
+  .handler(({ data }) => run(toResult(createProductQuote(data))))
 
 // A quote ready to show; null when there is none with this number.
 export const getQuoteFn = createServerFn({ method: "GET" })

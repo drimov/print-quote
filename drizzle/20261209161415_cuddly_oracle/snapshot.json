@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "890c6330-86d5-457d-8d44-ea7ceeba28d8",
+  "prevIds": [
+    "54b8bb01-0549-408b-ad8d-16502cf856b3"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "quote_lines",
+        "productId"
+      ],
+      "writes": [
+        "s|col|public.quote_lines.productId",
+        "n|col|public.quote_lines.productId",
+        "e|col|public.quote_lines.productId"
+      ],
+      "reads": [
+        "n|tbl|public.quote_lines",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "quote_lines"
+      ],
+      "writes": [
+        "s|fk|public.quote_lines.quote_lines_productId_products_id_fkey",
+        "n|fk|public.quote_lines.quote_lines_productId_products_id_fkey",
+        "e|fk|public.quote_lines.quote_lines_productId_products_id_fkey",
+        "n|con|public.quote_lines.quote_lines_productId_products_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.quote_lines",
+        "n|sch|public",
+        "n|tbl|public.products",
+        "n|sch|public",
+        "n|col|public.quote_lines.productId",
+        "n|col|public.products.id",
+        "e|uniqueness|public.products.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quote_lines",
+        "name": "productId",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quote_lines",
+        "name": "quote_lines_productId_products_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "productId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "products",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

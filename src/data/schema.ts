@@ -255,11 +255,14 @@ export const quoteDayCounters = pgTable("quote_day_counters", {
 // filament counted (hundredths of g), the plates and the time of one plate
 // (seconds) as counted, each cost in cents and the hourly rate of each labor
 // step. A line calculated before the failures were counted keeps 0 for them.
+// A line made from a product of the catalog keeps that product (null for a
+// one-off part): its minutes are the product's, shown without being typed.
 export const quoteLines = pgTable("quote_lines", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   quoteId: integer()
     .notNull()
     .references(() => quotes.id, { onDelete: "cascade" }),
+  productId: integer().references(() => products.id),
   slicedFileId: integer()
     .notNull()
     .references(() => slicedFiles.id),

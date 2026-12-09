@@ -43,7 +43,8 @@ const implementations = [
   {
     name: "real",
     repository: Real,
-    reset: () => db.execute(sql`truncate table products restart identity`)
+    reset: () =>
+      db.execute(sql`truncate table products restart identity cascade`)
   },
   {
     name: "fake",

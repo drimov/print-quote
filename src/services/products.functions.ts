@@ -5,6 +5,7 @@ import {
   archiveProduct,
   listArchivedProducts,
   listProducts,
+  productSlicedFile,
   restoreProduct,
   updateProduct
 } from "@/services/products.service"
@@ -21,6 +22,12 @@ import { run } from "@/services/runtime"
 export const listProductsFn = createServerFn({ method: "GET" }).handler(() =>
   run(listProducts)
 )
+
+// The G-code of a product of the catalog, its spool and printer recognized,
+// for a new quote.
+export const productSlicedFileFn = createServerFn({ method: "GET" })
+  .validator(productIdValidator)
+  .handler(({ data }) => run(productSlicedFile(data.id)))
 
 export const addProductFn = createServerFn({ method: "POST" })
   .validator(newProductValidator)
