@@ -22,6 +22,7 @@ import { gcodesSeed } from "@/data/sliced-files.seed"
 import { spoolsSeed } from "@/data/spool.seed"
 import { getQuotePrints, recordPrint } from "@/services/prints.service"
 import { addProduct, archiveProduct } from "@/services/products.service"
+import { pdfHeader } from "@/services/quote-pdf.service"
 import {
   addProductQuoteLine,
   adjustQuote,
@@ -32,6 +33,7 @@ import {
   parseQuoteNumber,
   reviseQuote
 } from "@/services/quotes.service"
+import { getQuoteSettings } from "@/services/settings.service"
 import { importSlicedFile } from "@/services/sliced-file.service"
 import { weighSpool } from "@/services/spool.service"
 
@@ -363,14 +365,15 @@ const dayOf = (moment: Date) =>
     DateTime.setZoneNamedUnsafe(DateTime.fromDateUnsafe(moment), timeZone)
   )
 
-// Marks a draft sent at this moment, as the email would: no email leaves.
+// Marks a draft sent at this moment, as the email would, with the header of
+// its PDF kept (INTENT.md, Cycle de vie): no email leaves.
 const markSent = (number: string, moment: Date) =>
   Effect.gen(function* () {
     const parsed = parseQuoteNumber(number)
     const quote =
       parsed && (yield* readQuote(parsed.issuedOn, parsed.dayNumber))
     if (!quote) return yield* Effect.die(`No quote ${number}`)
-    yield* markQuoteSent(quote.id, moment)
+    yield* markQuoteSent(quote.id, moment, pdfHeader(yield* getQuoteSettings))
   })
 
 const seed = (base: BaseRows, now: Date) =>
