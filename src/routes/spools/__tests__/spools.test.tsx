@@ -36,6 +36,16 @@ describe("SpoolsScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ajouter une bobine" }))
     expect(await screen.findByText("Nouvelle bobine")).toBeTruthy()
     expect(screen.getByText("Choisie : Orange")).toBeTruthy()
+    expect(
+      (screen.getByLabelText("Matériau") as HTMLInputElement).placeholder
+    ).toBe("PETG")
+    expect(
+      (screen.getByLabelText("Marque") as HTMLInputElement).placeholder
+    ).toBe("Prusament")
+    expect(
+      (screen.getByLabelText("Nom de la couleur") as HTMLInputElement)
+        .placeholder
+    ).toBe("orange")
     fireEvent.click(screen.getByRole("button", { name: "Bleu" }))
     expect(screen.getByText("Choisie : Bleu")).toBeTruthy()
   })
@@ -48,6 +58,15 @@ describe("SpoolsScreen", () => {
       await screen.findByText("Modifier : ABS Artillery turquoise")
     ).toBeTruthy()
     expect(screen.getByText("Choisie : Turquoise")).toBeTruthy()
+    expect((screen.getByLabelText("Matériau") as HTMLInputElement).value).toBe(
+      "ABS"
+    )
+    expect((screen.getByLabelText("Marque") as HTMLInputElement).value).toBe(
+      "Artillery"
+    )
+    expect(
+      (screen.getByLabelText("Nom de la couleur") as HTMLInputElement).value
+    ).toBe("turquoise")
   })
 
   it("opens the weighing form", async () => {

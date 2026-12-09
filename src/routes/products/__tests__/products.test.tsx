@@ -11,7 +11,7 @@ import {
 afterEach(cleanup)
 
 describe("ProductsScreen", () => {
-  it("shows each product with its material, printer, margin and unit price", async () => {
+  it("shows each product with its material, printer, settings, margin and unit price", async () => {
     await renderScreen(<ProductsScreen {...productsFixture} />)
 
     expect(screen.getByRole("heading", { name: "Produits" })).toBeTruthy()
@@ -23,6 +23,12 @@ describe("ProductsScreen", () => {
     ).toBeTruthy()
     expect(
       screen.getByText("Voron 2.4 350, plateau de 3 h 12 pour 2 pièce(s)")
+    ).toBeTruthy()
+    expect(
+      screen.getByText("Réglages : 0,20 mm · 25 % · 4 parois")
+    ).toBeTruthy()
+    expect(
+      screen.getByText("Réglages : 0,16 mm · 40 % · 5 parois")
     ).toBeTruthy()
     expect(screen.getByText("89 %")).toBeTruthy()
     expect(screen.getByText("340,21 €")).toBeTruthy()

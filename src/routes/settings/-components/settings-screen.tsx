@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { InlineField } from "@/routes/-components/form-dialog"
 import type {
+  LaborStepGroup,
   SettingGroup,
   SettingsData
 } from "@/routes/settings/-components/settings.fixtures"
@@ -80,6 +81,7 @@ function SettingGroupPanel({ group }: { group: SettingGroup }) {
           <InlineField key={field.id} field={field} />
         )
       )}
+      {group.laborSteps && <LaborStepsGrid groups={group.laborSteps} />}
       {group.legalNotice && (
         <>
           <Label
@@ -106,5 +108,46 @@ function SettingGroupPanel({ group }: { group: SettingGroup }) {
         Enregistrer
       </Button>
     </section>
+  )
+}
+
+// One row per step: its label, then its minutes and its rate.
+function LaborStepsGrid({ groups }: { groups: LaborStepGroup[] }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_76px_84px] items-center gap-2 text-sm">
+      <span />
+      <span className="text-xs font-semibold text-muted-foreground">
+        Minutes
+      </span>
+      <span className="text-xs font-semibold text-muted-foreground">Taux</span>
+      {groups.map((labor) => (
+        <Fragment key={labor.title}>
+          <h3 className="col-span-full pt-1.5 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase">
+            {labor.title}
+          </h3>
+          {labor.steps.map((step) => (
+            <Fragment key={step.minutesId}>
+              <Label
+                htmlFor={step.minutesId}
+                className="leading-snug font-normal text-muted-foreground"
+              >
+                {step.label}
+              </Label>
+              <Input
+                id={step.minutesId}
+                defaultValue={step.minutes}
+                className="tabular-nums"
+              />
+              <Input
+                id={step.rateId}
+                defaultValue={step.rate}
+                aria-label={`Taux, ${step.label}`}
+                className="tabular-nums"
+              />
+            </Fragment>
+          ))}
+        </Fragment>
+      ))}
+    </div>
   )
 }

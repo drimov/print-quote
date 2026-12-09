@@ -21,10 +21,15 @@ Son but est d'aider l'imprimeur à :
 
 - L'imprimeur passe lui-même le fichier 3D (STL ou équivalent, reçu ou créé) dans son slicer, OrcaSlicer, puis importe le G-code exporté. L'outil ne tranche pas.
 - Un G-code par ligne de devis, 50 Mo au plus. L'outil garde les valeurs lues et la miniature, pas le fichier.
-- Valeurs lues : filament utilisé (mm, cm³, g) et temps d'impression estimé ; matériau, marque, couleur, diamètre et densité du profil de filament ; modèle et profil d'imprimante ; hauteur de couche, remplissage, supports (activés, type) ; nombre de copies sur le plateau ; miniatures.
+- Valeurs lues : filament utilisé (mm, cm³, g) et temps d'impression estimé ; matériau, marque, code couleur, diamètre et densité du profil de filament ; modèle d'imprimante ; supports (activés, type) ; réglages d'impression (hauteur de couche, remplissage, nombre de parois) ; nom et nombre des copies sur le plateau ; miniatures.
+- Le nom de la pièce (nom du fichier STL) préremplit la désignation, et l'objet d'un nouveau devis ; l'imprimeur le corrige au besoin.
+- Les réglages d'impression s'affichent avec la pièce et sur la fiche produit (« 0,20 mm · 25 % · 4 parois »), pour la retrancher à l'identique.
+- Le prix du filament saisi dans le slicer n'est pas utilisé : le prix au kg vient de la bobine.
 - Le poids donné par le slicer comprend déjà supports, bordure et purge : les supports ne sont pas comptés à part.
 - Si la bobine choisie a une autre densité que le profil du slicer, le poids est recalculé : volume (cm³) × densité.
-- L'outil reconnaît la bobine (matériau, marque, couleur) et l'imprimante du fichier quand elles existent ; sinon l'imprimeur les choisit.
+- L'outil reconnaît la bobine en comparant le matériau et la marque du G-code à ceux des bobines, puis le code couleur à leur teinte quand il est identique. Une seule bobine correspond : elle est choisie. Plusieurs : l'imprimeur choisit parmi elles. Aucune : l'outil propose de créer la bobine, préremplie avec le matériau, la marque et la teinte du G-code ; les fichiers suivants avec ce profil la retrouvent.
+- L'imprimante est reconnue par son modèle ; sinon l'imprimeur la choisit.
+- La bobine s'affiche par sa pastille de teinte et son nom ; si son stock ne suffit pas pour la quantité, une icône d'avertissement l'indique, avec le détail au survol ou au toucher.
 
 ### Réglages
 
@@ -32,7 +37,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 - **En-tête du devis PDF** : nom, adresse, SIRET, email d'envoi, téléphone, logo.
 - **Frais fixes de l'atelier, par mois** : loyer ou part du logement, taxe foncière, charges, assurances, logiciels, internet et téléphone, équipement amorti (chacun 0 ou plus) ; heures d'impression par mois (au moins 1). L'outil affiche le coût par heure d'impression qui en découle.
-- **Main-d'œuvre** : un taux horaire par étape (voir Ligne de devis).
+- **Main-d'œuvre** : pour chaque étape, un taux horaire et des minutes par défaut, utilisées pour une pièce ponctuelle (un produit du catalogue a les siennes). Les étapes sont regroupées par unité de comptage : une fois par lot, à chaque plateau, à chaque pièce.
 - **Électricité et consommables** : prix du kWh (4 décimales) ; consommables par heure d'impression (colle ou laque, alcool, papier abrasif, déshydratant, électricité du séchoir).
 - **Impressions ratées** : un taux d'échec par matériau, de 0 à 99 % (à 100 %, aucune pièce ne sortirait bonne).
 - **Usure de la buse** : un coefficient par matériau, 1 par défaut, plus élevé pour un filament abrasif.
@@ -54,7 +59,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 ### Bobine
 
-- Nom (matériau, marque, couleur ; obligatoire, 80 caractères au plus) ; prix d'achat (obligatoire, supérieur à 0) ; poids net de filament (1 000 g par défaut) ; seuil d'alerte en grammes (obligatoire, supérieur à 0) ; poids de la bobine vide, emplacement (80 caractères au plus), diamètre (1,75 mm par défaut), fournisseur, dates d'achat et d'ouverture (facultatifs) ; teinte, choisie dans une palette ou librement, affichée sur sa carte.
+- Matériau (ex. PETG), marque (le fabricant, ex. Prusament) et nom de la couleur : obligatoires, 80 caractères au plus en tout ; le nom affiché de la bobine les réunit (« PETG Prusament orange ») ; prix d'achat (obligatoire, supérieur à 0) ; poids net de filament (1 000 g par défaut) ; seuil d'alerte en grammes (obligatoire, supérieur à 0) ; poids de la bobine vide, emplacement (80 caractères au plus), diamètre (1,75 mm par défaut), fournisseur (le magasin où elle est achetée, distinct de la marque), dates d'achat et d'ouverture (facultatifs) ; teinte, choisie dans une palette ou librement, affichée sur sa carte.
 - **Prix au kg** = prix d'achat / poids net.
 - **Référence** = matériau + marque + couleur. Une ligne de devis choisit une référence ; son prix au kg est celui de la dernière bobine achetée de cette référence.
 - **Pesée** : restant = poids pesé − poids de la bobine vide. Si la bobine n'a pas de poids à vide, la pesée le demande et le garde.
@@ -80,8 +85,8 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
 
 - Quantité : de 1 à 999. Marge réelle : de 0 à 95 %, reprise du produit ou saisie pour la pièce ponctuelle.
 - Bobine (référence de filament) et imprimante : préremplies depuis le G-code, modifiables.
-- Minutes de main-d'œuvre par étape : reprises du produit, ou saisies pour la pièce ponctuelle ; modifiables sur la ligne.
-- Autres coûts : un libellé et un montant (0 ou plus), facultatifs.
+- Minutes de main-d'œuvre par étape : reprises du produit, ou des minutes par défaut des réglages pour une pièce ponctuelle ; la ligne les affiche sans les saisir, regroupées par lot, plateau et pièce. Une durée de 60 minutes ou plus s'affiche en heures et minutes.
+- Autres coûts : un montant (0 ou plus), facultatif.
 - Plateaux = quantité / copies par plateau, arrondi au supérieur. Temps d'impression = plateaux × temps d'un plateau.
 - **Coût de revient de la ligne** = somme de :
   1. **Filament** = poids d'une pièce (poids du G-code / copies par plateau) × quantité / 1000 × prix au kg ;
@@ -104,6 +109,8 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
 - **Bénéfice net** = total HT − coût de revient. **Marge réelle** = bénéfice net / total HT. **Temps passé** = temps d'impression + main-d'œuvre. **Gain horaire** = bénéfice net / temps passé.
 - Acompte = total HT × acompte ; solde = total HT − acompte.
 - Un statut s'affiche toujours en badge.
+- Le client et l'objet se présentent ensemble, en tête des pièces.
+- Le total HT, le bénéfice net et la marge réelle, les avertissements du devis (stock insuffisant, réglages modifiés depuis le calcul) et son action principale restent visibles en permanence, y compris sur tablette et téléphone.
 
 ### Cycle de vie d'un devis
 
@@ -200,6 +207,10 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 | Électricité           | electricity         |
 | Solde                 | balance             |
 | Objet                 | subject             |
+| Marque                | brand               |
+| Fournisseur           | supplier            |
+| Réglages d'impression | printSettings       |
+| Minutes par défaut    | defaultMinutes      |
 
 ## Contraintes
 
@@ -227,7 +238,11 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - Importer un G-code d'OrcaSlicer remplit le filament (g), le temps d'impression, le matériau, l'imprimante, le nombre de copies et la miniature.
 - Un fichier de plus de 50 Mo est refusé avec un message.
 - Avec une bobine de densité différente de celle du profil, le poids est recalculé depuis le volume.
-- La bobine et l'imprimante du fichier sont reconnues quand elles existent.
+- La bobine est reconnue par matériau, marque et code couleur ; l'imprimante par modèle.
+- Sans bobine correspondante, « Créer la bobine » ouvre une fiche préremplie avec le matériau, la marque et la teinte du G-code ; un nouveau G-code du même profil la retrouve.
+- Une bobine dont le stock ne suffit pas pour la quantité affiche une icône d'avertissement, dont le détail s'affiche au survol ou au toucher.
+- La désignation et l'objet d'un nouveau devis sont préremplis avec le nom de la pièce lu dans le G-code.
+- Les supports et les réglages d'impression (hauteur de couche, remplissage, parois) lus dans le G-code s'affichent.
 
 ### Réglages
 
@@ -278,6 +293,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 
 - Un produit sans nom est refusé.
 - Une ligne créée depuis un produit reprend son G-code, ses minutes de main-d'œuvre et sa marge réelle.
+- Une pièce ponctuelle prend les minutes par défaut des réglages.
 - Retirer un produit du catalogue l'archive ; il peut être restauré, et les devis qui l'utilisent ne changent pas.
 
 ### Ligne et devis
@@ -286,7 +302,8 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - 10 pièces à 4 copies par plateau font 3 plateaux.
 - Avec 10 € de filament, électricité et usure, et 10 % d'échec, les échecs ajoutent 1,11 €.
 - Un total HT de 1 000 € avec 30 % d'acompte donne un acompte de 300 € et un solde de 700 €.
-- Les minutes de main-d'œuvre, la bobine, l'imprimante et les autres coûts d'une ligne se modifient sur un brouillon ; l'objet et la validité du devis aussi.
+- La bobine, l'imprimante et les autres coûts d'une ligne se modifient sur un brouillon ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre s'affichent sans se saisir sur le devis.
+- Sur tablette et téléphone, le total HT, le bénéfice net, les avertissements et l'action principale restent visibles pendant le défilement du devis.
 - Avec un poids de 20 g par pièce et 10 pièces, le filament compté est 200 g.
 - Une marge réelle au-dessus de 95 %, ou une quantité hors de 1 à 999, est refusée.
 - Une urgence, une remise ou un acompte hors de 0 à 100 % est refusé ; un nombre de minutes négatif ou non entier aussi.

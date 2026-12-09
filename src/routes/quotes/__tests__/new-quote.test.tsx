@@ -1,11 +1,27 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react"
+import { cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
 import { NewQuoteScreen } from "@/routes/quotes/-components/new-quote-screen"
-import { newQuoteFixture } from "@/routes/quotes/-components/new-quote.fixtures"
+import {
+  lowStockNewQuoteFixture,
+  newQuoteFixture,
+  unknownSpoolNewQuoteFixture
+} from "@/routes/quotes/-components/new-quote.fixtures"
 
 afterEach(cleanup)
+
+async function readFile(data = newQuoteFixture) {
+  await renderScreen(<NewQuoteScreen {...data} />)
+  fireEvent.click(screen.getByRole("button", { name: "Choisir un fichier" }))
+  await screen.findByText("1-barrel-short.gcode")
+}
+
+function summaryValue(label: string) {
+  const row = screen.getByText(label).closest("tr")
+  if (!row) throw new Error(`No summary row ${label}`)
+  return row.lastElementChild?.textContent
+}
 
 describe("NewQuoteScreen", () => {
   it("starts on the drop zone for the OrcaSlicer G-code", async () => {
@@ -20,30 +36,91 @@ describe("NewQuoteScreen", () => {
     expect(screen.queryByLabelText("Objet")).toBeNull()
   })
 
-  it("shows the values read from the file, then the quote form", async () => {
-    await renderScreen(<NewQuoteScreen {...newQuoteFixture} />)
+  it("shows the values read from the file", async () => {
+    await readFile()
 
-    fireEvent.click(screen.getByRole("button", { name: "Choisir un fichier" }))
-
-    expect(await screen.findByText("1-barrel-short.gcode")).toBeTruthy()
-    expect(screen.getByText("16,65 g, supports compris")).toBeTruthy()
-    expect(screen.getByText("1 h 12 min 55 s")).toBeTruthy()
-    expect(screen.getByText("ABS Artillery, #26A69A")).toBeTruthy()
-    expect(screen.getByText("Voron 2.4 350, buse 0,4")).toBeTruthy()
+    expect(summaryValue("Filament")).toBe("16,65 g")
+    expect(summaryValue("Supports")).toBe("Oui, arborescents (auto)")
+    expect(summaryValue("Temps d’impression")).toBe("1 h 12 min 55 s")
+    expect(summaryValue("Bobine")).toBe("ABS Artillery turquoise")
+    expect(summaryValue("Imprimante")).toBe("Voron 2.4 350")
+    expect(summaryValue("Pièces sur le plateau")).toBe("1")
+    expect(summaryValue("Réglages")).toBe("0,20 mm · 25 % · 4 parois")
+    expect(screen.queryByText("Profil de filament")).toBeNull()
     expect(
       screen.getByText(
-        /^Bobine trouvée : ABS Artillery turquoise, 642 g en stock/
+        "Bobine et imprimante reconnues d’après le G-code (matériau, marque, couleur ; modèle)."
       )
     ).toBeTruthy()
+    expect(screen.queryByLabelText(/^Attention/)).toBeNull()
+  })
 
-    expect((screen.getByLabelText("Objet") as HTMLInputElement).value).toBe(
-      "Canon court, pièce unique"
+  it("warns when the matched spool lacks filament", async () => {
+    await readFile(lowStockNewQuoteFixture)
+
+    const warning = screen.getByLabelText(
+      "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock"
     )
-    expect(screen.getByLabelText("Client").textContent).toContain("Thomas Rey")
-    expect(screen.getByLabelText("Désignation")).toBeTruthy()
+    expect(warning.parentElement?.getAttribute("title")).toBe(
+      "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock"
+    )
+    expect(summaryValue("Bobine")).toBe("ABS Artillery turquoise")
+  })
+
+  it("offers to create the spool the G-code asks for when none matches", async () => {
+    await readFile(unknownSpoolNewQuoteFixture)
+
+    expect(summaryValue("Bobine")).toBe("Aucune bobine en stock")
+    expect(screen.queryByText(/^Bobine et imprimante reconnues/)).toBeNull()
+    const alert = screen.getByRole("status")
+    expect(alert.textContent).toBe(
+      "Le G-code demande ABS Artillery, couleur #2B2B33 : aucune bobine ne correspond.Créer la bobine"
+    )
+
+    fireEvent.click(
+      within(alert).getByRole("button", { name: "Créer la bobine" })
+    )
+
+    expect(await screen.findByText("Nouvelle bobine")).toBeTruthy()
+    expect((screen.getByLabelText("Matériau") as HTMLInputElement).value).toBe(
+      "ABS"
+    )
+    expect((screen.getByLabelText("Marque") as HTMLInputElement).value).toBe(
+      "Artillery"
+    )
+    const colorName = screen.getByLabelText(
+      "Nom de la couleur"
+    ) as HTMLInputElement
+    expect(colorName.value).toBe("")
+    expect(colorName.placeholder).toBe("noir")
     expect(
-      (screen.getByLabelText("Marge réelle de la pièce") as HTMLInputElement)
-        .value
+      screen.getByRole("button", { name: "Noir" }).getAttribute("aria-pressed")
+    ).toBe("true")
+    expect(
+      screen.getByText(
+        "Matériau, marque et teinte repris du G-code : les prochains fichiers avec ce profil retrouveront cette bobine."
+      )
+    ).toBeTruthy()
+  })
+
+  it("shows the quote form, client first, filled from the file", async () => {
+    await readFile()
+
+    const client = screen.getByLabelText("Client")
+    const subject = screen.getByLabelText("Objet") as HTMLInputElement
+    expect(client.textContent).toContain("Thomas Rey")
+    expect(subject.value).toBe("1-barrel-short")
+    expect(
+      client.compareDocumentPosition(subject) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(
+      (screen.getByLabelText("Désignation") as HTMLInputElement).value
+    ).toBe("1-barrel-short")
+    expect(
+      screen.getByText("Repris du nom du fichier STL, à corriger au besoin.")
+    ).toBeTruthy()
+    expect(
+      (screen.getByLabelText("Marge réelle") as HTMLInputElement).value
     ).toBe("55 %")
     expect((screen.getByLabelText("Quantité") as HTMLInputElement).value).toBe(
       "1"
@@ -56,10 +133,9 @@ describe("NewQuoteScreen", () => {
   })
 
   it("switches between a catalog product and a one-off part", async () => {
-    await renderScreen(<NewQuoteScreen {...newQuoteFixture} />)
-    fireEvent.click(screen.getByRole("button", { name: "Choisir un fichier" }))
+    await readFile()
 
-    const product = await screen.findByRole("button", {
+    const product = screen.getByRole("button", {
       name: "Un produit du catalogue"
     })
     expect(
@@ -72,8 +148,11 @@ describe("NewQuoteScreen", () => {
 
     expect(product.getAttribute("aria-pressed")).toBe("true")
     expect(screen.getByLabelText("Produit").textContent).toContain(
-      "Canon court classique, marge réelle 33 %"
+      "Canon court classique"
     )
+    expect(screen.getByLabelText("Produit").textContent).not.toContain("marge")
     expect(screen.queryByLabelText("Désignation")).toBeNull()
+    expect(screen.queryByLabelText("Marge réelle")).toBeNull()
+    expect(screen.getByLabelText("Quantité")).toBeTruthy()
   })
 })

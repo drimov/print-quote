@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { Layers } from "lucide-react"
+import { Layers, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -15,7 +15,10 @@ import {
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
 import { labels } from "@/lib/labels"
 import { cn } from "@/lib/utils"
+import { SpoolFormDialog } from "@/routes/-components/spool-form-dialog"
+import type { Swatch } from "@/routes/-components/spool-form-dialog"
 import type {
+  GcodeSpool,
   NewQuoteData,
   NewQuoteForm,
   SlicedFile
@@ -25,11 +28,17 @@ const panel = "rounded-lg border border-border bg-card"
 // Label on the left, control on the right (prototype .field).
 const field =
   "grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2 text-sm sm:grid-cols-[minmax(0,1fr)_128px]"
+// Label above, control full width (prototype .field-stack).
+const stackedField = "grid gap-1 text-sm"
+// Label on the left, wider control on the right (client).
+const clientField =
+  "grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] items-center gap-2 text-sm"
 const fieldLabel = "font-normal leading-normal text-muted-foreground"
 
 export function NewQuoteScreen({
   slicedFile,
   form,
+  swatches,
   draftQuoteNumber
 }: NewQuoteData) {
   const [fileRead, setFileRead] = useState(false)
@@ -40,7 +49,7 @@ export function NewQuoteScreen({
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
         {fileRead ? (
           <>
-            <FileSummary slicedFile={slicedFile} />
+            <FileSummary slicedFile={slicedFile} swatches={swatches} />
             <QuoteForm form={form} draftQuoteNumber={draftQuoteNumber} />
           </>
         ) : (
@@ -66,13 +75,22 @@ export function NewQuoteScreen({
   )
 }
 
-function FileSummary({ slicedFile }: { slicedFile: SlicedFile }) {
+function FileSummary({
+  slicedFile,
+  swatches
+}: {
+  slicedFile: SlicedFile
+  swatches: Swatch[]
+}) {
+  const { spool } = slicedFile
   const values = [
     ["Filament", slicedFile.filament],
+    ["Supports", slicedFile.supports],
     ["Temps d’impression", slicedFile.printTime],
-    ["Profil de filament", slicedFile.filamentProfile],
+    ["Bobine", <SpoolValue key="spool" spool={spool} />],
     ["Imprimante", slicedFile.printer],
-    ["Pièces sur le plateau", slicedFile.copiesPerPlate]
+    ["Pièces sur le plateau", slicedFile.copiesPerPlate],
+    ["Réglages", slicedFile.settings]
   ] as const
 
   return (
@@ -100,20 +118,113 @@ function FileSummary({ slicedFile }: { slicedFile: SlicedFile }) {
               key={label}
               className="border-t border-b-0 hover:bg-transparent"
             >
-              <TableCell className="px-3 py-2 whitespace-normal text-muted-foreground">
+              <TableCell className="px-3 py-2 align-top text-muted-foreground">
                 {label}
               </TableCell>
-              <TableCell className="px-3 py-2 text-right whitespace-normal">
+              <TableCell className="px-3 py-2 text-right align-top [overflow-wrap:anywhere] whitespace-normal">
                 {value}
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      <p className="text-[13px] font-semibold text-success">
-        {slicedFile.match}
-      </p>
+      {spool.status === "unknown" ? (
+        <UnknownSpool spool={spool} swatches={swatches} />
+      ) : (
+        <p className="text-[13px] text-muted-foreground">
+          Bobine et imprimante reconnues d’après le G-code (matériau, marque,
+          couleur ; modèle).
+        </p>
+      )}
     </div>
+  )
+}
+
+function SpoolValue({ spool }: { spool: GcodeSpool }) {
+  if (spool.status === "unknown") {
+    return (
+      <span className="font-semibold text-status-declined">
+        Aucune bobine en stock
+      </span>
+    )
+  }
+  return (
+    <>
+      <span className="inline-flex items-start gap-1.5">
+        <SpoolDot color={spool.color} className="mt-0.75" />
+        {spool.name}
+      </span>
+      {spool.status === "lowStock" ? (
+        <span
+          title={spool.warning}
+          className="ml-1.5 inline-flex cursor-help align-[-3px] text-status-declined"
+        >
+          <TriangleAlert
+            aria-label={spool.warning}
+            className="size-4.25"
+            strokeWidth={2.2}
+          />
+        </span>
+      ) : null}
+    </>
+  )
+}
+
+function UnknownSpool({
+  spool,
+  swatches
+}: {
+  spool: Extract<GcodeSpool, { status: "unknown" }>
+  swatches: Swatch[]
+}) {
+  const [open, setOpen] = useState(false)
+  const [color, setColor] = useState(spool.color)
+
+  return (
+    <>
+      <output className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-status-declined px-3 py-2.5 text-sm">
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <SpoolDot color={spool.color} />
+          <span>
+            Le G-code demande <b>{spool.requested}</b>, couleur{" "}
+            {spool.colorCode} : aucune bobine ne correspond.
+          </span>
+        </span>
+        <Button
+          variant="outline"
+          className="h-9 bg-card px-3.5 font-semibold"
+          onClick={() => {
+            setColor(spool.color)
+            setOpen(true)
+          }}
+        >
+          Créer la bobine
+        </Button>
+      </output>
+      <SpoolFormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Nouvelle bobine"
+        fields={spool.spoolForm}
+        swatches={swatches}
+        color={color}
+        onColorChange={setColor}
+        note={spool.note}
+      />
+    </>
+  )
+}
+
+// The spool's tint, as a small round dot.
+function SpoolDot({ color, className }: { color: string; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 14 14"
+      className={cn("size-3.5 flex-none", className)}
+      aria-hidden
+    >
+      <circle cx="7" cy="7" r="7" fill={color} />
+    </svg>
   )
 }
 
@@ -132,13 +243,7 @@ function QuoteForm({
 
   return (
     <div className={cn(panel, "flex min-w-0 flex-col gap-2.5 p-4")}>
-      <div className="grid gap-1 text-sm">
-        <Label htmlFor="n-title" className={fieldLabel}>
-          Objet
-        </Label>
-        <Input id="n-title" defaultValue={form.subject} maxLength={80} />
-      </div>
-      <div className={field}>
+      <div className={clientField}>
         <Label htmlFor="n-client" className={fieldLabel}>
           Client
         </Label>
@@ -147,6 +252,12 @@ function QuoteForm({
           defaultValue={form.client}
           options={form.clients}
         />
+      </div>
+      <div className={stackedField}>
+        <Label htmlFor="n-title" className={fieldLabel}>
+          Objet
+        </Label>
+        <Input id="n-title" defaultValue={form.subject} maxLength={80} />
       </div>
       <div className="flex flex-col gap-1.5">
         <span className="text-sm text-muted-foreground">Cette pièce est</span>
@@ -168,7 +279,7 @@ function QuoteForm({
         </div>
       </div>
       {kind === "product" ? (
-        <div className={field}>
+        <div className={stackedField}>
           <Label htmlFor="n-prod" className={fieldLabel}>
             Produit
           </Label>
@@ -180,7 +291,7 @@ function QuoteForm({
         </div>
       ) : (
         <>
-          <div className={field}>
+          <div className={stackedField}>
             <Label htmlFor="n-name" className={fieldLabel}>
               Désignation
             </Label>
@@ -189,10 +300,13 @@ function QuoteForm({
               defaultValue={form.oneOffPartName}
               maxLength={80}
             />
+            <span className="text-xs text-muted-foreground">
+              Repris du nom du fichier STL, à corriger au besoin.
+            </span>
           </div>
           <div className={field}>
             <Label htmlFor="n-margin" className={fieldLabel}>
-              Marge réelle de la pièce
+              Marge réelle
             </Label>
             <Input
               id="n-margin"

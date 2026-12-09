@@ -1,18 +1,16 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { FormDialog, FormField } from "@/routes/-components/form-dialog"
 import {
   EmptyPanel,
   ListPageHeader
 } from "@/routes/-components/list-page-header"
+import { SpoolFormDialog } from "@/routes/-components/spool-form-dialog"
 import type {
   Spool,
-  SpoolsData,
-  Swatch
+  SpoolsData
 } from "@/routes/spools/-components/spools.fixtures"
 
 export function SpoolsScreen({
@@ -59,7 +57,7 @@ export function SpoolsScreen({
           stock suivent vos achats.
         </EmptyPanel>
       )}
-      <FormDialog
+      <SpoolFormDialog
         open={spoolOpen}
         onOpenChange={setSpoolOpen}
         title={
@@ -67,19 +65,14 @@ export function SpoolsScreen({
             ? `Modifier : ${editing.filamentReference}`
             : "Nouvelle bobine"
         }
-      >
-        {spoolForm.map((field, index) => (
-          <FormField
-            key={field.id}
-            field={
-              index === 0 && editing
-                ? { ...field, value: editing.filamentReference }
-                : field
-            }
-          />
-        ))}
-        <ColorPicker swatches={swatches} color={color} onChange={setColor} />
-      </FormDialog>
+        fields={spoolForm.map((field) => ({
+          ...field,
+          value: editing?.formValues[field.id] ?? field.value
+        }))}
+        swatches={swatches}
+        color={color}
+        onColorChange={setColor}
+      />
       <FormDialog
         open={weighingOpen}
         onOpenChange={setWeighingOpen}
@@ -174,54 +167,5 @@ function CardLink({
     >
       {children}
     </Button>
-  )
-}
-
-function ColorPicker({
-  swatches,
-  color,
-  onChange
-}: {
-  swatches: Swatch[]
-  color: string
-  onChange: (color: string) => void
-}) {
-  const picked =
-    swatches.find((swatch) => swatch.hex === color)?.label ?? "personnalisée"
-
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="pb-2 text-sm text-muted-foreground">
-        Couleur du filament
-      </legend>
-      <div className="flex flex-wrap items-center gap-2">
-        {swatches.map((swatch) => (
-          <Button
-            key={swatch.hex}
-            variant="outline"
-            aria-pressed={swatch.hex === color}
-            aria-label={swatch.label}
-            title={swatch.label}
-            onClick={() => onChange(swatch.hex)}
-            className="size-7.5 overflow-hidden rounded-full p-0 aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-primary aria-pressed:outline-solid"
-          >
-            <svg viewBox="0 0 30 30" className="size-full!" aria-hidden>
-              <circle cx="15" cy="15" r="15" fill={swatch.hex} />
-            </svg>
-          </Button>
-        ))}
-        <Label className="h-7.5 cursor-pointer gap-1.5 rounded-lg border bg-card px-3.5 text-[13px] font-semibold">
-          Autre
-          <Input
-            type="color"
-            value={color}
-            onChange={(event) => onChange(event.target.value)}
-            aria-label="Choisir une autre couleur"
-            className="size-5.5 cursor-pointer rounded-none border-0 bg-transparent p-0 dark:bg-transparent"
-          />
-        </Label>
-      </div>
-      <p className="text-[13px] text-muted-foreground">Choisie : {picked}</p>
-    </fieldset>
   )
 }
