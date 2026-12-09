@@ -163,12 +163,14 @@ export const deleteWearPart = (
     )
   })
 
-// Notes a replacement of a wear part, in one transaction: the replacement keeps
-// the part's counter at this time, then the counter restarts from 0. Nothing
-// happens for a part that no longer exists.
+// Notes a replacement of a wear part at this moment, in one transaction: the
+// replacement keeps the part's counter at this time, then the counter restarts
+// from 0. The moment comes from the application's clock, as a print's
+// (story 32). Nothing happens for a part that no longer exists.
 export const replaceWearPart = (
   wearPartId: number,
-  fields: ReplacementFields
+  fields: ReplacementFields,
+  recordedAt: Date
 ): Effect.Effect<void, never, Database> =>
   Effect.gen(function* () {
     const db = yield* Database
@@ -184,7 +186,8 @@ export const replaceWearPart = (
           wearPartId,
           replacedOn: fields.replacedOn,
           priceCents: fields.priceCents,
-          usedMinutes: part.usedMinutes
+          usedMinutes: part.usedMinutes,
+          recordedAt
         })
         await tx
           .update(wearParts)

@@ -38,6 +38,8 @@ const nozzle = {
   lifetimeMinutes: 480 * 60,
   usedMinutes: 455 * 60
 }
+// The moment a replacement is recorded, from the application's clock.
+const replacedAt = new Date("2026-12-09T10:00:00Z")
 const bed = {
   name: "Plateau PEI",
   priceCents: 4500,
@@ -154,10 +156,11 @@ describe.each(implementations)(
       const [first, second] = await run(repository.listWearParts)
 
       await run(
-        repository.replaceWearPart(first!.id, {
-          replacedOn: "2026-12-09",
-          priceCents: 1200
-        })
+        repository.replaceWearPart(
+          first!.id,
+          { replacedOn: "2026-12-09", priceCents: 1200 },
+          replacedAt
+        )
       )
 
       const replacements = await run(repository.listWearPartReplacements)
@@ -170,7 +173,7 @@ describe.each(implementations)(
           priceCents: 1200,
           usedMinutes: nozzle.usedMinutes,
           // The moment it was recorded (story 32).
-          recordedAt: expect.any(Date)
+          recordedAt: replacedAt
         }
       ])
       expect(await run(repository.listWearParts)).toEqual([
@@ -183,10 +186,11 @@ describe.each(implementations)(
       await run(repository.addPrinter(voron, [nozzle]))
       const [part] = await run(repository.listWearParts)
       await run(
-        repository.replaceWearPart(part!.id, {
-          replacedOn: "2026-12-09",
-          priceCents: 1200
-        })
+        repository.replaceWearPart(
+          part!.id,
+          { replacedOn: "2026-12-09", priceCents: 1200 },
+          replacedAt
+        )
       )
       await run(
         repository.updateWearPart(part!.id, {
@@ -196,10 +200,11 @@ describe.each(implementations)(
       )
 
       await run(
-        repository.replaceWearPart(part!.id, {
-          replacedOn: "2026-12-01",
-          priceCents: 1400
-        })
+        repository.replaceWearPart(
+          part!.id,
+          { replacedOn: "2026-12-01", priceCents: 1400 },
+          replacedAt
+        )
       )
 
       const replacements = await run(repository.listWearPartReplacements)
@@ -220,8 +225,8 @@ describe.each(implementations)(
       await run(repository.addPrinter(voron, [nozzle, bed]))
       const [first, second] = await run(repository.listWearParts)
       const fields = { replacedOn: "2026-12-09", priceCents: 1200 }
-      await run(repository.replaceWearPart(first!.id, fields))
-      await run(repository.replaceWearPart(second!.id, fields))
+      await run(repository.replaceWearPart(first!.id, fields, replacedAt))
+      await run(repository.replaceWearPart(second!.id, fields, replacedAt))
 
       await run(repository.deleteWearPart(first!.id))
 

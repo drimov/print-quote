@@ -17,7 +17,10 @@ import {
   resetQuotesFake,
   setFakeQuoteStatus
 } from "@/data/quotes.repository.fake"
-import { resetSettingsFake } from "@/data/settings.repository.fake"
+import {
+  resetSettingsFake,
+  saveCompanyLogo as writeCompanyLogo
+} from "@/data/settings.repository.fake"
 import {
   addSlicedFile,
   resetSlicedFilesFake
@@ -32,7 +35,11 @@ import {
   resetMailerFake
 } from "@/lib/mailer.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
-import { logoFile, pngLogoBytes } from "@/services/__tests__/logo-fixtures"
+import {
+  corruptPngLogoBytes,
+  logoFile,
+  pngLogoBytes
+} from "@/services/__tests__/logo-fixtures"
 import {
   emailEnabled,
   markQuoteSent,
@@ -239,6 +246,21 @@ describe("sendQuote", () => {
     })
     const content = fakeSentMails()[0]?.attachments[0]?.content
     expect(Buffer.from(content ?? []).toString("latin1")).toMatch(
+      /\/Subtype \/Image/
+    )
+  })
+
+  it("sends the PDF without the logo when the logo saved cannot be read", async () => {
+    // Saved before the server checked that a logo decodes (issue #227).
+    await run(
+      writeCompanyLogo({ bytes: corruptPngLogoBytes, mimeType: "image/png" })
+    )
+
+    await send()
+
+    expect(await status()).toBe("sent")
+    const content = fakeSentMails()[0]?.attachments[0]?.content
+    expect(Buffer.from(content ?? []).toString("latin1")).not.toMatch(
       /\/Subtype \/Image/
     )
   })

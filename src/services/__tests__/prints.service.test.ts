@@ -8,6 +8,7 @@ import {
 } from "@/data/__tests__/settings-fixtures"
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import {
+  fakeReplacementRows,
   fakeWearPartRows,
   resetPrintersFake
 } from "@/data/printers.repository.fake"
@@ -25,6 +26,7 @@ import {
 } from "@/data/sliced-file.repository.fake"
 import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
+import { replaceWearPart } from "@/services/printers.service"
 import {
   deletePrint,
   getQuotePrints,
@@ -554,6 +556,31 @@ describe("deletePrint", () => {
       [1, "Plateau PEI", 0],
       [2, "Buse", 120]
     ])
+  })
+
+  it("takes the hours of a print off the counter of a replacement recorded after it, both on the application's clock", async () => {
+    // Far from the real time: only the application's clock orders them.
+    await record({}, { at: "2030-01-01T10:00:00Z" })
+    await run(
+      atTime(
+        "2030-01-01T11:00:00Z",
+        replaceWearPart({
+          wearPartId: 1,
+          replacedOn: "2026-12-10",
+          priceCents: 1500
+        })
+      )
+    )
+
+    await remove(1)
+
+    expect(
+      fakeReplacementRows().map(({ usedMinutes, recordedAt }) => [
+        usedMinutes,
+        recordedAt
+      ])
+    ).toEqual([[10 * 60, new Date("2030-01-01T11:00:00Z")]])
+    expect(wearMinutes()[0]).toEqual([1, "Buse", 0])
   })
 
   it("stops on a quote or a print that does not exist, or a print of another quote", async () => {
