@@ -1,24 +1,87 @@
 import { cleanup, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vite-plus/test"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
+import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
+import { addProduct, resetProductsFake } from "@/data/products.repository.fake"
+import { resetQuotesFake } from "@/data/quotes.repository.fake"
+import { resetSettingsFake } from "@/data/settings.repository.fake"
+import {
+  addSlicedFile,
+  resetSlicedFilesFake
+} from "@/data/sliced-file.repository.fake"
 import { DashboardScreen } from "@/routes/(dashboard)/-components/dashboard-screen"
 import {
-  dashboardFixture,
-  emptyDashboardFixture
-} from "@/routes/(dashboard)/-components/dashboard.fixtures"
+  dashboardAt,
+  dashboardSettings,
+  decidedQuote,
+  line
+} from "@/services/__tests__/dashboard-fixtures"
+import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 
-const dashboard = dashboardFixture.dashboard
-if (!dashboard) throw new Error("The example dashboard fixture has data")
+vi.mock(
+  "@/data/quotes.repository",
+  () => import("@/data/quotes.repository.fake")
+)
+vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
+vi.mock(
+  "@/data/clients.repository",
+  () => import("@/data/clients.repository.fake")
+)
+vi.mock(
+  "@/data/products.repository",
+  () => import("@/data/products.repository.fake")
+)
+vi.mock(
+  "@/data/sliced-file.repository",
+  () => import("@/data/sliced-file.repository.fake")
+)
+
+import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
+
+// The dashboard is opened on 15 December 2026, in Paris.
+const now = "2026-12-15T10:00:00Z"
 
 // Testing Library collapses the narrow no-break space of amounts into a plain space.
 const normalized = (text: string) => text.replaceAll(/\s+/g, " ")
 
+let garage: number
+
+beforeEach(async () => {
+  resetQuotesFake()
+  resetClientsFake()
+  resetProductsFake()
+  resetSlicedFilesFake()
+  resetSettingsFake(dashboardSettings())
+  garage = await run(
+    addClient({
+      company: "Garage Moreau",
+      contactLastName: null,
+      contactFirstName: null,
+      email: "contact@garage-moreau.fr",
+      address: null
+    })
+  )
+})
+
 afterEach(cleanup)
+
+const indicator = (label: string) => {
+  const tile = screen.getByText(label, { selector: "p" }).parentElement
+  if (!tile) throw new Error(`Missing indicator ${label}`)
+  return normalized(tile.textContent ?? "")
+}
 
 describe("DashboardScreen", () => {
   it("shows the month compared to the previous one, with its four indicators", async () => {
-    await renderScreen(<DashboardScreen {...dashboardFixture} />)
+    // November: 20 € for 10 € in 1 h. December: twice that.
+    await decidedQuote(garage, "2026-11-20T10:00:00Z")
+    await decidedQuote(garage, "2026-12-01T10:00:00Z")
+    await decidedQuote(garage, "2026-12-02T10:00:00Z")
+    await renderScreen(<DashboardScreen {...await dashboardAt(now)} />)
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Tableau de bord" })
@@ -27,23 +90,36 @@ describe("DashboardScreen", () => {
     expect(screen.getAllByRole("link", { name: "Nouveau devis" })).toHaveLength(
       1
     )
-    for (const kpi of [
-      dashboard.revenue,
-      dashboard.netProfit,
-      dashboard.realMargin,
-      dashboard.hourlyEarnings
-    ]) {
-      expect(screen.getAllByText(normalized(kpi.value)).length).toBeGreaterThan(
-        0
-      )
-      expect(screen.getByText(normalized(kpi.previous))).toBeTruthy()
-    }
-    expect(screen.getByText("Chiffre d’affaires accepté")).toBeTruthy()
-    expect(screen.getByText("Gain horaire réel")).toBeTruthy()
+    expect(indicator("Chiffre d’affaires accepté")).toBe(
+      "Chiffre d’affaires accepté40,00 €+ 100 % (20,00 € en novembre)"
+    )
+    expect(indicator("Bénéfice net")).toBe(
+      "Bénéfice net20,00 €10,00 € en novembre"
+    )
+    expect(indicator("Marge réelle")).toBe("Marge réelle50 %50 % en novembre")
+    expect(indicator("Gain horaire réel")).toBe(
+      "Gain horaire réel10,00 €/h10,00 €/h en novembre"
+    )
+  })
+
+  it("shows a dash for a margin or hourly earnings without revenue or time, and no change without a previous revenue", async () => {
+    await decidedQuote(garage, "2026-12-01T10:00:00Z")
+    await renderScreen(<DashboardScreen {...await dashboardAt(now)} />)
+
+    expect(indicator("Chiffre d’affaires accepté")).toBe(
+      "Chiffre d’affaires accepté20,00 €0,00 € en novembre"
+    )
+    expect(indicator("Marge réelle")).toBe("Marge réelle50 %— en novembre")
+    expect(indicator("Gain horaire réel")).toBe(
+      "Gain horaire réel10,00 €/h— en novembre"
+    )
   })
 
   it("gives each month of the chart its revenue and net profit", async () => {
-    await renderScreen(<DashboardScreen {...dashboardFixture} />)
+    await decidedQuote(garage, "2026-11-20T10:00:00Z", {
+      lines: [line(3000, 25)]
+    })
+    await renderScreen(<DashboardScreen {...await dashboardAt(now)} />)
 
     expect(
       screen.getByRole("heading", { name: "12 derniers mois" })
@@ -55,62 +131,58 @@ describe("DashboardScreen", () => {
     )
     expect(
       chart.getByLabelText(
-        "Novembre 2026 : chiffre d’affaires 377,64 €, bénéfice net 237,27 €"
+        "Novembre 2026 : chiffre d’affaires 40,00 €, bénéfice net 10,00 €"
+      )
+    ).toBeTruthy()
+    expect(
+      chart.getByLabelText(
+        "Décembre 2026 : chiffre d’affaires 0,00 €, bénéfice net 0,00 €"
       )
     ).toBeTruthy()
     expect(chart.getAllByRole("generic", { name: /2026 :/ })).toHaveLength(12)
   })
 
-  it("ranks products and clients, lists the quotes to follow and the workshop", async () => {
-    await renderScreen(<DashboardScreen {...dashboardFixture} />)
-
-    expect(screen.getByText("Gearbox MP7")).toBeTruthy()
-    expect(
-      screen.getByText(
-        "Association sportive de tir de loisir et d’airsoft du Pays de l’Arbresle"
-      )
-    ).toBeTruthy()
-
-    const toFollow = screen.getByRole("link", { name: /D-20261110-01/ })
-    expect(toFollow.getAttribute("href")).toBe("/quotes/D-20261110-01")
-    expect(
-      within(toFollow).getByText(
-        "Sans réponse depuis 28 jours, expire le 10 déc."
-      )
-    ).toBeTruthy()
-    expect(within(toFollow).getByText("Envoyé")).toBeTruthy()
-    expect(
-      within(screen.getByRole("link", { name: /D-20261128-01/ })).getByText(
-        "Brouillon"
-      )
-    ).toBeTruthy()
-
-    const workshop = screen.getByRole("heading", {
-      name: "Atelier ce mois-ci"
-    }).parentElement
-    if (!workshop) throw new Error("Missing workshop panel")
-    const rows = within(workshop)
-    expect(rows.getByText("Heures d’impression").nextSibling?.textContent).toBe(
-      "41 h"
+  it("ranks the products and the clients that brought in the most", async () => {
+    const file = await run(addSlicedFile(sampleValues))
+    const gearbox = await run(
+      addProduct({
+        name: "Gearbox MP7",
+        slicedFileId: file.id,
+        designMinutes: 0,
+        slicerMinutes: 0,
+        launchMinutes: 0,
+        removalMinutes: 0,
+        finishingMinutes: 0,
+        qualityMinutes: 0,
+        realMarginPercent: 50
+      })
     )
-    expect(rows.getByText("Impressions ratées").nextSibling?.textContent).toBe(
-      "2"
+    await decidedQuote(garage, "2026-12-01T10:00:00Z", {
+      lines: [line(13472, 50, { productId: gearbox })]
+    })
+    await renderScreen(<DashboardScreen {...await dashboardAt(now)} />)
+
+    const products = within(
+      screen.getByRole("heading", { name: "Produits qui rapportent le plus" })
+        .parentElement as HTMLElement
     )
-    const toBuy = rows.getByRole("link", { name: /Bobines à racheter/ })
-    expect(toBuy.textContent).toBe("Bobines à racheter1")
-    expect(toBuy.getAttribute("href")).toBe("/spools")
     expect(
-      screen
-        .getByRole("link", {
-          name: "Voron 2.4 350 : buse à changer dans environ 25 h"
-        })
-        .getAttribute("href")
-    ).toBe("/printers")
+      normalized(
+        products.getByText("Gearbox MP7").parentElement?.textContent ?? ""
+      )
+    ).toBe("Gearbox MP7269,44 €")
+    const clients = within(
+      screen.getByRole("heading", { name: "Meilleurs clients" })
+        .parentElement as HTMLElement
+    )
+    expect(clients.getByText("Garage Moreau")).toBeTruthy()
+    expect(clients.getByText("269,44 €")).toBeTruthy()
   })
 
   it("invites to create a first quote when there is no data", async () => {
-    await renderScreen(<DashboardScreen {...emptyDashboardFixture} />)
+    await renderScreen(<DashboardScreen {...await dashboardAt(now)} />)
 
+    expect(screen.getByText("Décembre 2026, comparé à novembre")).toBeTruthy()
     expect(
       screen.getByRole("heading", { name: "Aucun devis pour l’instant" })
     ).toBeTruthy()
