@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+
 import { expect, test, type Page } from "@playwright/test"
 
 import { openPage, summaryRow } from "./helpers"
@@ -63,4 +65,31 @@ test("once its printer is added, the G-code's printer is recognized by its model
   await expect(page.getByRole("combobox", { name: "Imprimante" })).toHaveCount(
     0
   )
+})
+
+test("a G-code form well over 50 Mo is refused before it is read", async ({
+  page,
+  request,
+  baseURL
+}) => {
+  const captured = page.waitForRequest((call) =>
+    call.url().includes("/_serverFn/")
+  )
+  await importSample(page)
+  const call = await captured
+  const replay = (buffer: Buffer) =>
+    request.fetch(call.url(), {
+      method: "POST",
+      headers: {
+        origin: new URL(baseURL ?? "").origin,
+        "sec-fetch-site": "same-origin",
+        "x-tsr-serverfn": "true"
+      },
+      multipart: {
+        file: { name: "big.gcode", mimeType: "text/plain", buffer }
+      }
+    })
+
+  expect((await replay(Buffer.alloc(52 * 1024 * 1024))).status()).toBe(413)
+  expect((await replay(readFileSync(sample))).status()).toBe(200)
 })
