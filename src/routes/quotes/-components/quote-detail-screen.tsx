@@ -5,6 +5,11 @@ import { useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger
+} from "@/components/ui/popover"
 import { labels } from "@/lib/labels"
 import {
   EmailDialog,
@@ -313,17 +318,20 @@ export function QuoteDetailScreen({ quote }: { quote: QuoteDetail }) {
               </span>
             </div>
             {quote.issues && (
-              <span
-                title={quote.issues}
-                className="inline-flex cursor-help text-status-declined"
-              >
-                <TriangleAlert
-                  aria-hidden
-                  className="size-5"
-                  strokeWidth={2.2}
-                />
-                <span className="sr-only">{quote.issues}</span>
-              </span>
+              <Popover>
+                <PopoverTrigger
+                  openOnHover
+                  aria-label={quote.issues}
+                  className="inline-flex cursor-help text-status-declined"
+                >
+                  <TriangleAlert
+                    aria-hidden
+                    className="size-5"
+                    strokeWidth={2.2}
+                  />
+                </PopoverTrigger>
+                <PopoverContent>{quote.issues}</PopoverContent>
+              </Popover>
             )}
           </div>
           <div className="flex min-w-0 justify-center">

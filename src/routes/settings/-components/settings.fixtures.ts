@@ -3,7 +3,7 @@ import type { FormFieldData } from "@/routes/-components/form-dialog"
 export type LaborStepSetting = {
   label: string
   minutesId: string
-  minutes: string
+  defaultMinutes: string
   rateId: string
   rate: string
 }
@@ -42,7 +42,7 @@ const step = (
 ): LaborStepSetting => ({
   label,
   minutesId: `s-m${index}`,
-  minutes,
+  defaultMinutes: minutes,
   rateId: `s-r${index}`,
   rate
 })

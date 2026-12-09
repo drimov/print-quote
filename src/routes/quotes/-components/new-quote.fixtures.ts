@@ -40,7 +40,7 @@ export type SlicedFile = {
   spool: GcodeSpool
   printer: string
   copiesPerPlate: string
-  settings: string
+  printSettings: string
 }
 
 export type NewQuoteForm = {
@@ -70,7 +70,7 @@ const slicedFile: Omit<SlicedFile, "spool"> = {
   printTime: "1 h 12 min 55 s",
   printer: "Voron 2.4 350",
   copiesPerPlate: "1",
-  settings: "0,20 mm · 25 % · 4 parois"
+  printSettings: "0,20 mm · 25 % · 4 parois"
 }
 
 export const newQuoteFixture: NewQuoteData = {

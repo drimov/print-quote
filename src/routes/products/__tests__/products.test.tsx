@@ -25,10 +25,10 @@ describe("ProductsScreen", () => {
       screen.getByText("Voron 2.4 350, plateau de 3 h 12 pour 2 pièce(s)")
     ).toBeTruthy()
     expect(
-      screen.getByText("Réglages : 0,20 mm · 25 % · 4 parois")
+      screen.getByText("Réglages d’impression : 0,20 mm · 25 % · 4 parois")
     ).toBeTruthy()
     expect(
-      screen.getByText("Réglages : 0,16 mm · 40 % · 5 parois")
+      screen.getByText("Réglages d’impression : 0,16 mm · 40 % · 5 parois")
     ).toBeTruthy()
     expect(screen.getByText("89 %")).toBeTruthy()
     expect(screen.getByText("340,21 €")).toBeTruthy()

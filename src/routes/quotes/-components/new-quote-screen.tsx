@@ -95,7 +95,7 @@ function FileSummary({
     ["Bobine", <SpoolValue key="spool" spool={spool} />],
     ["Imprimante", slicedFile.printer],
     ["Pièces sur le plateau", slicedFile.copiesPerPlate],
-    ["Réglages", slicedFile.settings]
+    ["Réglages d’impression", slicedFile.printSettings]
   ] as const
 
   return (

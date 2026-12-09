@@ -17,6 +17,31 @@ const summary = () => within(screen.getByRole("complementary"))
 afterEach(cleanup)
 
 describe("QuoteDetailScreen", () => {
+  it("gives a one-off piece the default minutes of the settings", () => {
+    // Defaults: 3 min removal, 5 min finishing, 2 min inspection, per piece.
+    const perPiece = {
+      "Retrait et supports": 3,
+      Finition: 5,
+      "Contrôle qualité": 2
+    }
+    let checked = 0
+    for (const detail of Object.values(quoteDetails)) {
+      for (const line of detail.lines) {
+        if (line.origin !== "Pièce ponctuelle") continue
+        const group = line.laborGroups.find((g) => g.title === "À chaque pièce")
+        for (const step of group?.steps ?? []) {
+          const each = perPiece[step.label as keyof typeof perPiece]
+          expect(
+            step.minutes,
+            `${detail.quoteNumber} ${line.name} ${step.label}`
+          ).toBe(`${each * Number(line.quantity)} min`)
+          checked++
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0)
+  })
+
   it("shows an accepted quote with its pieces, cost breakdown and summary", async () => {
     await renderScreen(<QuoteDetailScreen quote={quote("D-20261202-01")} />)
 
@@ -232,26 +257,28 @@ describe("QuoteDetailScreen", () => {
     expect(bar.getByText("520,07 €")).toBeTruthy()
     expect(bar.getByText("Bénéfice net")).toBeTruthy()
     expect(bar.getByText("171,62 € · 33 %")).toBeTruthy()
-    expect(
-      bar.getByTitle(
-        "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en bobine."
-      ).textContent
-    ).toBe(
+    const stock =
       "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en bobine."
-    )
-    expect(bar.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Marquer accepté"
-    ])
+    fireEvent.click(bar.getByRole("button", { name: stock }))
+    expect(
+      await screen.findByText(stock, {
+        selector: "[data-slot=popover-content]"
+      })
+    ).toBeTruthy()
+    expect(bar.getByRole("button", { name: "Marquer accepté" })).toBeTruthy()
   })
 
   it("warns in the bar that a draft must be recalculated", async () => {
     await renderScreen(<QuoteDetailScreen quote={quote("D-20261208-01")} />)
 
     const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
+    const warning = "Réglages modifiés depuis le calcul : à recalculer."
+    fireEvent.click(bar.getByRole("button", { name: warning }))
     expect(
-      bar.getByTitle("Réglages modifiés depuis le calcul : à recalculer.")
-        .textContent
-    ).toBe("Réglages modifiés depuis le calcul : à recalculer.")
+      await screen.findByText(warning, {
+        selector: "[data-slot=popover-content]"
+      })
+    ).toBeTruthy()
 
     fireEvent.click(bar.getByRole("button", { name: "Envoyer au client" }))
     expect(await screen.findByRole("dialog")).toBeTruthy()
