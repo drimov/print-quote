@@ -10,8 +10,16 @@ import {
   quoteDefaultsExample,
   wearFactorsExample
 } from "@/data/__tests__/settings-fixtures"
-import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
-import { resetPrintersFake } from "@/data/printers.repository.fake"
+import {
+  addClient,
+  archiveClient,
+  resetClientsFake
+} from "@/data/clients.repository.fake"
+import type { Database } from "@/data/database"
+import {
+  archivePrinter,
+  resetPrintersFake
+} from "@/data/printers.repository.fake"
 import {
   addProduct,
   archiveProduct,
@@ -35,12 +43,16 @@ import {
   calculateLine,
   createProductQuote,
   createQuote,
+  editQuote,
+  editQuoteLine,
   failurePercent,
   formatQuoteNumber,
   getQuote,
+  listQuoteChoices,
   parseQuoteNumber,
   quoteFigures,
   salePriceCents,
+  setLineMinutes,
   stockShortages,
   wearFactorHundredths,
   type QuoteLineView
@@ -626,6 +638,7 @@ describe("createQuote", () => {
     expect(await run(getQuote(number))).toMatchObject({
       quoteNumber: "D-20261209-01",
       status: "draft",
+      clientId,
       clientName: "Garage Moreau",
       clientEmail: "contact@garage-moreau.fr",
       clientAddress: "3 place Carnot, 69002 Lyon",
@@ -650,7 +663,9 @@ describe("createQuote", () => {
         name: "phone-stand",
         quantity: 10,
         realMarginPercent: 50,
+        spoolId: 1,
         spoolName: "PETG Prusament orange",
+        printerId: 1,
         printerModel: "Voron 2.4 350",
         filamentGrams: 200,
         plates: 3,
@@ -1064,6 +1079,49 @@ describe("createProductQuote", () => {
       error: "MissingSpoolPrice"
     })
   })
+
+  it("keeps a product's line and its minutes when its spool changes", async () => {
+    resetSpoolsFake([spool, otherSpool])
+    const number = await createProductAt("2026-12-09T09:00:00Z")
+    const before = (await run(getQuote(number)))?.lines[0]
+
+    expect(
+      await runResult(
+        editQuoteLine(number, 1, {
+          spoolId: 2,
+          printerId: 1,
+          otherCostsCents: 0
+        })
+      )
+    ).toEqual({ ok: true, value: undefined })
+
+    const after = (await run(getQuote(number)))?.lines[0]
+    expect(after).toMatchObject({
+      spoolName: "PLA Prusament noir",
+      fromProduct: true,
+      laborEditable: false
+    })
+    expect(minutesOf(after)).toEqual(minutesOf(before))
+  })
+
+  it("never takes typed minutes on a product's line", async () => {
+    const number = await createProductAt("2026-12-09T09:00:00Z")
+
+    await expectDefect(
+      setLineMinutes(number, 1, {
+        designMinutes: 30,
+        slicerMinutes: 10,
+        launchMinutes: 5,
+        removalMinutes: 3,
+        finishingMinutes: 10,
+        qualityMinutes: 2
+      }),
+      "No one-off part"
+    )
+    expect(minutesOf((await run(getQuote(number)))?.lines[0])).toEqual([
+      0, 15, 5, 6, 12, 5
+    ])
+  })
 })
 
 describe("stockShortages", () => {
@@ -1175,7 +1233,8 @@ describe("adjustQuote", () => {
     rushSurchargePercent: 20,
     discountPercent: 10,
     depositPercent: 30,
-    leadTimeBusinessDays: 15
+    leadTimeBusinessDays: 15,
+    validityDays: 45
   }
 
   it("opens without rush surcharge or discount, with the minimum price of the settings", async () => {
@@ -1240,7 +1299,8 @@ describe("adjustQuote", () => {
       rushSurchargePercent: 0,
       discountPercent: 0,
       depositPercent: 40,
-      leadTimeBusinessDays: 5
+      leadTimeBusinessDays: 5,
+      validityDays: 60
     })
   })
 
@@ -1275,5 +1335,384 @@ describe("adjustQuote", () => {
       if (exit._tag === "Failure")
         expect(Cause.pretty(exit.cause)).toContain("No quote")
     }
+  })
+})
+
+// Runs a service and expects it to die with this defect.
+async function expectDefect<E>(
+  effect: Effect.Effect<unknown, E, Database>,
+  defect: string
+) {
+  const exit = await run(Effect.exit(Effect.orDie(effect)))
+  expect(exit._tag, defect).toBe("Failure")
+  if (exit._tag === "Failure")
+    expect(Cause.pretty(exit.cause)).toContain(defect)
+}
+
+describe("editQuote", () => {
+  it("changes the client and the subject of a draft", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    const otherClientId = await run(
+      addClient({
+        company: "Boutique Tactical Lyon",
+        contactLastName: null,
+        contactFirstName: null,
+        email: "commandes@tactical-lyon.fr",
+        address: null
+      })
+    )
+
+    expect(
+      await runResult(
+        editQuote(number, {
+          clientId: otherClientId,
+          subject: "Pièces de rechange"
+        })
+      )
+    ).toEqual({ ok: true, value: undefined })
+
+    expect(await run(getQuote(number))).toMatchObject({
+      clientId: otherClientId,
+      clientName: "Boutique Tactical Lyon",
+      clientEmail: "commandes@tactical-lyon.fr",
+      subject: "Pièces de rechange",
+      totalCents: 17660
+    })
+  })
+
+  it("refuses to change a quote that is no longer a draft, and changes nothing", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    setFakeQuoteStatus(1, "sent")
+
+    expect(
+      await runResult(editQuote(number, { clientId, subject: "Autre objet" }))
+    ).toEqual({ ok: false, error: "QuoteNotDraft" })
+    expect((await run(getQuote(number)))?.subject).toBe("Supports de téléphone")
+  })
+
+  it("dies on a quote or a client the screen could not have sent", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+
+    await expectDefect(
+      editQuote("D-20261209-07", { clientId, subject: "Autre objet" }),
+      "No quote"
+    )
+    await expectDefect(
+      editQuote(number, { clientId: 99, subject: "Autre objet" }),
+      "No client"
+    )
+  })
+})
+
+// A PLA spool at 50 € the kg, and a printer drawing 400 W, at 0,20 €/h of
+// depreciation, without wear parts.
+const otherSpool: Spool = {
+  ...spool,
+  id: 2,
+  material: "PLA",
+  colorName: "noir",
+  color: "#000000",
+  purchasePriceCents: 5000
+}
+const otherPrinter = { ...printer, model: "Bambu X1C", powerWatts: 400 }
+
+describe("editQuoteLine", () => {
+  const unchanged = { spoolId: 1, printerId: 1, otherCostsCents: 0 }
+  let number: string
+  beforeEach(async () => {
+    resetSpoolsFake([spool, otherSpool])
+    resetPrintersFake([printer, otherPrinter], wearParts)
+    number = await createAt("2026-12-09T09:00:00Z")
+  })
+  const line = async () => (await run(getQuote(number)))?.lines[0]
+  const cost = async (item: string) =>
+    (await line())?.costs.find((each) => each.item === item)?.amountCents
+
+  it("recalculates the cost price and the price with another spool", async () => {
+    expect(
+      await runResult(editQuoteLine(number, 1, { ...unchanged, spoolId: 2 }))
+    ).toEqual({ ok: true, value: undefined })
+
+    // 200 g at 50 € the kg instead of 25 €.
+    expect(await line()).toMatchObject({
+      spoolId: 2,
+      spoolName: "PLA Prusament noir",
+      costPriceCents: 9330,
+      salePriceCents: 18660,
+      unitPriceCents: 1866
+    })
+    expect(await cost("filament")).toBe(1000)
+    expect((await run(getQuote(number)))?.totalCents).toBe(18660)
+  })
+
+  it("recalculates the cost price and the price with another printer", async () => {
+    await runResult(editQuoteLine(number, 1, { ...unchanged, printerId: 2 }))
+
+    // 3 plates × 0,4 kW × 2 h at 0,20 €; 6 h × 0,20 € without wear parts.
+    expect(await line()).toMatchObject({
+      printerId: 2,
+      printerModel: "Bambu X1C",
+      costPriceCents: 8818,
+      salePriceCents: 17636
+    })
+    expect(await cost("electricity")).toBe(48)
+    expect(await cost("machineWear")).toBe(120)
+  })
+
+  it("adds the other costs to the cost price, and recalculates the price", async () => {
+    await runResult(
+      editQuoteLine(number, 1, { ...unchanged, otherCostsCents: 1250 })
+    )
+
+    expect(await line()).toMatchObject({
+      otherCostsCents: 1250,
+      costPriceCents: 10080,
+      salePriceCents: 20160
+    })
+    expect(await cost("otherCosts")).toBe(1250)
+  })
+
+  it("recalculates a line with another spool or printer with the settings of the moment", async () => {
+    resetSettingsFake({ ...savedSettings, laborRateSlicerCents: 9000 })
+
+    await runResult(editQuoteLine(number, 1, { ...unchanged, spoolId: 2 }))
+
+    // The slicer's 10 min at 90 €/h instead of 30 €/h.
+    expect(await cost("labor")).toBe(8250)
+  })
+
+  it("keeps what the line was calculated with when only its other costs change", async () => {
+    resetSettingsFake({
+      ...savedSettings,
+      laborRateSlicerCents: 9000,
+      kwhPriceTenThousandths: 4000
+    })
+
+    await runResult(
+      editQuoteLine(number, 1, { ...unchanged, otherCostsCents: 100 })
+    )
+
+    expect(await cost("labor")).toBe(7250)
+    expect(await cost("electricity")).toBe(24)
+    expect((await line())?.costPriceCents).toBe(8930)
+  })
+
+  it("prices another spool at the price per kg of the last spool bought of its reference", async () => {
+    // Another PLA noir bought later, at 75 € the kg.
+    resetSpoolsFake([
+      spool,
+      otherSpool,
+      { ...otherSpool, id: 3, purchasePriceCents: 7500 }
+    ])
+
+    await runResult(editQuoteLine(number, 1, { ...unchanged, spoolId: 2 }))
+
+    expect(await cost("filament")).toBe(1500)
+  })
+
+  it("warns about the stock of the spool chosen instead", async () => {
+    // 200 g counted, 150 g on the PLA spool.
+    resetSpoolsFake([spool, { ...otherSpool, netWeightGrams: 150 }])
+    expect((await run(getQuote(number)))?.stockShortages).toEqual([])
+
+    await runResult(editQuoteLine(number, 1, { ...unchanged, spoolId: 2 }))
+
+    expect((await run(getQuote(number)))?.stockShortages).toEqual([
+      { spoolName: "PLA Prusament noir", neededGrams: 200, remainingGrams: 150 }
+    ])
+  })
+
+  it("refuses to change a line of a quote that is no longer a draft, and changes nothing", async () => {
+    setFakeQuoteStatus(1, "sent")
+
+    expect(
+      await runResult(
+        editQuoteLine(number, 1, {
+          spoolId: 2,
+          printerId: 2,
+          otherCostsCents: 1250
+        })
+      )
+    ).toEqual({ ok: false, error: "QuoteNotDraft" })
+    expect(await line()).toMatchObject({
+      spoolId: 1,
+      printerId: 1,
+      otherCostsCents: 0,
+      costPriceCents: 8830
+    })
+  })
+
+  it("fails with a typed error on a spool without a price per kg or a printer without a rate", async () => {
+    resetSpoolsFake([spool, { ...otherSpool, netWeightGrams: 0 }])
+    expect(
+      await runResult(editQuoteLine(number, 1, { ...unchanged, spoolId: 2 }))
+    ).toEqual({ ok: false, error: "MissingSpoolPrice" })
+
+    resetPrintersFake([printer, { ...otherPrinter, lifetimeMinutes: 0 }])
+    expect(
+      await runResult(editQuoteLine(number, 1, { ...unchanged, printerId: 2 }))
+    ).toEqual({ ok: false, error: "MissingPrinterRate" })
+    expect((await line())?.costPriceCents).toBe(8830)
+  })
+
+  it("dies on a quote, a line, a spool or a printer the screen could not have sent", async () => {
+    await expectDefect(editQuoteLine("D-20261209-07", 1, unchanged), "No quote")
+    await expectDefect(editQuoteLine(number, 9, unchanged), "No line")
+    await expectDefect(
+      editQuoteLine(number, 1, { ...unchanged, spoolId: 9 }),
+      "No spool"
+    )
+    await expectDefect(
+      editQuoteLine(number, 1, { ...unchanged, printerId: 9 }),
+      "No printer"
+    )
+  })
+})
+
+describe("setLineMinutes", () => {
+  const minutes = {
+    designMinutes: 30,
+    slicerMinutes: 10,
+    launchMinutes: 5,
+    removalMinutes: 3,
+    finishingMinutes: 10,
+    qualityMinutes: 2
+  }
+
+  it("recalculates the labor of a one-off part with its new minutes", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+
+    expect(await runResult(setLineMinutes(number, 1, minutes))).toEqual({
+      ok: true,
+      value: undefined
+    })
+
+    const line = (await run(getQuote(number)))?.lines[0]
+    // + 30 min of design at 30 €/h, + 5 min of finishing on each of the 10
+    // pieces at 30 €/h.
+    expect(line?.costs).toContainEqual({ item: "labor", amountCents: 11250 })
+    expect(line?.laborGroups[0]?.steps[0]).toEqual({
+      step: "design",
+      minutesPerUnit: 30,
+      minutes: 30,
+      rateCents: 3000,
+      amountCents: 1500
+    })
+    expect(line).toMatchObject({
+      laborMinutes: 205,
+      costPriceCents: 12830,
+      salePriceCents: 25660
+    })
+  })
+
+  it("refuses to change the minutes of a quote that is no longer a draft", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    setFakeQuoteStatus(1, "sent")
+
+    expect(await runResult(setLineMinutes(number, 1, minutes))).toEqual({
+      ok: false,
+      error: "QuoteNotDraft"
+    })
+    expect((await run(getQuote(number)))?.lines[0]?.laborMinutes).toBe(125)
+  })
+
+  it("dies on a quote or a line the screen could not have sent", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+
+    await expectDefect(setLineMinutes("D-20261209-07", 1, minutes), "No quote")
+    await expectDefect(setLineMinutes(number, 9, minutes), "No line")
+  })
+})
+
+describe("listQuoteChoices", () => {
+  it("offers the clients, spools and printers in service, never an archived one", async () => {
+    const archivedClientId = await run(
+      addClient({
+        company: "Ancien client",
+        contactLastName: null,
+        contactFirstName: null,
+        email: "ancien@example.fr",
+        address: null
+      })
+    )
+    await run(archiveClient(archivedClientId, new Date()))
+    resetSpoolsFake([spool, { ...otherSpool, archivedAt: new Date() }])
+    resetPrintersFake([printer, otherPrinter], wearParts)
+    await run(archivePrinter(2, new Date()))
+
+    expect(await run(listQuoteChoices)).toEqual({
+      clients: [{ id: clientId, name: "Garage Moreau" }],
+      spools: [{ id: 1, name: "PETG Prusament orange" }],
+      printers: [{ id: 1, model: "Voron 2.4 350" }]
+    })
+  })
+})
+
+describe("a draft sent while it is being edited", () => {
+  const minutes = {
+    designMinutes: 30,
+    slicerMinutes: 10,
+    launchMinutes: 5,
+    removalMinutes: 3,
+    finishingMinutes: 10,
+    qualityMinutes: 2
+  }
+
+  // Sends the quote between the status check and the update of its line.
+  async function lineSentInBetween(
+    edit: (number: string) => Effect.Effect<void, { _tag: string }, Database>
+  ) {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    const quotesFake = await import("@/data/quotes.repository.fake")
+    const update = quotesFake.updateQuoteLine
+    const spy = vi
+      .spyOn(quotesFake, "updateQuoteLine")
+      .mockImplementationOnce((id, changes) => {
+        setFakeQuoteStatus(1, "sent")
+        return update(id, changes)
+      })
+    const result = await runResult(edit(number))
+    spy.mockRestore()
+    return { number, result }
+  }
+
+  it("refuses another client and subject, and keeps the quote as sent", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    const quotesFake = await import("@/data/quotes.repository.fake")
+    const update = quotesFake.updateQuoteDetails
+    const spy = vi
+      .spyOn(quotesFake, "updateQuoteDetails")
+      .mockImplementationOnce((id, details) => {
+        setFakeQuoteStatus(id, "sent")
+        return update(id, details)
+      })
+    const result = await runResult(
+      editQuote(number, { clientId, subject: "Autre objet" })
+    )
+    spy.mockRestore()
+
+    expect(result).toEqual({ ok: false, error: "QuoteNotDraft" })
+    expect(await run(getQuote(number))).toMatchObject({
+      status: "sent",
+      subject: "Supports de téléphone"
+    })
+  })
+
+  it("refuses the changes of a line, and keeps it as calculated", async () => {
+    const { number, result } = await lineSentInBetween((each) =>
+      editQuoteLine(each, 1, { spoolId: 1, printerId: 1, otherCostsCents: 500 })
+    )
+
+    expect(result).toEqual({ ok: false, error: "QuoteNotDraft" })
+    expect((await run(getQuote(number)))?.lines[0]?.otherCostsCents).toBe(0)
+  })
+
+  it("refuses new minutes, and keeps the line's", async () => {
+    const { number, result } = await lineSentInBetween((each) =>
+      setLineMinutes(each, 1, minutes)
+    )
+
+    expect(result).toEqual({ ok: false, error: "QuoteNotDraft" })
+    expect((await run(getQuote(number)))?.lines[0]?.laborMinutes).toBe(125)
   })
 })

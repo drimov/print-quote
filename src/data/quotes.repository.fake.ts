@@ -57,6 +57,33 @@ export const updateQuoteAdjustments: typeof Real.updateQuoteAdjustments = (
     return draft
   })
 
+const isDraft = (quoteId: number) =>
+  quoteRows.some((row) => row.id === quoteId && row.status === "draft")
+
+export const updateQuoteDetails: typeof Real.updateQuoteDetails = (
+  id,
+  details
+) =>
+  Effect.sync(() => {
+    const draft = isDraft(id)
+    if (draft)
+      quoteRows = quoteRows.map((row) =>
+        row.id === id ? { ...row, ...details } : row
+      )
+    return draft
+  })
+
+export const updateQuoteLine: typeof Real.updateQuoteLine = (id, changes) =>
+  Effect.sync(() => {
+    const line = lineRows.find((row) => row.id === id)
+    const draft = line !== undefined && isDraft(line.quoteId)
+    if (draft)
+      lineRows = lineRows.map((row) =>
+        row.id === id ? { ...row, ...changes } : row
+      )
+    return draft
+  })
+
 // Moves a quote on in its life cycle, for the tests of a quote that is no
 // longer a draft.
 export function setFakeQuoteStatus(id: number, status: QuoteStatus) {
