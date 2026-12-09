@@ -6,7 +6,7 @@ import { Schema, Struct } from "effect"
 import type { StandardSchemaV1 } from "effect/StandardSchema"
 
 import { quoteLines, quotes } from "@/data/schema"
-import type { CheckResult } from "@/services/settings.validator"
+import { check, type CheckResult } from "@/services/settings.validator"
 
 // An id the screen picked: a whole number of the integer column (1 to
 // 2 147 483 647); 0 when nothing was picked.
@@ -22,6 +22,12 @@ const shortText = (message: string) => (schema: Schema.String) =>
     Schema.isPattern(/\S/, { message }),
     Schema.isMaxLength(80, { message })
   )
+
+// A quantity of a quote line: from 1 to 999 (INTENT.md, Ligne de devis).
+const quantityRange = Schema.isBetween(
+  { minimum: 1, maximum: 999 },
+  { message: "La quantité va de 1 à 999, en nombre entier." }
+)
 
 // A new quote for a one-off part, from its tables (INTENT.md, Devis and Ligne
 // de devis): the client; the subject, required, 80 characters at most; the
@@ -39,13 +45,7 @@ export const newQuoteSchema = Schema.Struct({
     spoolId: pickedId("Choisissez la bobine."),
     printerId: pickedId("Choisissez l’imprimante."),
     name: shortText("La désignation est obligatoire, 80 caractères au plus."),
-    quantity: (schema) =>
-      schema.check(
-        Schema.isBetween(
-          { minimum: 1, maximum: 999 },
-          { message: "La quantité va de 1 à 999, en nombre entier." }
-        )
-      ),
+    quantity: (schema) => schema.check(quantityRange),
     realMarginPercent: (schema) =>
       schema.check(
         Schema.isBetween(
@@ -85,10 +85,45 @@ export function checkNewQuote(input: unknown): CheckResult<NewQuoteFields> {
   return { ok: false, errors }
 }
 
+// A new quote for a product of the catalog (INTENT.md, Ligne de devis): the
+// client and subject as for a one-off part; the product, its spool and
+// printer; a quantity from 1 to 999. The G-code, designation, minutes and real
+// margin are the product's.
+export const newProductQuoteSchema = Schema.Struct({
+  ...newQuoteSchema.mapFields(Struct.pick(["clientId", "subject"])).fields,
+  // The column is null for a one-off part: here the product is required.
+  ...createInsertSchema(quoteLines, {
+    productId: pickedId("Choisissez le produit.")(Schema.Number)
+  }).mapFields(Struct.pick(["productId"])).fields,
+  ...newQuoteSchema.mapFields(Struct.pick(["spoolId", "printerId", "quantity"]))
+    .fields
+})
+
+export type NewProductQuoteFields = typeof newProductQuoteSchema.Type
+
+export const newProductQuoteValidator = Schema.toStandardSchemaV1(
+  newProductQuoteSchema
+)
+
+// Checks the form before sending it: the message of each refused field, by field.
+export function checkNewProductQuote(
+  input: unknown
+): CheckResult<NewProductQuoteFields> {
+  return check(newProductQuoteValidator, input)
+}
+
 // A quote number in a page address: "D-20261209-01", 20 characters at most.
 export const quoteNumberValidator = Schema.toStandardSchemaV1(
   Schema.Struct({ number: Schema.String.check(Schema.isMaxLength(20)) })
 )
+
+// A quantity of a quote line: a whole number from 1 to 999.
+export const quoteQuantitySchema = Schema.Number.check(
+  Schema.isInt(),
+  quantityRange
+)
+
+export const isQuoteQuantity = Schema.is(quoteQuantitySchema)
 
 const percent = (message: string) => (schema: Schema.Number) =>
   schema.check(Schema.isBetween({ minimum: 0, maximum: 100 }, { message }))

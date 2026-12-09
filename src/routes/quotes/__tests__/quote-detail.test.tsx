@@ -12,6 +12,7 @@ import {
 } from "@/data/__tests__/settings-fixtures"
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
+import { addProduct, resetProductsFake } from "@/data/products.repository.fake"
 import { resetQuotesFake } from "@/data/quotes.repository.fake"
 import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
@@ -22,6 +23,7 @@ import { resetSpoolsFake } from "@/data/spool.repository.fake"
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
 import { sampleValues } from "@/services/__tests__/gcode-fixtures"
 import {
+  createProductQuote,
   createQuote,
   getQuote,
   listQuoteChoices,
@@ -49,6 +51,10 @@ vi.mock(
 vi.mock(
   "@/data/clients.repository",
   () => import("@/data/clients.repository.fake")
+)
+vi.mock(
+  "@/data/products.repository",
+  () => import("@/data/products.repository.fake")
 )
 
 import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
@@ -165,6 +171,43 @@ const summary = () => within(screen.getByRole("complementary"))
 
 const costRow = (label: string) =>
   screen.getByText(label, { selector: "td" }).closest("tr")?.textContent
+
+// The same plate and settings, quoted from a product of the catalog: 40 % of
+// real margin, 12 min of finishing per piece.
+async function productQuote(): Promise<QuoteView> {
+  resetProductsFake()
+  const productId = await run(
+    addProduct({
+      name: "Silencieux",
+      slicedFileId: 1,
+      designMinutes: 0,
+      slicerMinutes: 10,
+      launchMinutes: 5,
+      removalMinutes: 3,
+      finishingMinutes: 12,
+      qualityMinutes: 2,
+      realMarginPercent: 40
+    })
+  )
+  const number = await run(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-09T09:00:00Z"))
+      return yield* Effect.orDie(
+        createProductQuote({
+          clientId: 1,
+          subject: "Silencieux",
+          productId,
+          spoolId: 1,
+          printerId: 1,
+          quantity: 10
+        })
+      )
+    }).pipe(Effect.provide(TestClock.layer()))
+  )
+  const quote = await run(getQuote(number))
+  if (!quote) throw new Error("The quote was not created")
+  return quote
+}
 
 describe("QuoteDetailScreen", () => {
   it("opens a calculated quote as a draft, with its client, subject and dates", async () => {
@@ -293,6 +336,76 @@ describe("QuoteDetailScreen", () => {
     expect(bar.getByText("88,30 € · 50 %")).toBeTruthy()
     expect(bar.getByRole("button", { name: "Envoyer au client" })).toBeTruthy()
     expect(screen.queryByText("Recalculer")).toBeNull()
+    expect(screen.queryByRole("status")).toBeNull()
+  })
+
+  it("warns that the stock of the reference is short, and stays usable", async () => {
+    // 200 g counted, 150 g left on the spool.
+    resetSpoolsFake([
+      {
+        id: 1,
+        material: "PETG",
+        brand: "Prusament",
+        colorName: "orange",
+        color: "#f2701d",
+        netWeightGrams: 150,
+        purchasePriceCents: 2500,
+        alertThresholdGrams: 150,
+        densityThousandths: null,
+        archivedAt: null
+      }
+    ])
+    const short = await run(getQuote(quote.quoteNumber))
+    if (!short) throw new Error("No quote")
+    await renderScreen(
+      <QuoteDetailScreen quote={short} choices={choices} {...saving} />
+    )
+    const warning =
+      "Stock de PETG Prusament orange insuffisant : 200 g nécessaires, 150 g en bobine."
+
+    expect(screen.getByRole("status").textContent).toBe(warning)
+    const bar = within(screen.getByRole("region", { name: "Résumé du devis" }))
+    fireEvent.click(bar.getByLabelText(warning))
+    expect(
+      await screen.findByText(warning, {
+        selector: "[data-slot=popover-content]"
+      })
+    ).toBeTruthy()
+    expect(bar.getByRole("button", { name: "Envoyer au client" })).toBeTruthy()
+    expect(
+      summary().getByRole("button", { name: "Envoyer au client" })
+    ).toBeTruthy()
+  })
+
+  it("writes the warning as the prototype, one per short reference", async () => {
+    await renderScreen(
+      <QuoteDetailScreen
+        {...saving}
+        choices={choices}
+        quote={{
+          ...quote,
+          stockShortages: [
+            {
+              spoolName: "ABS Artillery turquoise",
+              neededGrams: 666,
+              remainingGrams: 642
+            },
+            {
+              spoolName: "PETG Prusament orange",
+              neededGrams: 1200,
+              remainingGrams: 0
+            }
+          ]
+        }}
+      />
+    )
+
+    expect(
+      screen.getAllByRole("status").map((status) => status.textContent)
+    ).toEqual([
+      "Stock d’ABS Artillery turquoise insuffisant : 666 g nécessaires, 642 g en bobine.",
+      "Stock de PETG Prusament orange insuffisant : 1 200 g nécessaires, 0 g en bobine."
+    ])
   })
 
   it("opens the email to the client of the quote", async () => {
@@ -334,5 +447,27 @@ describe("QuoteDetailScreen", () => {
     ).toBeTruthy()
     expect(dialog.queryByText(/Coût de revient/)).toBeNull()
     expect(dialog.queryByText(/Marge réelle/)).toBeNull()
+  })
+
+  it("shows the minutes of a product line on a draft without letting them be typed", async () => {
+    const fromProduct = await productQuote()
+    await renderScreen(
+      <QuoteDetailScreen quote={fromProduct} choices={choices} {...saving} />
+    )
+
+    const piece = screen.getByRole("button", { name: /10 × Silencieux/ })
+    expect(piece.textContent).toContain("Produit du catalogue")
+    expect(piece.textContent).toContain("Marge réelle 40 %")
+    expect(screen.getByText("Brouillon")).toBeTruthy()
+    const labor = within(
+      screen.getByRole("region", { name: "Main-d’œuvre, par étape" })
+    )
+    expect(labor.queryAllByRole("textbox")).toEqual([])
+    // 12 min on each of the 10 pieces, at 30 €/h.
+    expect(labor.getByText("Finition")).toBeTruthy()
+    expect(labor.getByText(/^2 h à 30,00/)).toBeTruthy()
+    expect(
+      labor.getByText("Minutes du produit, à modifier dans Produits.")
+    ).toBeTruthy()
   })
 })

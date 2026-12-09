@@ -15,6 +15,7 @@ export const clientQuote = (clientId: number, issuedOn: string): NewQuote => ({
 
 // A line costing 10 € of filament only, sold at 50 % of real margin: 20 €.
 export const clientQuoteLine = (): NewQuoteLine => ({
+  productId: null,
   slicedFileId: 1,
   spoolId: 1,
   printerId: 1,

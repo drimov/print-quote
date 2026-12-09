@@ -20,6 +20,7 @@ import {
 import {
   addSpoolFromSlicedFile,
   filamentHundredthsGrams,
+  findSpool,
   GcodeTooLarge,
   importSlicedFile,
   matchSpool,
@@ -499,6 +500,28 @@ describe("matchSpool", () => {
     })
   })
 
+  it("weighs the need against the stock of the whole reference", async () => {
+    // One part: 5,67 g; two spools of the reference with 3 g each.
+    const stock = await stockOf([
+      spoolRow(1, "PETG", "Prusament", "orange", "#f2701d", {
+        netWeightGrams: 3
+      }),
+      spoolRow(2, "PETG", "Prusament", "orange", "#F2701D", {
+        netWeightGrams: 3
+      })
+    ])
+
+    expect(matchSpool(sliced, stock, 1)).toMatchObject({
+      spool: { id: 2, shortage: null }
+    })
+    expect(matchSpool(sliced, stock, 2)).toMatchObject({
+      spool: {
+        id: 2,
+        shortage: { neededHundredthsGrams: 1134, remainingGrams: 6 }
+      }
+    })
+  })
+
   it("finds the stock enough when it holds exactly what is needed", async () => {
     const stock = await stockOf([
       spoolRow(1, "PETG", "Prusament", "orange", "#f2701d", {
@@ -567,7 +590,7 @@ describe("addSpoolFromSlicedFile", () => {
   it("adds the spool with the density of the G-code's profile, then recognizes it", async () => {
     const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
 
-    const match = await run(addSpoolFromSlicedFile(view.id, typed))
+    const match = await run(addSpoolFromSlicedFile(view.id, typed, 1))
 
     expect(fakeSpoolRows()).toEqual([
       {
@@ -594,7 +617,7 @@ describe("addSpoolFromSlicedFile", () => {
 
   it("lets the next G-code with the same values find the spool created", async () => {
     const first = await run(Effect.orDie(importSlicedFile(gcodeFile())))
-    await run(addSpoolFromSlicedFile(first.id, typed))
+    await run(addSpoolFromSlicedFile(first.id, typed, 1))
 
     const next = await run(Effect.orDie(importSlicedFile(gcodeFile())))
 
@@ -608,7 +631,7 @@ describe("addSpoolFromSlicedFile", () => {
     const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
 
     const match = await run(
-      addSpoolFromSlicedFile(view.id, { ...typed, color: "#1e66d0" })
+      addSpoolFromSlicedFile(view.id, { ...typed, color: "#1e66d0" }, 1)
     )
 
     expect(match).toMatchObject({
@@ -617,8 +640,48 @@ describe("addSpoolFromSlicedFile", () => {
     })
   })
 
+  it("checks the stock of the spool created for the quantity of the form", async () => {
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    const match = await run(
+      addSpoolFromSlicedFile(view.id, { ...typed, netWeightGrams: 10 }, 2)
+    )
+
+    expect(match).toMatchObject({
+      status: "recognized",
+      spool: { shortage: { neededHundredthsGrams: 1134, remainingGrams: 10 } }
+    })
+  })
+
   it("fails, adding nothing, for a sliced file that does not exist", async () => {
-    await expect(run(addSpoolFromSlicedFile(99, typed))).rejects.toThrow()
+    await expect(run(addSpoolFromSlicedFile(99, typed, 1))).rejects.toThrow()
     expect(fakeSpoolRows()).toEqual([])
+  })
+})
+
+describe("findSpool", () => {
+  it("finds the spool of the sliced file again, its stock checked for the quantity", async () => {
+    resetSpoolsFake([
+      spoolRow(1, "PETG", "Prusament", "orange", "#f2701d", {
+        netWeightGrams: 10
+      })
+    ])
+    const view = await run(Effect.orDie(importSlicedFile(gcodeFile())))
+
+    expect(await run(findSpool(view.id, 1))).toMatchObject({
+      status: "recognized",
+      spool: { id: 1, shortage: null }
+    })
+    expect(await run(findSpool(view.id, 2))).toMatchObject({
+      status: "recognized",
+      spool: {
+        id: 1,
+        shortage: { neededHundredthsGrams: 1134, remainingGrams: 10 }
+      }
+    })
+  })
+
+  it("dies for a sliced file that does not exist", async () => {
+    await expect(run(findSpool(99, 1))).rejects.toThrow("No sliced file 99")
   })
 })

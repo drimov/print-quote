@@ -288,35 +288,7 @@ export function QuoteLinePanel({
             setLineMinutes={setLineMinutes}
           />
         ) : (
-          line.laborGroups.map((group) => {
-            // A step without minutes is left out, and a group without steps.
-            const steps = group.steps.filter((step) => step.minutes > 0)
-            if (steps.length === 0) return null
-            return (
-              <div key={group.unit}>
-                <h4 className="px-3 py-1.5 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase">
-                  {labels.laborUnit[group.unit]}
-                </h4>
-                {steps.map((step) => (
-                  <div
-                    key={step.step}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-t border-border px-3 py-2 text-sm"
-                  >
-                    <span className="min-w-0">
-                      {labels.laborStep[step.step]}
-                    </span>
-                    <span className="text-right font-semibold whitespace-nowrap tabular-nums">
-                      {money(step.amountCents)}
-                    </span>
-                    <span className="col-span-full text-[13px] text-muted-foreground tabular-nums">
-                      {minutesText(step.minutes)} à{" "}
-                      {formatRate(step.rateCents, currency)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )
-          })
+          <LaborSteps line={line} />
         )}
       </section>
 
@@ -325,6 +297,49 @@ export function QuoteLinePanel({
         chaque pièce : rien n’est oublié dans le prix.
       </p>
     </div>
+  )
+}
+
+// The labor steps shown without being typed: those of a product, or of a
+// quote no longer a draft.
+function LaborSteps({ line }: { line: QuoteLineView }) {
+  const currency = useCurrency()
+  const money = (cents: number) => formatCents(cents, currency)
+  return (
+    <>
+      {line.laborGroups.map((group) => {
+        // A step without minutes is left out, and a group without steps.
+        const steps = group.steps.filter((step) => step.minutes > 0)
+        if (steps.length === 0) return null
+        return (
+          <div key={group.unit}>
+            <h4 className="px-3 py-1.5 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase">
+              {labels.laborUnit[group.unit]}
+            </h4>
+            {steps.map((step) => (
+              <div
+                key={step.step}
+                className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-t border-border px-3 py-2 text-sm"
+              >
+                <span className="min-w-0">{labels.laborStep[step.step]}</span>
+                <span className="text-right font-semibold whitespace-nowrap tabular-nums">
+                  {money(step.amountCents)}
+                </span>
+                <span className="col-span-full text-[13px] text-muted-foreground tabular-nums">
+                  {minutesText(step.minutes)} à{" "}
+                  {formatRate(step.rateCents, currency)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )
+      })}
+      {line.fromProduct ? (
+        <p className="px-3 pt-2 pb-3 text-[13px] text-muted-foreground">
+          Minutes du produit, à modifier dans Produits.
+        </p>
+      ) : null}
+    </>
   )
 }
 

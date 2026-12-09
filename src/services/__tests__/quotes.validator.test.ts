@@ -2,11 +2,14 @@ import { describe, expect, it } from "vite-plus/test"
 
 import {
   checkLaborMinutes,
+  checkNewProductQuote,
   checkNewQuote,
   checkQuoteAdjustments,
   checkQuoteDetails,
   checkQuoteLineChanges,
+  isQuoteQuantity,
   type LaborMinutesFields,
+  type NewProductQuoteFields,
   type NewQuoteFields,
   type QuoteAdjustmentsFields
 } from "@/services/quotes.validator"
@@ -100,6 +103,63 @@ describe("checkNewQuote", () => {
     expect(errorsOf({ ...quote, slicedFileId: 0 })).toEqual({
       slicedFileId: "Importez le G-code de la pièce."
     })
+  })
+})
+
+describe("checkNewProductQuote", () => {
+  const productQuote: NewProductQuoteFields = {
+    clientId: 1,
+    subject: "Silencieux",
+    productId: 1,
+    spoolId: 1,
+    printerId: 1,
+    quantity: 10
+  }
+  const productErrorsOf = (input: unknown) => {
+    const result = checkNewProductQuote(input)
+    return result.ok ? {} : result.errors
+  }
+
+  it("accepts a quote for a client, with a subject, a product of the catalog and a quantity", () => {
+    expect(checkNewProductQuote(productQuote)).toEqual({
+      ok: true,
+      value: productQuote
+    })
+  })
+
+  it("asks for the product, the client, the spool and the printer", () => {
+    expect(
+      productErrorsOf({
+        ...productQuote,
+        productId: 0,
+        clientId: 0,
+        spoolId: 0,
+        printerId: 0
+      })
+    ).toEqual({
+      productId: "Choisissez le produit.",
+      clientId: "Choisissez le client.",
+      spoolId: "Choisissez la bobine.",
+      printerId: "Choisissez l’imprimante."
+    })
+  })
+
+  it("refuses an empty subject and a quantity out of 1 to 999", () => {
+    expect(
+      productErrorsOf({ ...productQuote, subject: " ", quantity: 1000 })
+    ).toEqual({ subject: subjectMessage, quantity: quantityMessage })
+    expect(checkNewProductQuote({ ...productQuote, quantity: 999 }).ok).toBe(
+      true
+    )
+  })
+})
+
+describe("isQuoteQuantity", () => {
+  it("accepts a whole quantity from 1 to 999 and nothing else", () => {
+    for (const quantity of [1, 10, 999])
+      expect(isQuoteQuantity(quantity)).toBe(true)
+    for (const quantity of [0, -1, 1000, 2.5, Number.NaN])
+      expect(isQuoteQuantity(quantity), String(quantity)).toBe(false)
   })
 })
 
