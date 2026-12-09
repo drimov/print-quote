@@ -175,6 +175,17 @@ describe("NewQuoteScreen", () => {
     expect(screen.queryByLabelText(/^Attention/)).toBeNull()
   })
 
+  it("announces the import with a toast and refreshes the route data", async () => {
+    const success = vi.spyOn(toast, "success").mockClear()
+    const { router } = await renderNewQuote()
+    const invalidate = vi.spyOn(router, "invalidate")
+    chooseFile(gcodeFile())
+    await screen.findByText("phone-stand.gcode")
+
+    expect(success).toHaveBeenCalledWith("G-code importé.")
+    expect(invalidate).toHaveBeenCalled()
+  })
+
   it("shows the supports and the print settings read from the G-code", async () => {
     await readFile()
 
@@ -368,7 +379,7 @@ describe("NewQuoteScreen", () => {
     await readFile()
 
     expect(summaryValue("Bobine")).toBe("Aucune bobine en stock")
-    expect(screen.queryByText(/^Bobine et imprimante reconnues/)).toBeNull()
+    expect(screen.queryByText(/reconnue d’après/)).toBeNull()
     const alert = screen.getByRole("status")
     expect(alert.textContent).toBe(
       "Le G-code demande PETG Prusament, couleur #F2701D : aucune bobine ne correspond.Créer la bobine"

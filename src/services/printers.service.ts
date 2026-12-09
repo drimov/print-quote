@@ -7,15 +7,19 @@ import {
   deleteWearPart as removeWearPart,
   listArchivedPrinters as readArchivedPrinters,
   listPrinters as readPrinters,
+  listWearPartReplacements as readReplacements,
   listWearParts as readWearParts,
+  replaceWearPart as insertReplacement,
   restorePrinter as restorePrinterRow,
   updatePrinter as writePrinter,
   updateWearPart as writeWearPart,
   type NewPrinter,
   type NewWearPart,
   type Printer,
+  type ReplacementFields,
   type WearPart,
-  type WearPartFields
+  type WearPartFields,
+  type WearPartReplacement
 } from "@/data/printers.repository"
 
 export type PrinterInput = NewPrinter
@@ -37,11 +41,16 @@ export type NewPrinterInput = PrinterInput & {
 }
 export type WearPartInput = NewWearPart
 export type WearPartUpdate = WearPartFields & { id: number }
+// A replacement of a wear part, as the printer notes it.
+export type ReplacementInput = ReplacementFields & { wearPartId: number }
 
 // ok; endOfLife: 10 % of its lifetime left or less; toChange: lifetime reached or passed.
 export type WearPartStatus = "ok" | "endOfLife" | "toChange"
 
 export type WearPartView = WearPart & {
+  // The real average lifetime after several replacements, the lifetime
+  // entered otherwise: the usage, the state and the hourly wear count on it.
+  shownLifetimeMinutes: number
   // Negative once the lifetime is passed.
   remainingMinutes: number
   status: WearPartStatus
@@ -105,16 +114,59 @@ export function wearPartStatus(
   return "ok"
 }
 
+// Real lifetime of a part = time printed between two replacements: the counter
+// each replacement kept, from the second one on (the first one counts from the
+// part's installation, often before the tool). Their average, to the minute;
+// a time of 0 h is left out (nothing printed). Null without any such time:
+// the lifetime entered stays.
+export function realLifetimeMinutes(
+  replacements: readonly Pick<WearPartReplacement, "usedMinutes">[]
+): number | null {
+  const lifetimes = replacements
+    .slice(1)
+    .map(({ usedMinutes }) => usedMinutes)
+    .filter((minutes) => minutes > 0)
+  if (lifetimes.length === 0) return null
+  const total = lifetimes.reduce((sum, minutes) => sum + minutes, 0)
+  return Math.round(total / lifetimes.length)
+}
+
 const orNull = <A, E>(effect: Effect.Effect<A, E>) =>
   effect.pipe(Effect.catch(() => Effect.succeed(null)))
 
+function toPartView(
+  part: WearPart,
+  replacements: readonly WearPartReplacement[]
+): WearPartView {
+  const shownLifetimeMinutes =
+    realLifetimeMinutes(
+      replacements.filter(({ wearPartId }) => wearPartId === part.id)
+    ) ?? part.lifetimeMinutes
+  const shown = { ...part, lifetimeMinutes: shownLifetimeMinutes }
+  return {
+    ...part,
+    shownLifetimeMinutes,
+    remainingMinutes: shownLifetimeMinutes - part.usedMinutes,
+    status: wearPartStatus(shown)
+  }
+}
+
 function toView(
   printer: Printer,
-  parts: WearPart[]
+  parts: WearPart[],
+  replacements: readonly WearPartReplacement[]
 ): Effect.Effect<PrinterView> {
   return Effect.gen(function* () {
+    const partViews = parts.map((part) => toPartView(part, replacements))
     const depreciation = yield* orNull(hourlyDepreciationCents(printer))
-    const wear = yield* orNull(hourlyWearCents(parts))
+    const wear = yield* orNull(
+      hourlyWearCents(
+        partViews.map((part) => ({
+          priceCents: part.priceCents,
+          lifetimeMinutes: part.shownLifetimeMinutes
+        }))
+      )
+    )
     // A listed printer is active: its archiving time is not shown.
     const { archivedAt: _archivedAt, ...values } = printer
     return {
@@ -123,11 +175,7 @@ function toView(
       hourlyWearCents: wear,
       hourlyCostCents:
         depreciation === null || wear === null ? null : depreciation + wear,
-      wearParts: parts.map((part) => ({
-        ...part,
-        remainingMinutes: part.lifetimeMinutes - part.usedMinutes,
-        status: wearPartStatus(part)
-      }))
+      wearParts: partViews
     }
   })
 }
@@ -136,10 +184,12 @@ function toView(
 export const listPrinters = Effect.gen(function* () {
   const printers = yield* readPrinters
   const parts = yield* readWearParts
+  const replacements = yield* readReplacements
   return yield* Effect.forEach(printers, (printer) =>
     toView(
       printer,
-      parts.filter((part) => part.printerId === printer.id)
+      parts.filter((part) => part.printerId === printer.id),
+      replacements
     )
   )
 })
@@ -153,6 +203,10 @@ export const updateWearPart = ({ id, ...fields }: WearPartUpdate) =>
   writeWearPart(id, fields)
 
 export const deleteWearPart = ({ id }: { id: number }) => removeWearPart(id)
+
+// Notes a replacement (day, price paid): the part's counter restarts from 0 h.
+export const replaceWearPart = ({ wearPartId, ...fields }: ReplacementInput) =>
+  insertReplacement(wearPartId, fields)
 
 export const updatePrinter = ({ id, ...fields }: PrinterUpdate) =>
   writePrinter(id, fields)

@@ -3,10 +3,12 @@ import { describe, expect, it } from "vite-plus/test"
 import {
   checkPrinter,
   checkWearPart,
+  checkWearPartReplacement,
   newPrinterValidator,
   printerIdValidator,
   updatePrinterValidator,
-  usualWearParts
+  usualWearParts,
+  wearPartReplacementValidator
 } from "@/services/printers.validator"
 
 const valid = {
@@ -178,5 +180,57 @@ describe("printerIdValidator", () => {
 
   it.each([0, 1.5, 2_147_483_648])("refuses the id %d", (id) => {
     expect(validate({ id }).issues).toHaveLength(1)
+  })
+})
+
+describe("checkWearPartReplacement", () => {
+  it("accepts a day of the calendar and a price of 0 or more", () => {
+    for (const replacement of [
+      { replacedOn: "2026-12-09", priceCents: 1200 },
+      { replacedOn: "2028-02-29", priceCents: 0 }
+    ])
+      expect(checkWearPartReplacement(replacement)).toEqual({
+        ok: true,
+        value: replacement
+      })
+  })
+
+  it.each([
+    ["an empty date", ""],
+    ["a day that does not exist", "2026-02-30"],
+    ["February 29 of a common year", "2100-02-29"],
+    ["day 0", "2026-12-00"],
+    ["a month that does not exist", "2026-99-09"],
+    ["another format", "09/12/2026"]
+  ])("refuses %s", (_case, replacedOn) => {
+    expect(checkWearPartReplacement({ replacedOn, priceCents: 1200 })).toEqual({
+      ok: false,
+      errors: { replacedOn: "Date invalide." }
+    })
+  })
+
+  it("refuses a negative price", () => {
+    expect(
+      checkWearPartReplacement({ replacedOn: "2026-12-09", priceCents: -1 })
+    ).toEqual({ ok: false, errors: { priceCents: "Le prix vaut 0 ou plus." } })
+  })
+})
+
+describe("wearPartReplacementValidator", () => {
+  const validate = (input: unknown) =>
+    wearPartReplacementValidator["~standard"].validate(input)
+
+  it("accepts a replacement of a wear part", () => {
+    const input = { wearPartId: 1, replacedOn: "2026-12-09", priceCents: 1200 }
+    expect(validate(input)).toEqual({ value: input })
+  })
+
+  it("refuses a replacement without its wear part, or on a day that does not exist", () => {
+    expect(
+      validate({ replacedOn: "2026-12-09", priceCents: 1200 })
+    ).toHaveProperty("issues")
+    expect(
+      validate({ wearPartId: 1, replacedOn: "2026-02-30", priceCents: 1200 })
+    ).toHaveProperty("issues")
   })
 })

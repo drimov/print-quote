@@ -12,6 +12,7 @@ import {
   formatLayerHeight,
   formatMinutes,
   formatPercent,
+  formatPrintSettings,
   formatRate,
   formatUsage,
   formatWholeNumber,
@@ -232,5 +233,24 @@ describe("days", () => {
     expect(parseBusinessDays("1 jour ouvré")).toBe(1)
     expect(parseBusinessDays("0")).toBe(0)
     expect(parseBusinessDays("abc")).toBeUndefined()
+  })
+})
+
+describe("print settings", () => {
+  it("shows the layer height, the infill and the walls", () => {
+    expect(
+      formatPrintSettings({
+        layerHeightMicrons: 200,
+        infillPercent: 25,
+        wallLoops: 4
+      })
+    ).toBe("0,20 mm · 25 % · 4 parois")
+    expect(
+      formatPrintSettings({
+        layerHeightMicrons: 160,
+        infillPercent: 40,
+        wallLoops: 1
+      })
+    ).toBe("0,16 mm · 40 % · 1 paroi")
   })
 })

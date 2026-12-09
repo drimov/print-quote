@@ -1,0 +1,277 @@
+import { useRouter } from "@tanstack/react-router"
+import { useRef, useState } from "react"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  formatPrintSettings,
+  formatWholeNumber,
+  parsePercent,
+  parseWholeNumber
+} from "@/lib/format"
+import { unexpectedError } from "@/lib/messages"
+import {
+  DialogNote,
+  FormDialog,
+  FormField
+} from "@/routes/-components/form-dialog"
+import {
+  useGcodeImport,
+  type ImportGcode
+} from "@/routes/-components/gcode-import"
+import type { NewProduct } from "@/services/products.service"
+import { checkProduct, defaultMinutes } from "@/services/products.validator"
+import type { SlicedFileView } from "@/services/sliced-file.service"
+
+type MinutesField = keyof typeof defaultMinutes
+type Errors = Partial<Record<keyof NewProduct, string>>
+
+// The labor steps, with their counting unit (INTENT.md, Ligne de devis).
+const laborSteps: { id: string; name: MinutesField; label: string }[] = [
+  {
+    id: "f-m1",
+    name: "designMinutes",
+    label: "Design et réparation (par lot), minutes"
+  },
+  {
+    id: "f-m2",
+    name: "slicerMinutes",
+    label: "Préparation dans le slicer (par lot), minutes"
+  },
+  {
+    id: "f-m3",
+    name: "launchMinutes",
+    label: "Lancement (par plateau), minutes"
+  },
+  {
+    id: "f-m4",
+    name: "removalMinutes",
+    label: "Retrait et supports (par pièce), minutes"
+  },
+  {
+    id: "f-m5",
+    name: "finishingMinutes",
+    label: "Finition (par pièce), minutes"
+  },
+  {
+    id: "f-m6",
+    name: "qualityMinutes",
+    label: "Contrôle qualité (par pièce), minutes"
+  }
+]
+
+type Texts = { name: string; realMarginPercent: string } & Record<
+  MinutesField,
+  string
+>
+
+// A new product's texts: no name nor margin, the minutes prefilled.
+function newTexts(): Texts {
+  const minutes = (name: MinutesField) =>
+    formatWholeNumber(defaultMinutes[name], "min")
+  return {
+    name: "",
+    realMarginPercent: "",
+    designMinutes: minutes("designMinutes"),
+    slicerMinutes: minutes("slicerMinutes"),
+    launchMinutes: minutes("launchMinutes"),
+    removalMinutes: minutes("removalMinutes"),
+    finishingMinutes: minutes("finishingMinutes"),
+    qualityMinutes: minutes("qualityMinutes")
+  }
+}
+
+const minutesMessage = "Les minutes valent 0 ou plus, en nombre entier."
+const marginMessage = "La marge réelle va de 0 à 95 %."
+
+// Reads the typed texts: a margin or minutes that are not whole numbers are
+// refused here; the product is then checked against the schema shared with the
+// server. Without a G-code read, the sliced file id 0 is refused by the schema.
+function readForm(texts: Texts, slicedFile: SlicedFileView | null) {
+  const errors: Errors = {}
+  const read = (
+    name: keyof NewProduct,
+    value: number | undefined,
+    message: string
+  ) => {
+    if (value === undefined) errors[name] = message
+    return value ?? 0
+  }
+  const minutes = (name: MinutesField) =>
+    read(name, parseWholeNumber(texts[name], "min"), minutesMessage)
+  const result = checkProduct({
+    name: texts.name.trim(),
+    slicedFileId: slicedFile?.id ?? 0,
+    designMinutes: minutes("designMinutes"),
+    slicerMinutes: minutes("slicerMinutes"),
+    launchMinutes: minutes("launchMinutes"),
+    removalMinutes: minutes("removalMinutes"),
+    finishingMinutes: minutes("finishingMinutes"),
+    qualityMinutes: minutes("qualityMinutes"),
+    realMarginPercent: read(
+      "realMarginPercent",
+      parsePercent(texts.realMarginPercent),
+      marginMessage
+    )
+  })
+  if (result.ok && Object.keys(errors).length === 0) return result
+  return {
+    ok: false as const,
+    errors: { ...(result.ok ? {} : result.errors), ...errors }
+  }
+}
+
+// The "Nouveau produit" form. Render it with a new `key` at each opening: it
+// starts empty, its minutes prefilled. The plate's G-code is read on the server
+// as soon as it is chosen; once saved, the form confirms and closes.
+export function ProductFormDialog({
+  open,
+  onOpenChange,
+  save,
+  importGcode
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  save: (input: NewProduct) => Promise<unknown>
+  importGcode: ImportGcode
+}) {
+  const router = useRouter()
+  const [texts, setTexts] = useState(newTexts)
+  const [slicedFile, setSlicedFile] = useState<SlicedFileView | null>(null)
+  const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
+
+  async function submit() {
+    const result = readForm(texts, slicedFile)
+    if (!result.ok) {
+      setErrors(result.errors)
+      return
+    }
+    setErrors({})
+    setSaving(true)
+    try {
+      await save(result.value)
+      onOpenChange(false)
+      toast.success("Produit ajouté.")
+      await router.invalidate()
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const textField = (
+    id: string,
+    name: keyof Texts,
+    label: string,
+    options: { placeholder?: string; maxLength?: number } = {}
+  ) => (
+    <FormField
+      key={id}
+      field={{ id, label, value: texts[name], ...options }}
+      error={errors[name]}
+      onChange={(value) => setTexts({ ...texts, [name]: value })}
+    />
+  )
+
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!saving) onOpenChange(next)
+      }}
+      title="Nouveau produit"
+      onSave={() => void submit()}
+      saving={saving}
+    >
+      {textField("f-pname", "name", "Nom", {
+        placeholder: "Silencieux long",
+        maxLength: 80
+      })}
+      <GcodeField
+        slicedFile={slicedFile}
+        importGcode={importGcode}
+        onRead={setSlicedFile}
+        error={errors.slicedFileId}
+      />
+      {textField("f-pmargin", "realMarginPercent", "Marge réelle", {
+        placeholder: "50 %"
+      })}
+      {laborSteps.map((step) => textField(step.id, step.name, step.label))}
+      <DialogNote>
+        Minutes de main-d’œuvre par étape : reprises par chaque devis de ce
+        produit.
+      </DialogNote>
+    </FormDialog>
+  )
+}
+
+// The plate's G-code: chosen, then read on the server; its file name and print
+// settings show once read.
+function GcodeField({
+  slicedFile,
+  importGcode,
+  onRead,
+  error
+}: {
+  slicedFile: SlicedFileView | null
+  importGcode: ImportGcode
+  onRead: (slicedFile: SlicedFileView) => void
+  error?: string
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const { reading, read } = useGcodeImport(importGcode, onRead)
+  const errorId = "f-gcode-error"
+
+  return (
+    <div className="grid gap-1 text-sm md:grid-cols-[minmax(0,1fr)_190px] md:items-center md:gap-2">
+      <Label
+        htmlFor="f-gcode"
+        className="leading-[1.45] font-normal text-muted-foreground"
+      >
+        G-code du plateau
+      </Label>
+      <Input
+        ref={input}
+        id="f-gcode"
+        type="file"
+        accept=".gcode"
+        className="sr-only"
+        tabIndex={-1}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ""
+          void read(file)
+        }}
+      />
+      <Button
+        variant="outline"
+        className="h-9 bg-card px-3.5 font-semibold"
+        disabled={reading}
+        onClick={() => input.current?.click()}
+      >
+        {reading ? "Lecture du fichier…" : "Choisir un fichier"}
+      </Button>
+      {slicedFile && (
+        <div className="min-w-0 text-[13px] md:col-span-2">
+          <p className="font-semibold [overflow-wrap:anywhere]">
+            {slicedFile.fileName}
+          </p>
+          <p className="text-muted-foreground">
+            {formatPrintSettings(slicedFile)}
+          </p>
+        </div>
+      )}
+      {error && (
+        <p id={errorId} className="text-[13px] text-destructive md:col-start-2">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}

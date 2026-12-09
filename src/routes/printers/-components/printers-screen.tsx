@@ -16,6 +16,7 @@ import {
   readPrinterForm,
   type PrinterErrors
 } from "@/routes/printers/-components/printer-form-fields"
+import { ReplacementDialog } from "@/routes/printers/-components/replacement-dialog"
 import {
   initialUsualParts,
   readUsualParts,
@@ -27,11 +28,15 @@ import type {
   NewPrinterInput,
   PrinterUpdate,
   PrinterView,
+  ReplacementInput,
   WearPartInput,
   WearPartUpdate,
   WearPartView
 } from "@/services/printers.service"
-import type { WearPartFields } from "@/services/printers.validator"
+import type {
+  ReplacementFields,
+  WearPartFields
+} from "@/services/printers.validator"
 
 // The wear part dialog: a new part for a printer, or the part to edit.
 type PartDialog =
@@ -47,7 +52,8 @@ export function PrintersScreen({
   restorePrinter,
   addWearPart,
   updateWearPart,
-  deleteWearPart
+  deleteWearPart,
+  replaceWearPart
 }: {
   printers: PrinterView[]
   archived: ArchivedPrinterRow[]
@@ -58,6 +64,7 @@ export function PrintersScreen({
   addWearPart: (input: WearPartInput) => Promise<void>
   updateWearPart: (input: WearPartUpdate) => Promise<void>
   deleteWearPart: (input: { id: number }) => Promise<void>
+  replaceWearPart: (input: ReplacementInput) => Promise<void>
 }) {
   const router = useRouter()
   const currency = useCurrency()
@@ -73,6 +80,8 @@ export function PrintersScreen({
   const [partDialog, setPartDialog] = useState<PartDialog | null>(null)
   // Remounts the wear part form each time it opens, with its own values.
   const [partDialogKey, setPartDialogKey] = useState(0)
+  // The wear part whose replacement is being noted.
+  const [replacing, setReplacing] = useState<WearPartView | null>(null)
 
   // Runs a mutation: confirms it and reloads the printers, or shows the
   // generic message. True once done.
@@ -154,6 +163,20 @@ export function PrintersScreen({
         )
   }
 
+  function openReplacement(part: WearPartView) {
+    setPartDialogKey((key) => key + 1)
+    setReplacing(part)
+  }
+
+  function saveReplacement(fields: ReplacementFields) {
+    if (!replacing) return Promise.resolve(false)
+    const wearPartId = replacing.id
+    return mutate(
+      () => replaceWearPart({ wearPartId, ...fields }),
+      "Remplacement noté : compteur remis à 0 h."
+    )
+  }
+
   function deletePart(part: WearPartView) {
     void mutate(
       () => deleteWearPart({ id: part.id }),
@@ -188,6 +211,7 @@ export function PrintersScreen({
               onEditPart={(part) =>
                 openPartDialog({ printerId: printer.id, part })
               }
+              onReplacePart={openReplacement}
               onDeletePart={deletePart}
             />
           ))}
@@ -219,6 +243,14 @@ export function PrintersScreen({
           if (!open) setPartDialog(null)
         }}
         save={savePart}
+      />
+      <ReplacementDialog
+        key={`replacement-${partDialogKey}`}
+        part={replacing}
+        onOpenChange={(open) => {
+          if (!open) setReplacing(null)
+        }}
+        save={saveReplacement}
       />
     </>
   )

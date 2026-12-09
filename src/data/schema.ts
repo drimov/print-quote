@@ -1,4 +1,11 @@
-import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core"
+import {
+  boolean,
+  date,
+  integer,
+  pgTable,
+  text,
+  timestamp
+} from "drizzle-orm/pg-core"
 
 // The workshop settings: a single row (id 1). Amounts in cents, durations in
 // minutes. Each group is saved on its own, so its columns stay null until then.
@@ -100,6 +107,20 @@ export const wearParts = pgTable("wear_parts", {
   usedMinutes: integer().notNull()
 })
 
+// Each replacement of a wear part: the day and the price paid, in cents, and
+// the part's counter (minutes) when it was replaced, before it restarts from 0.
+// From the second replacement on, that counter is the time printed between two
+// replacements: the part's real lifetime (INTENT.md, Imprimante).
+export const wearPartReplacements = pgTable("wear_part_replacements", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  wearPartId: integer()
+    .notNull()
+    .references(() => wearParts.id, { onDelete: "cascade" }),
+  replacedOn: date({ mode: "string" }).notNull(),
+  priceCents: integer().notNull(),
+  usedMinutes: integer().notNull()
+})
+
 // A new spool's filament weight and alert threshold when none is entered (INTENT.md, Bobine).
 export const defaultNetWeightGrams = 1000
 export const defaultAlertThresholdGrams = 150
@@ -164,4 +185,24 @@ export const slicedFiles = pgTable("sliced_files", {
   infillPercent: integer().notNull(),
   wallLoops: integer().notNull(),
   thumbnail: text()
+})
+
+// The products of the catalog: a part sold again and again (INTENT.md, Produit
+// du catalogue). Its plate's G-code is the sliced file it was read into; the
+// labor minutes of each step are whole minutes, the real margin a whole
+// percent. The name's 80 characters and the margin's 0 to 95 % are checked by
+// the form schema.
+export const products = pgTable("products", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  name: text().notNull(),
+  slicedFileId: integer()
+    .notNull()
+    .references(() => slicedFiles.id),
+  designMinutes: integer().notNull(),
+  slicerMinutes: integer().notNull(),
+  launchMinutes: integer().notNull(),
+  removalMinutes: integer().notNull(),
+  finishingMinutes: integer().notNull(),
+  qualityMinutes: integer().notNull(),
+  realMarginPercent: integer().notNull()
 })

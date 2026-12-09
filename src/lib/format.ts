@@ -229,3 +229,13 @@ export function parseDays(text: string): number | undefined {
 export function parseBusinessDays(text: string): number | undefined {
   return parseScaled(text.replace(/\s*jours?(\s+ouvrés?)?\s*$/i, ""), 0)
 }
+
+// The print settings read in a G-code: "0,20 mm · 25 % · 4 parois".
+export function formatPrintSettings(settings: {
+  layerHeightMicrons: number
+  infillPercent: number
+  wallLoops: number
+}) {
+  const walls = settings.wallLoops < 2 ? "paroi" : "parois"
+  return `${formatLayerHeight(settings.layerHeightMicrons)} · ${formatPercent(settings.infillPercent)} · ${settings.wallLoops} ${walls}`
+}
