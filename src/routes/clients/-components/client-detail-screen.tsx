@@ -3,10 +3,9 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { Button, buttonVariants } from "@/components/ui/button"
+import { unexpectedError } from "@/lib/messages"
 import { ClientFormDialog } from "@/routes/clients/-components/client-form-dialog"
 import type { ClientRecord, NewClient } from "@/services/clients.service"
-
-const unexpectedError = "Une erreur inattendue est survenue."
 
 export function ClientDetailScreen({
   client,

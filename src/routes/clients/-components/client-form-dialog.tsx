@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { unexpectedError } from "@/lib/messages"
 import {
   DialogNote,
   FormDialog,
@@ -123,7 +124,7 @@ export function ClientFormDialog({
       toast.success(done)
       await router.invalidate()
     } catch {
-      toast.error("Une erreur inattendue est survenue.")
+      toast.error(unexpectedError)
     } finally {
       setSaving(false)
     }

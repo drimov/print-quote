@@ -3,6 +3,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { formatCents } from "@/lib/format"
+import { unexpectedError } from "@/lib/messages"
 import {
   EmptyPanel,
   ListPageHeader
@@ -41,7 +42,7 @@ export function ClientsScreen({
       toast.success(`${client.name} restauré.`)
       await router.invalidate()
     } catch {
-      toast.error("Une erreur inattendue est survenue.")
+      toast.error(unexpectedError)
     }
   }
 

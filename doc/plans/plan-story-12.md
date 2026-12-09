@@ -64,5 +64,5 @@ Points mineurs tranchés par l’agent (validation déléguée), à partir de `I
 9. **Id d’URL** : un entier de 1 à 2 147 483 647 (la colonne `integer`) ; tout autre paramètre, ou un id inconnu, donne la page introuvable.
 10. **Schéma de modification** : le même que la création (`createInsertSchema`, les cinq champs du formulaire sont tous renvoyés), avec l’id ; `archivedAt` est retiré du schéma du formulaire, pour qu’aucun formulaire n’archive.
 11. **Seed** : « Garage Moreau » archivé le 15 octobre 2026, ajouté seulement à une table vide (comme les autres).
-12. **`e2e/responsive.spec.ts`** garde `/clients/c1`, qui donne désormais la page introuvable : la base des e2e est vide à ce moment. À revoir à l’intégration (pointer vers un client créé).
+12. **`e2e/responsive.spec.ts`** ne garde plus `/clients/c1` (page introuvable : la base des e2e est vide à ce moment) : le contrôle du débordement de la fiche client est dans `e2e/clients.spec.ts`.
 13. **Spec e2e** : la story 12 complète `e2e/clients.spec.ts` au lieu d’un fichier à elle. Les fichiers e2e tournent en parallèle (`fullyParallel`) ; un second fichier qui crée des clients casserait le test « aucun client » de la story 11, qui suppose la table vide.
