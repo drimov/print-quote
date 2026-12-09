@@ -63,12 +63,14 @@ type DialogName = "email" | "pdf" | "print"
 
 type Action = {
   label: string
-  variant: "default" | "outline" | "ghost"
+  variant: "default" | "outline" | "ghost" | "destructive"
   dialog?: DialogName
   // The answer of the client it marks.
   decision?: QuoteDecision
   // Modifies the sent quote into a new draft.
   revise?: true
+  // Deletes the draft.
+  remove?: true
 }
 
 // Modifies a sent quote (reviseQuoteFn): the number of its draft copy, or the
@@ -76,6 +78,11 @@ type Action = {
 export type ReviseQuote = (
   number: string
 ) => Promise<Result<string, keyof typeof labels.errors>>
+
+// Deletes a draft (deleteQuoteFn): nothing, or the tag of its error.
+export type DeleteQuote = (
+  number: string
+) => Promise<Result<void, keyof typeof labels.errors>>
 
 // Marks a sent quote accepted or declined (decideQuoteFn): the month of the
 // decision ("2026-12"), or the tag of its error.
@@ -94,7 +101,8 @@ export type RecalculateQuote = (
 const actionsByStatus: Record<QuoteView["status"], Action[]> = {
   draft: [
     { label: "Envoyer au client", variant: "default", dialog: "email" },
-    { label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }
+    { label: "Aperçu du PDF", variant: "outline", dialog: "pdf" },
+    { label: "Supprimer le brouillon", variant: "destructive", remove: true }
   ],
   sent: [
     { label: "Marquer accepté", variant: "default", decision: "accepted" },
@@ -150,6 +158,7 @@ export function QuoteDetailScreen({
   sendQuote,
   decideQuote,
   reviseQuote,
+  deleteQuote,
   prints,
   recordPrint,
   deletePrint,
@@ -168,6 +177,7 @@ export function QuoteDetailScreen({
   sendQuote: SendQuote
   decideQuote: DecideQuote
   reviseQuote: ReviseQuote
+  deleteQuote: DeleteQuote
   recalculateQuote: RecalculateQuote
   // The prints of the quote and what its print dialog offers (story 31).
   prints?: QuotePrints
@@ -191,7 +201,7 @@ export function QuoteDetailScreen({
     quote.lines.find((each) => each.id === selected) ?? quote.lines[0]
   const status = labels.status[quote.status]
   const close = () => setDialog(null)
-  // An answer being marked, or the quote being modified.
+  // An answer being marked, or the quote being modified or deleted.
   const [running, setRunning] = useState(false)
 
   async function decide(decision: QuoteDecision) {
@@ -233,6 +243,25 @@ export function QuoteDetailScreen({
     }
   }
 
+  // « Supprimer le brouillon »: the draft is deleted, back to the list.
+  async function remove() {
+    setRunning(true)
+    try {
+      const deleted = await deleteQuote(quote.quoteNumber)
+      if (deleted.ok) {
+        toast.success(`${quote.quoteNumber} supprimé.`)
+        await router.navigate({ to: "/quotes" })
+      } else {
+        toast.error(labels.errors[deleted.error])
+        await router.invalidate()
+      }
+    } catch {
+      toast.error(unexpectedError)
+    } finally {
+      setRunning(false)
+    }
+  }
+
   // « Recalculer »: the draft takes the settings of the moment.
   async function recalculate() {
     setRunning(true)
@@ -249,12 +278,13 @@ export function QuoteDetailScreen({
     }
   }
 
-  // Opens the dialog of an action, marks the answer of the client, or
-  // modifies the sent quote.
+  // Opens the dialog of an action, marks the answer of the client, modifies
+  // the sent quote, or deletes the draft.
   const runAction = (action: Action) => {
     if (action.dialog) setDialog(action.dialog)
     else if (action.decision) void decide(action.decision)
     else if (action.revise) void revise()
+    else if (action.remove) void remove()
   }
   const primaryAction = actionsByStatus[quote.status][0]
   const stockWarnings = quote.stockShortages.map(shortageText)
@@ -611,7 +641,10 @@ function ActionButton({
         className
       )}
       disabled={
-        disabled && (action.decision !== undefined || action.revise === true)
+        disabled &&
+        (action.decision !== undefined ||
+          action.revise === true ||
+          action.remove === true)
       }
       onClick={() => onRun(action)}
     >

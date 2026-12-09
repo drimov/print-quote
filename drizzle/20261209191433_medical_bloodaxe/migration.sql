@@ -1,0 +1,1 @@
+ALTER TABLE "quotes" DROP CONSTRAINT "quotes_replacedById_quotes_id_fkey", ADD CONSTRAINT "quotes_replacedById_quotes_id_fkey" FOREIGN KEY ("replacedById") REFERENCES "quotes"("id") ON DELETE SET NULL;

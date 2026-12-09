@@ -8,11 +8,17 @@ import type { QuoteStatus } from "@/data/schema"
 let quoteRows: Real.Quote[] = []
 let lineRows: Real.QuoteLine[] = []
 let counters = new Map<string, number>()
+// The last ids given, as identity columns: a deleted row's id is never given
+// again.
+let lastQuoteId = 0
+let lastLineId = 0
 
 export function resetQuotesFake() {
   quoteRows = []
   lineRows = []
   counters = new Map()
+  lastQuoteId = 0
+  lastLineId = 0
 }
 
 export function fakeQuoteRows() {
@@ -23,7 +29,7 @@ export const addQuote: typeof Real.addQuote = (quote, line) =>
   Effect.sync(() => {
     const dayNumber = (counters.get(quote.issuedOn) ?? 0) + 1
     counters.set(quote.issuedOn, dayNumber)
-    const id = quoteRows.length + 1
+    const id = ++lastQuoteId
     quoteRows.push({
       id,
       ...quote,
@@ -34,7 +40,7 @@ export const addQuote: typeof Real.addQuote = (quote, line) =>
       replacedById: null,
       decidedAt: null
     })
-    lineRows.push({ id: lineRows.length + 1, quoteId: id, ...line })
+    lineRows.push({ id: ++lastLineId, quoteId: id, ...line })
     return dayNumber
   })
 
@@ -72,7 +78,7 @@ const isDraft = (quoteId: number) =>
 export const addQuoteLine: typeof Real.addQuoteLine = (quoteId, line) =>
   Effect.sync(() => {
     if (!isDraft(quoteId)) return undefined
-    const id = lineRows.length + 1
+    const id = ++lastLineId
     lineRows.push({ id, quoteId, ...line })
     return id
   })
@@ -150,7 +156,7 @@ export const replaceSentQuote: typeof Real.replaceSentQuote = (
     if (!sent) return undefined
     const dayNumber = (counters.get(issuedOn) ?? 0) + 1
     counters.set(issuedOn, dayNumber)
-    const copyId = quoteRows.length + 1
+    const copyId = ++lastQuoteId
     quoteRows.push({
       ...sent,
       id: copyId,
@@ -162,7 +168,7 @@ export const replaceSentQuote: typeof Real.replaceSentQuote = (
       replacedById: null
     })
     for (const line of lineRows.filter((row) => row.quoteId === id))
-      lineRows.push({ ...line, id: lineRows.length + 1, quoteId: copyId })
+      lineRows.push({ ...line, id: ++lastLineId, quoteId: copyId })
     quoteRows = quoteRows.map((row) =>
       row.id === id
         ? { ...row, status: "cancelled", cancelledAt, replacedById: copyId }
@@ -210,6 +216,20 @@ export const cancelExpiredQuotes: typeof Real.cancelExpiredQuotes = (
       return { ...row, status: "cancelled", cancelledAt }
     })
     return cancelled
+  })
+
+export const deleteDraftQuote: typeof Real.deleteDraftQuote = (id) =>
+  Effect.sync(() => {
+    const draft = isDraft(id)
+    if (draft) {
+      quoteRows = quoteRows
+        .filter((row) => row.id !== id)
+        .map((row) =>
+          row.replacedById === id ? { ...row, replacedById: null } : row
+        )
+      lineRows = lineRows.filter((line) => line.quoteId !== id)
+    }
+    return draft
   })
 
 export const repriceQuoteLines: typeof Real.repriceQuoteLines = (

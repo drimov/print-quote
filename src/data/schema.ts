@@ -248,8 +248,11 @@ export const quotes = pgTable(
     // When it was cancelled; null while it is not.
     cancelledAt: timestamp({ withTimezone: true }),
     // The draft copied from it when it was modified after being sent, its
-    // new version; null while it was never replaced.
-    replacedById: integer().references((): AnyPgColumn => quotes.id),
+    // new version; null while it was never replaced, or once that draft was
+    // deleted.
+    replacedById: integer().references((): AnyPgColumn => quotes.id, {
+      onDelete: "set null"
+    }),
     // When it was marked accepted or declined; null before. An accepted
     // quote counts in the revenue of this month.
     decidedAt: timestamp({ withTimezone: true })
