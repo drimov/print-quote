@@ -6,11 +6,13 @@ import {
   insertWeighing,
   listArchivedSpools as readArchivedSpools,
   listLastWeighings,
+  listPrintedWeights,
   listSpools as readSpools,
   restoreSpool as restoreSpoolRow,
   updateSpool as updateSpoolRow,
   type NewSpool,
   type NewWeighing,
+  type PrintedWeight,
   type Spool,
   type Weighing
 } from "@/data/spool.repository"
@@ -57,21 +59,32 @@ export function pricePerKgCents(spool: {
 }
 
 // Weighed weight - empty spool weight of the last weighing; the net weight
-// before the first one. Prints are not deducted yet (later story).
+// before the first one. Then minus the weight of each print of the spool
+// recorded after that weighing, succeeded or failed (INTENT.md, Impression):
+// a weighing sets the stock, prints included.
 function remainingGrams(
-  spool: Pick<Spool, "netWeightGrams">,
-  lastWeighing: Weighing | undefined
+  spool: Pick<Spool, "id" | "netWeightGrams">,
+  lastWeighing: Weighing | undefined,
+  printed: readonly PrintedWeight[]
 ) {
-  return lastWeighing
+  const weighed = lastWeighing
     ? lastWeighing.weighedGrams - lastWeighing.emptySpoolGrams
     : spool.netWeightGrams
+  return printed
+    .filter(
+      (print) =>
+        print.spoolId === spool.id &&
+        (!lastWeighing || print.recordedAt > lastWeighing.weighedAt)
+    )
+    .reduce((left, print) => left - print.grams, weighed)
 }
 
 function toView(
   { archivedAt: _archivedAt, ...spool }: Spool,
-  lastWeighing: Weighing | undefined
+  lastWeighing: Weighing | undefined,
+  printed: readonly PrintedWeight[]
 ): SpoolView {
-  const remaining = remainingGrams(spool, lastWeighing)
+  const remaining = remainingGrams(spool, lastWeighing, printed)
   return {
     ...spool,
     name: spoolName(spool),
@@ -134,8 +147,9 @@ export const listSpools = Effect.gen(function* () {
   const lastWeighings = new Map(
     (yield* listLastWeighings).map((weighing) => [weighing.spoolId, weighing])
   )
+  const printed = yield* listPrintedWeights
   return spools
-    .map((spool) => toView(spool, lastWeighings.get(spool.id)))
+    .map((spool) => toView(spool, lastWeighings.get(spool.id), printed))
     .sort((a, b) => a.name.localeCompare(b.name, "fr") || a.id - b.id)
 })
 
@@ -181,11 +195,12 @@ export const listArchivedSpools = Effect.gen(function* () {
   const lastWeighings = new Map(
     (yield* listLastWeighings).map((weighing) => [weighing.spoolId, weighing])
   )
+  const printed = yield* listPrintedWeights
   return spools.map((spool): ArchivedSpoolView => ({
     id: spool.id,
     name: spoolName(spool),
     archivedOn: archivingDay.format(spool.archivedAt),
-    empty: remainingGrams(spool, lastWeighings.get(spool.id)) <= 0
+    empty: remainingGrams(spool, lastWeighings.get(spool.id), printed) <= 0
   }))
 })
 

@@ -1,6 +1,8 @@
 import { createFileRoute, notFound } from "@tanstack/react-router"
 
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
+import { getQuotePrintsFn, recordPrintFn } from "@/services/prints.functions"
+import type { PrintFields } from "@/services/prints.validator"
 import { sendQuoteFn } from "@/services/quote-email.functions"
 import type { QuoteEmailFields } from "@/services/quote-email.validator"
 import { getQuotePdfFn } from "@/services/quote-pdf.functions"
@@ -29,19 +31,20 @@ export const Route = createFileRoute("/quotes/$number")({
     // A number is 20 characters at most: a longer one is no quote.
     if (params.number.length > 20) throw notFound()
     const data = { number: params.number }
-    const [quote, pdf, choices] = await Promise.all([
+    const [quote, pdf, choices, prints] = await Promise.all([
       getQuoteFn({ data }),
       getQuotePdfFn({ data }),
-      listQuoteChoicesFn()
+      listQuoteChoicesFn(),
+      getQuotePrintsFn({ data })
     ])
-    if (!quote || !pdf) throw notFound()
-    return { quote, pdf, choices }
+    if (!quote || !pdf || !prints) throw notFound()
+    return { quote, pdf, choices, prints }
   },
   component: QuoteDetail
 })
 
 function QuoteDetail() {
-  const { quote, pdf, choices } = Route.useLoaderData()
+  const { quote, pdf, choices, prints } = Route.useLoaderData()
   const { line } = Route.useSearch()
   return (
     <QuoteDetailScreen
@@ -56,6 +59,8 @@ function QuoteDetail() {
       setLineMinutes={setLineMinutes}
       sendQuote={sendQuote}
       decideQuote={decideQuote}
+      prints={prints}
+      recordPrint={recordPrint}
     />
   )
 }
@@ -83,3 +88,6 @@ const sendQuote = (number: string, email: QuoteEmailFields) =>
 
 const decideQuote = (number: string, decision: QuoteDecision) =>
   decideQuoteFn({ data: { number, decision } })
+
+const recordPrint = (number: string, fields: PrintFields) =>
+  recordPrintFn({ data: { number, ...fields } })

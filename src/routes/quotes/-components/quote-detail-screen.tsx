@@ -26,6 +26,11 @@ import { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
 import { useCurrency } from "@/routes/-components/currency"
 import {
+  PrintDialog,
+  RecordedPrints,
+  type RecordPrint
+} from "@/routes/quotes/-components/print-dialog"
+import {
   QuoteAdjustmentsPanel,
   type AdjustQuote
 } from "@/routes/quotes/-components/quote-adjustments-panel"
@@ -43,6 +48,7 @@ import {
   type EditQuoteLine,
   type SetLineMinutes
 } from "@/routes/quotes/-components/quote-line-panel"
+import type { QuotePrints } from "@/services/prints.service"
 import type { QuotePdf } from "@/services/quote-pdf.service"
 import type {
   QuoteChoices,
@@ -52,7 +58,7 @@ import type {
 } from "@/services/quotes.service"
 import type { Result } from "@/services/result"
 
-type DialogName = "email" | "pdf"
+type DialogName = "email" | "pdf" | "print"
 
 type Action = {
   label: string
@@ -69,7 +75,7 @@ export type DecideQuote = (
   decision: QuoteDecision
 ) => Promise<Result<{ month: string }, keyof typeof labels.errors>>
 
-// The actions of each status; recording a print comes with story 31.
+// The actions of each status.
 const actionsByStatus: Record<QuoteView["status"], Action[]> = {
   draft: [
     { label: "Envoyer au client", variant: "default", dialog: "email" },
@@ -82,7 +88,11 @@ const actionsByStatus: Record<QuoteView["status"], Action[]> = {
     { label: "Renvoyer par email", variant: "ghost", dialog: "email" }
   ],
   accepted: [
-    { label: "Enregistrer une impression", variant: "default" },
+    {
+      label: "Enregistrer une impression",
+      variant: "default",
+      dialog: "print"
+    },
     { label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }
   ],
   declined: [{ label: "Aperçu du PDF", variant: "outline", dialog: "pdf" }],
@@ -123,7 +133,9 @@ export function QuoteDetailScreen({
   editQuoteLine,
   setLineMinutes,
   sendQuote,
-  decideQuote
+  decideQuote,
+  prints,
+  recordPrint
 }: {
   quote: QuoteView
   // The line to open first, the one just added; the first line otherwise.
@@ -137,6 +149,9 @@ export function QuoteDetailScreen({
   setLineMinutes: SetLineMinutes
   sendQuote: SendQuote
   decideQuote: DecideQuote
+  // The prints of the quote and what its print dialog offers (story 31).
+  prints?: QuotePrints
+  recordPrint?: RecordPrint
 }) {
   const currency = useCurrency()
   const router = useRouter()
@@ -403,6 +418,7 @@ export function QuoteDetailScreen({
               disabled={deciding}
             />
           ))}
+          {prints ? <RecordedPrints prints={prints.prints} /> : null}
         </aside>
       </div>
 
@@ -447,6 +463,14 @@ export function QuoteDetailScreen({
         onClose={close}
         sendQuote={sendQuote}
       />
+      {dialog === "print" && prints && recordPrint ? (
+        <PrintDialog
+          quoteNumber={quote.quoteNumber}
+          prints={prints}
+          onClose={close}
+          recordPrint={recordPrint}
+        />
+      ) : null}
       <PdfDialog
         quoteNumber={quote.quoteNumber}
         pdf={pdf}
