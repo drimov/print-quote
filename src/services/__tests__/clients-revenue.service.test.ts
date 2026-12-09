@@ -30,6 +30,17 @@ vi.mock(
 
 import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
 
+const noPdfHeader = {
+  header: {
+    companyName: null,
+    companyAddress: null,
+    companySiret: null,
+    senderEmail: null,
+    companyPhone: null
+  },
+  legalNotice: null
+}
+
 const decidedAt = new Date("2026-12-09T10:00:00Z")
 
 let garage: number
@@ -51,7 +62,7 @@ async function quoteOf(
   )
   const id = ++lastQuote
   if (decision === "draft") return
-  await run(markQuoteSent(id, decidedAt))
+  await run(markQuoteSent(id, decidedAt, noPdfHeader))
   if (decision === "sent") return
   await run(markQuoteDecided(id, decision, decidedAt))
 }

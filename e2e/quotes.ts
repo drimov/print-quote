@@ -91,7 +91,8 @@ export const costRow = (page: Page, label: string) =>
 export const costOf = async (page: Page, label: string) =>
   centsOf((await costRow(page, label).locator("td").last().textContent()) ?? "")
 
-const headerGroup = (page: Page) =>
+// The group of the settings that holds the header of the PDF (story 3).
+export const headerGroup = (page: Page) =>
   page.locator("section").filter({
     has: page.getByRole("heading", { name: "En-tête du devis PDF" })
   })
