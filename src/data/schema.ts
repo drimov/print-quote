@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   boolean,
   date,
   integer,
@@ -244,6 +245,11 @@ export const quotes = pgTable(
     minimumPriceCents: integer().notNull().default(0),
     // When its email left; null while it was never sent.
     sentAt: timestamp({ withTimezone: true }),
+    // When it was cancelled; null while it is not.
+    cancelledAt: timestamp({ withTimezone: true }),
+    // The draft copied from it when it was modified after being sent, its
+    // new version; null while it was never replaced.
+    replacedById: integer().references((): AnyPgColumn => quotes.id),
     // When it was marked accepted or declined; null before. An accepted
     // quote counts in the revenue of this month.
     decidedAt: timestamp({ withTimezone: true })

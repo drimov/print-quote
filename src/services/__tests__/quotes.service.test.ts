@@ -27,6 +27,7 @@ import {
   updateProduct
 } from "@/data/products.repository.fake"
 import {
+  fakeQuoteRows,
   resetQuotesFake,
   setFakeQuoteStatus
 } from "@/data/quotes.repository.fake"
@@ -53,6 +54,7 @@ import {
   listQuoteChoices,
   parseQuoteNumber,
   quoteFigures,
+  reviseQuote,
   salePriceCents,
   setLineMinutes,
   stockShortages,
@@ -94,9 +96,14 @@ vi.mock(
 )
 
 import {
+  freezeFakesClock,
   runOnFakes as run,
   runResultOnFakes as runResult
 } from "@/services/__tests__/run-on-fakes"
+
+// Read on 12 December 2026, before the end of validity of the quotes sent
+// here: they stay sent (story 28).
+freezeFakesClock("2026-12-12T15:00:00Z")
 
 // A printer at 20 c/h of depreciation (1 600 € over 8 000 h) and 6 c/h of
 // wear (a 15 € nozzle over 500 h, a 45 € bed over 1 500 h), drawing 200 W,
@@ -1961,5 +1968,225 @@ describe("addProductQuoteLine", () => {
       addProductQuoteLine(number, productPiece({ productId: 9 })),
       "No product"
     )
+  })
+})
+
+describe("reviseQuote", () => {
+  const adjustments = {
+    rushSurchargePercent: 20,
+    discountPercent: 10,
+    depositPercent: 30,
+    leadTimeBusinessDays: 15,
+    validityDays: 45
+  }
+
+  // Modifies a sent quote at this time.
+  const reviseAt = (isoTime: string, number: string) =>
+    runResult(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(isoTime))
+        return yield* reviseQuote(number)
+      }).pipe(Effect.provide(TestClock.layer()))
+    )
+
+  // A quote adjusted, with a second piece, then sent; gives back its number
+  // and what it showed before it was sent.
+  async function sentQuote() {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    await runResult(adjustQuote(number, adjustments))
+    await runResult(
+      addQuoteLine(number, {
+        slicedFileId,
+        spoolId: 1,
+        printerId: 1,
+        name: "cable-clip",
+        quantity: 4,
+        realMarginPercent: 40
+      })
+    )
+    const before = await run(getQuote(number))
+    if (!before) throw new Error("The quote was not created")
+    setFakeQuoteStatus(1, "sent")
+    return { number, before }
+  }
+
+  it("cancels a sent quote and copies it into a draft with the number of the day it is modified", async () => {
+    const { number, before } = await sentQuote()
+    await createAt("2026-12-10T08:00:00Z")
+
+    expect(await reviseAt("2026-12-10T10:00:00Z", number)).toEqual({
+      ok: true,
+      value: "D-20261210-02"
+    })
+
+    const copy = await run(getQuote("D-20261210-02"))
+    const {
+      quoteNumber: _number,
+      issuedOn: _issuedOn,
+      validUntil: _validUntil,
+      lines,
+      ...copied
+    } = before
+    expect(copy).toEqual({
+      ...copied,
+      quoteNumber: "D-20261210-02",
+      status: "draft",
+      issuedOn: "2026-12-10",
+      validUntil: "2027-01-24",
+      lines: lines.map((line) => ({ ...line, id: expect.any(Number) })),
+      replacement: null
+    })
+    expect(copy?.lines.map((line) => line.id)).not.toContain(lines[0]?.id)
+    expect(await run(getQuote(number))).toMatchObject({
+      status: "cancelled",
+      totalCents: before.totalCents
+    })
+  })
+
+  it("copies the quote as it was calculated, even after a setting changed", async () => {
+    const { number, before } = await sentQuote()
+    resetSettingsFake({
+      ...savedSettings,
+      laborRateDesignCents: 9000,
+      kwhPriceTenThousandths: 9000,
+      minimumPriceCents: 9_999_999
+    })
+
+    const revised = await reviseAt("2026-12-10T10:00:00Z", number)
+    const copy = await run(getQuote(revised.ok ? revised.value : ""))
+
+    expect(copy).toMatchObject({
+      costPriceCents: before.costPriceCents,
+      totalCents: before.totalCents,
+      minimumPriceCents: before.minimumPriceCents
+    })
+    expect(copy?.lines.map((line) => line.costs)).toEqual(
+      before.lines.map((line) => line.costs)
+    )
+  })
+
+  it("numbers the copy on the day of the settings' time zone", async () => {
+    const { number } = await sentQuote()
+
+    expect(await reviseAt("2026-12-10T23:30:00Z", number)).toEqual({
+      ok: true,
+      value: "D-20261211-01"
+    })
+  })
+
+  it("refuses a quote that is not sent, and copies nothing", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+
+    for (const status of [
+      "draft",
+      "accepted",
+      "declined",
+      "cancelled"
+    ] as const) {
+      setFakeQuoteStatus(1, status)
+      expect(await reviseAt("2026-12-10T10:00:00Z", number), status).toEqual({
+        ok: false,
+        error: "QuoteNotSent"
+      })
+    }
+    expect(fakeQuoteRows()).toHaveLength(1)
+  })
+
+  it("refuses a quote whose status changes during the copy, and keeps it", async () => {
+    const { number } = await sentQuote()
+    const quotesFake = await import("@/data/quotes.repository.fake")
+    const replace = quotesFake.replaceSentQuote
+    const spy = vi
+      .spyOn(quotesFake, "replaceSentQuote")
+      .mockImplementationOnce((id, issuedOn, cancelledAt) => {
+        setFakeQuoteStatus(id, "accepted")
+        return replace(id, issuedOn, cancelledAt)
+      })
+
+    const result = await reviseAt("2026-12-10T10:00:00Z", number)
+    spy.mockRestore()
+
+    expect(result).toEqual({ ok: false, error: "QuoteNotSent" })
+    expect(fakeQuoteRows()).toHaveLength(1)
+    expect((await run(getQuote(number)))?.status).toBe("accepted")
+  })
+
+  it("dies on a quote number the screen could not have sent", async () => {
+    await expectDefect(reviseQuote("D-20261209-07"), "No quote")
+    await expectDefect(reviseQuote("not-a-number"), "No quote")
+  })
+})
+
+describe("getQuote of a replaced quote", () => {
+  const reviseAt = (isoTime: string, number: string) =>
+    run(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(isoTime))
+        return yield* Effect.orDie(reviseQuote(number))
+      }).pipe(Effect.provide(TestClock.layer()))
+    )
+
+  it("gives the day it was cancelled, in the settings' time zone, and the number of its new version", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    setFakeQuoteStatus(1, "sent")
+
+    const copy = await reviseAt("2026-12-10T23:30:00Z", number)
+
+    expect((await run(getQuote(number)))?.replacement).toEqual({
+      cancelledOn: "2026-12-11",
+      quoteNumber: copy
+    })
+    expect((await run(getQuote(copy)))?.replacement).toBeNull()
+  })
+
+  it("has no new version on a quote never replaced", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    expect((await run(getQuote(number)))?.replacement).toBeNull()
+
+    setFakeQuoteStatus(1, "cancelled")
+    expect((await run(getQuote(number)))?.replacement).toBeNull()
+  })
+
+  it("keeps the prices of the cancelled quote when its copy is modified", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+    setFakeQuoteStatus(1, "sent")
+    const before = await run(getQuote(number))
+    const copy = await reviseAt("2026-12-10T10:00:00Z", number)
+    const copyLine = (await run(getQuote(copy)))?.lines[0]?.id ?? 0
+
+    await runResult(
+      adjustQuote(copy, {
+        rushSurchargePercent: 50,
+        discountPercent: 0,
+        depositPercent: 30,
+        leadTimeBusinessDays: 5,
+        validityDays: 30
+      })
+    )
+    await runResult(
+      editQuoteLine(copy, copyLine, {
+        spoolId: 1,
+        printerId: 1,
+        otherCostsCents: 500
+      })
+    )
+
+    expect((await run(getQuote(copy)))?.totalCents).not.toBe(before?.totalCents)
+    const cancelled = await run(getQuote(number))
+    expect(cancelled?.totalCents).toBe(before?.totalCents)
+    expect(cancelled?.lines).toEqual(
+      before?.lines.map((line) => ({ ...line, laborEditable: false }))
+    )
+    expect(
+      await runResult(
+        adjustQuote(number, {
+          rushSurchargePercent: 50,
+          discountPercent: 0,
+          depositPercent: 30,
+          leadTimeBusinessDays: 5,
+          validityDays: 30
+        })
+      )
+    ).toEqual({ ok: false, error: "QuoteNotDraft" })
   })
 })

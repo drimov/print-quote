@@ -1,9 +1,16 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { Effect } from "effect"
+import { TestClock } from "effect/testing"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { renderScreen } from "@/__tests__/render-screen"
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
-import { addQuote, resetQuotesFake } from "@/data/quotes.repository.fake"
+import {
+  addQuote,
+  resetQuotesFake,
+  setFakeQuoteStatus
+} from "@/data/quotes.repository.fake"
+import { resetSettingsFake } from "@/data/settings.repository.fake"
 import { CurrencyProvider } from "@/routes/-components/currency"
 import { QuotesListScreen } from "@/routes/quotes/-components/quotes-list-screen"
 import {
@@ -24,6 +31,10 @@ vi.mock(
   "@/data/clients.repository",
   () => import("@/data/clients.repository.fake")
 )
+vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
 
 import { runOnFakes as run } from "@/services/__tests__/run-on-fakes"
 
@@ -31,6 +42,7 @@ let garage: number
 
 beforeEach(async () => {
   resetQuotesFake()
+  resetSettingsFake()
   resetClientsFake()
   garage = await run(
     addClient({
@@ -44,8 +56,16 @@ beforeEach(async () => {
 })
 afterEach(cleanup)
 
-async function renderList(currency = "EUR") {
-  const list = await run(listQuotes)
+// The list as read at this moment; now when none is given.
+async function renderList(currency = "EUR", moment?: string) {
+  const list = await run(
+    moment === undefined
+      ? listQuotes
+      : Effect.gen(function* () {
+          yield* TestClock.setTime(Date.parse(moment))
+          return yield* listQuotes
+        }).pipe(Effect.provide(TestClock.layer()))
+  )
   return renderScreen(
     <CurrencyProvider currency={currency}>
       <QuotesListScreen {...list} />
@@ -153,5 +173,30 @@ describe("QuotesListScreen", () => {
     for (const link of screen.getAllByRole("link", { name: "Nouveau devis" }))
       expect(link.getAttribute("href")).toBe("/quotes/new")
     expect(quoteLinks()).toHaveLength(0)
+  })
+
+  it("shows a sent quote whose validity has passed in the cancelled tab only", async () => {
+    // Issued on 9 December 2026, valid 30 days: until 8 January 2027.
+    await run(addQuote(clientQuote(garage, "2026-12-09"), clientQuoteLine()))
+    await run(addQuote(clientQuote(garage, "2026-12-10"), clientQuoteLine()))
+    setFakeQuoteStatus(1, "sent")
+    setFakeQuoteStatus(2, "sent")
+    // 9 January 2027 in Paris: the first one has expired, not the second.
+    await renderList("EUR", "2027-01-09T11:00:00Z")
+
+    fireEvent.click(screen.getByRole("tab", { name: "Annulés" }))
+    await vi.waitFor(() =>
+      expect(quoteLinks().map((link) => link.getAttribute("href"))).toEqual([
+        "/quotes/D-20261209-01"
+      ])
+    )
+    expect(within(quoteLinks()[0]!).getByText("Annulé")).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("tab", { name: "Envoyés" }))
+    await vi.waitFor(() =>
+      expect(quoteLinks().map((link) => link.getAttribute("href"))).toEqual([
+        "/quotes/D-20261210-01"
+      ])
+    )
   })
 })

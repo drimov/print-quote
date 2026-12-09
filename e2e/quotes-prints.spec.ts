@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
-import { createDraftQuote, saveSender, sendDraftQuote } from "./quotes"
+import { createDraftQuote, ensureSender, sendDraftQuote } from "./quotes"
 
 // The tests run one after the other, on the quote the first one accepts.
 // Their tag adds a digit to the time of the run: another spec started a
@@ -31,7 +31,7 @@ async function recordPrint(page: Page, weight: string, failed: boolean) {
 test("an accepted quote records a succeeded print, deducted from its spool", async ({
   page
 }) => {
-  await saveSender(page, `devis-${tag}@atelier.test`)
+  await ensureSender(page, `devis-${tag}@atelier.test`)
   quoteNumber = await createDraftQuote(page, tag)
   await sendDraftQuote(page, quoteNumber)
   await summary(page).getByRole("button", { name: "Marquer accepté" }).click()

@@ -189,6 +189,7 @@ const renderQuote = async () =>
       setLineMinutes={vi.fn()}
       sendQuote={vi.fn()}
       decideQuote={vi.fn()}
+      reviseQuote={vi.fn()}
       recordPrint={recordPrintFn}
     />
   )

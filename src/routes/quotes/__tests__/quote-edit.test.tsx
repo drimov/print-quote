@@ -52,6 +52,7 @@ import {
   editQuoteLine,
   getQuote,
   listQuoteChoices,
+  reviseQuote,
   setLineMinutes,
   type QuoteChoices,
   type QuoteView
@@ -86,9 +87,14 @@ vi.mock(
 )
 
 import {
+  freezeFakesClock,
   runOnFakes as run,
   runResultOnFakes
 } from "@/services/__tests__/run-on-fakes"
+
+// Read on 12 December 2026, before the end of validity of the quotes sent
+// here: they stay sent (story 28).
+freezeFakesClock("2026-12-12T15:00:00Z")
 
 const number = "D-20261209-01"
 
@@ -217,6 +223,10 @@ const sendQuoteFn = vi.fn((quoteNumber: string, email: QuoteEmailFields) =>
   )
 )
 
+const reviseQuoteFn = vi.fn((quoteNumber: string) =>
+  runResultOnFakes(reviseQuote(quoteNumber))
+)
+
 const money = (cents: number) => formatCents(cents, "EUR")
 
 async function renderQuote(quote?: QuoteView) {
@@ -231,6 +241,7 @@ async function renderQuote(quote?: QuoteView) {
       editQuoteLine={editQuoteLineFn}
       setLineMinutes={setLineMinutesFn}
       sendQuote={sendQuoteFn}
+      reviseQuote={reviseQuoteFn}
       decideQuote={vi.fn()}
     />
   )
@@ -274,7 +285,8 @@ beforeEach(async () => {
     editQuoteFn,
     editQuoteLineFn,
     setLineMinutesFn,
-    sendQuoteFn
+    sendQuoteFn,
+    reviseQuoteFn
   ])
     fn.mockClear()
   vi.spyOn(toast, "success").mockClear()
@@ -377,6 +389,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
         editQuoteLine={editQuoteLineFn}
         setLineMinutes={setLineMinutesFn}
         sendQuote={sendQuoteFn}
+        reviseQuote={reviseQuoteFn}
         decideQuote={vi.fn()}
       />
     )
@@ -402,6 +415,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
         editQuoteLine={editQuoteLineFn}
         setLineMinutes={setLineMinutesFn}
         sendQuote={sendQuoteFn}
+        reviseQuote={reviseQuoteFn}
         decideQuote={vi.fn()}
       />
     )
@@ -433,6 +447,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
           }}
           setLineMinutes={setLineMinutesFn}
           sendQuote={sendQuoteFn}
+          reviseQuote={reviseQuoteFn}
           decideQuote={vi.fn()}
         />
       )
@@ -735,5 +750,64 @@ describe("QuoteDetailScreen, sending a draft to the client", () => {
       )
     ).toBeTruthy()
     expect(sendQuoteFn).not.toHaveBeenCalled()
+  })
+})
+
+describe("QuoteDetailScreen, modifying a sent quote", () => {
+  const summary = () => within(screen.getByRole("complementary"))
+
+  it("cancels the sent quote with « Modifier » and opens its draft copy, with a new number", async () => {
+    setFakeQuoteStatus(1, "sent")
+    const { router } = await renderQuote()
+
+    fireEvent.click(summary().getByRole("button", { name: "Modifier" }))
+
+    await waitFor(() => expect(reviseQuoteFn).toHaveBeenCalledWith(number))
+    const revised = await reviseQuoteFn.mock.results[0]?.value
+    const copy: string = revised.value
+    expect(copy).toMatch(/^D-\d{8}-\d{2}$/)
+    expect(copy).not.toBe(number)
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        `${number} annulé. Brouillon ${copy} créé pour le modifier, à renvoyer.`
+      )
+    )
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/quotes/${copy}`)
+    )
+    expect((await readQuote()).status).toBe("cancelled")
+    expect((await run(getQuote(copy)))?.status).toBe("draft")
+  })
+
+  it("shows the error of a quote that is no longer sent, and stays on it", async () => {
+    setFakeQuoteStatus(1, "sent")
+    const { router } = await renderQuote()
+    setFakeQuoteStatus(1, "accepted")
+
+    fireEvent.click(summary().getByRole("button", { name: "Modifier" }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(labels.errors.QuoteNotSent)
+    )
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe("/")
+  })
+
+  it("says which version replaces a cancelled quote, with a link to it", async () => {
+    setFakeQuoteStatus(1, "sent")
+    const copy = await run(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse("2026-12-10T10:00:00Z"))
+        return yield* Effect.orDie(reviseQuote(number))
+      }).pipe(Effect.provide(TestClock.layer()))
+    )
+    await renderQuote()
+
+    const note = screen.getByText(/^Annulé le/)
+    expect(note.textContent).toBe(`Annulé le 10 déc. : remplacé par ${copy}.`)
+    expect(
+      within(note).getByRole("link", { name: copy }).getAttribute("href")
+    ).toBe(`/quotes/${copy}`)
+    expect(summary().queryByRole("button", { name: "Modifier" })).toBeNull()
   })
 })

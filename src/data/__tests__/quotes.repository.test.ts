@@ -189,6 +189,8 @@ describe.each(implementations)(
         dayNumber: 1,
         status: "draft",
         sentAt: null,
+        cancelledAt: null,
+        replacedById: null,
         decidedAt: null,
         lines: [
           { id: expect.any(Number), quoteId: expect.any(Number), ...line() }
@@ -557,6 +559,172 @@ describe.each(implementations)(
         ["2026-12-09", 1]
       ])
       expect(listed[0]).toEqual(await run(repository.getQuote("2026-12-10", 1)))
+    })
+
+    it("cancels the sent quotes whose validity ended before the day, those only, at this moment, and says how many", async () => {
+      const cancelledAt = new Date("2027-01-09T07:00:00Z")
+      // Issued on 9 December 2026, valid 30 days: until 8 January 2027.
+      for (let rank = 1; rank <= 3; rank++)
+        await run(repository.addQuote(quote("2026-12-09"), line()))
+      const [sent, otherSent] = await Promise.all(
+        [1, 2].map((rank) => run(repository.getQuote("2026-12-09", rank)))
+      )
+      if (!sent || !otherSent) throw new Error("The quotes were not added")
+      await send(sent.id)
+      await send(otherSent.id)
+      await run(
+        repository.markQuoteDecided(
+          otherSent.id,
+          "accepted",
+          new Date("2026-12-12T15:00:00Z")
+        )
+      )
+      const statuses = async () =>
+        Promise.all(
+          [1, 2, 3].map(
+            async (rank) =>
+              (await run(repository.getQuote("2026-12-09", rank)))?.status
+          )
+        )
+
+      expect(
+        await run(repository.cancelExpiredQuotes("2027-01-08", cancelledAt))
+      ).toBe(0)
+      expect(await statuses()).toEqual(["sent", "accepted", "draft"])
+
+      expect(
+        await run(repository.cancelExpiredQuotes("2027-01-09", cancelledAt))
+      ).toBe(1)
+      expect(await statuses()).toEqual(["cancelled", "accepted", "draft"])
+      expect(await run(repository.getQuote("2026-12-09", 1))).toMatchObject({
+        ...quote("2026-12-09"),
+        decidedAt: null,
+        cancelledAt,
+        replacedById: null
+      })
+      for (const rank of [2, 3])
+        expect(
+          (await run(repository.getQuote("2026-12-09", rank)))?.cancelledAt
+        ).toBeNull()
+
+      expect(
+        await run(repository.cancelExpiredQuotes("2027-01-09", cancelledAt))
+      ).toBe(0)
+    })
+
+    it("replaces a sent quote with a draft copy of the day, its lines as they are, and cancels it", async () => {
+      await run(
+        repository.addQuote(
+          {
+            ...quote("2026-12-09"),
+            rushSurchargePercent: 20,
+            discountPercent: 5
+          },
+          line()
+        )
+      )
+      const sent = await run(repository.getQuote("2026-12-09", 1))
+      if (!sent) throw new Error("The quote was not added")
+      await run(
+        repository.addQuoteLine(sent.id, {
+          ...line(),
+          name: "cable-clip",
+          productId: references.productId,
+          otherCostsCents: 250
+        })
+      )
+      const sentAt = new Date("2026-12-09T10:00:00Z")
+      await run(repository.markQuoteSent(sent.id, sentAt))
+      const before = await run(repository.getQuote("2026-12-09", 1))
+      if (!before) throw new Error("The quote was not sent")
+      await run(repository.addQuote(quote("2026-12-10"), line()))
+      const cancelledAt = new Date("2026-12-10T08:30:00Z")
+
+      const rank = await run(
+        repository.replaceSentQuote(sent.id, "2026-12-10", cancelledAt)
+      )
+
+      expect(rank).toBe(2)
+      const copy = await run(repository.getQuote("2026-12-10", 2))
+      const {
+        id: _id,
+        issuedOn: _issuedOn,
+        dayNumber: _dayNumber,
+        status: _status,
+        lines,
+        ...copied
+      } = before
+      expect(copy).toEqual({
+        ...copied,
+        id: expect.any(Number),
+        issuedOn: "2026-12-10",
+        dayNumber: 2,
+        status: "draft",
+        sentAt: null,
+        cancelledAt: null,
+        replacedById: null,
+        lines: lines.map((each) => ({
+          ...each,
+          id: expect.any(Number),
+          quoteId: copy?.id
+        }))
+      })
+      expect(copy?.lines.map((each) => each.id)).not.toContain(lines[0]?.id)
+      expect(await run(repository.getQuote("2026-12-09", 1))).toEqual({
+        ...before,
+        status: "cancelled",
+        cancelledAt,
+        replacedById: copy?.id
+      })
+    })
+
+    it("replaces a sent quote only, and says whether it did", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const draft = await run(repository.getQuote("2026-12-09", 1))
+      if (!draft) throw new Error("The quote was not added")
+      const cancelledAt = new Date("2026-12-10T08:30:00Z")
+
+      expect(
+        await run(
+          repository.replaceSentQuote(draft.id, "2026-12-10", cancelledAt)
+        )
+      ).toBeUndefined()
+      expect(await run(repository.getQuote("2026-12-10", 1))).toBeUndefined()
+      expect((await run(repository.getQuote("2026-12-09", 1)))?.status).toBe(
+        "draft"
+      )
+
+      await send(draft.id)
+      expect(
+        await run(
+          repository.replaceSentQuote(draft.id, "2026-12-10", cancelledAt)
+        )
+      ).toBe(1)
+      expect(
+        await run(
+          repository.replaceSentQuote(draft.id, "2026-12-10", cancelledAt)
+        )
+      ).toBeUndefined()
+      expect(
+        await run(repository.replaceSentQuote(9999, "2026-12-10", cancelledAt))
+      ).toBeUndefined()
+      // A refused replacement takes no rank of the day.
+      expect(await run(repository.addQuote(quote("2026-12-10"), line()))).toBe(
+        2
+      )
+    })
+
+    it("gives the day and the rank of a quote", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const second = await run(repository.getQuote("2026-12-09", 2))
+      if (!second) throw new Error("The quote was not added")
+
+      expect(await run(repository.getQuoteDay(second.id))).toEqual({
+        issuedOn: "2026-12-09",
+        dayNumber: 2
+      })
+      expect(await run(repository.getQuoteDay(9999))).toBeUndefined()
     })
   }
 )

@@ -53,9 +53,14 @@ vi.mock(
 )
 
 import {
+  freezeFakesClock,
   runOnFakes as run,
   runResultOnFakes
 } from "@/services/__tests__/run-on-fakes"
+
+// Read on 12 December 2026, before the end of validity of the quotes sent
+// here: they stay sent (story 28).
+freezeFakesClock("2026-12-12T15:00:00Z")
 
 const number = "D-20261209-01"
 // The moment the printer marks the quote, frozen.

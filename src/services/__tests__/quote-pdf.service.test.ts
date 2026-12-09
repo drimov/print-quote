@@ -108,6 +108,7 @@ const quote: QuoteView = {
     }
   ],
   stockShortages: [],
+  replacement: null,
   subtotalCents: 17660,
   rushSurchargeCents: 0,
   discountCents: 0,

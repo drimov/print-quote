@@ -13,6 +13,10 @@ import {
   formatLayerHeight,
   formatMinutes,
   formatMonth,
+  formatMonthInitial,
+  formatMonthSpan,
+  formatMonthYear,
+  formatShortMonth,
   formatPercent,
   formatPlates,
   formatPrintSettings,
@@ -282,5 +286,25 @@ describe("months", () => {
     expect(formatMonth("2026-12")).toBe("décembre")
     expect(formatMonth("2027-01")).toBe("janvier")
     expect(formatMonth("2027-08")).toBe("août")
+  })
+})
+
+describe("months of the dashboard", () => {
+  it("names a month with its year, its short name and its initial", () => {
+    expect(formatMonthYear("2026-11")).toBe("Novembre 2026")
+    expect(formatMonthYear("2027-08")).toBe("Août 2027")
+    expect(formatShortMonth("2026-01")).toBe("janv.")
+    expect(formatShortMonth("2026-05")).toBe("mai")
+    expect(formatMonthInitial("2026-01")).toBe("J")
+    expect(formatMonthInitial("2026-08")).toBe("A")
+  })
+
+  it("names a span of months, with the year once when it does not change", () => {
+    expect(formatMonthSpan("2026-01", "2026-12")).toBe(
+      "janvier à décembre 2026"
+    )
+    expect(formatMonthSpan("2026-02", "2027-01")).toBe(
+      "février 2026 à janvier 2027"
+    )
   })
 })

@@ -6,10 +6,16 @@ import { quoteDayCounters, quoteLines, quotes } from "@/data/schema"
 
 export type Quote = typeof quotes.$inferSelect
 // A new quote: its rank of the day is given when it is added, its status is a
-// draft, never sent nor decided.
+// draft, never sent, decided, cancelled or replaced.
 export type NewQuote = Omit<
   Quote,
-  "id" | "dayNumber" | "status" | "sentAt" | "decidedAt"
+  | "id"
+  | "dayNumber"
+  | "status"
+  | "sentAt"
+  | "decidedAt"
+  | "cancelledAt"
+  | "replacedById"
 >
 export type QuoteLine = typeof quoteLines.$inferSelect
 // A new line, without the quote it is added to.
@@ -245,6 +251,92 @@ export const markQuoteSent = (
     return updated.length > 0
   })
 
+// Replaces a sent quote with a draft copy, in one transaction, only while it
+// is sent (INTENT.md, Cycle de vie): the copy takes the next rank of this day,
+// with the client, subject, validity, adjustments and minimum price of the
+// quote, and its lines as they were calculated; the quote is cancelled at this
+// time and points to its copy. Gives back the copy's rank of the day, or
+// undefined when the quote is no longer sent.
+export const replaceSentQuote = (
+  id: number,
+  issuedOn: string,
+  cancelledAt: Date
+): Effect.Effect<number | undefined, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    return yield* Effect.promise(() =>
+      db.transaction(async (tx) => {
+        // The quote stays sent until it is copied and cancelled.
+        const [sent] = await tx
+          .select()
+          .from(quotes)
+          .where(and(eq(quotes.id, id), eq(quotes.status, "sent")))
+          .for("update")
+        if (!sent) return undefined
+        const [counter] = await tx
+          .insert(quoteDayCounters)
+          .values({ day: issuedOn, lastNumber: 1 })
+          .onConflictDoUpdate({
+            target: quoteDayCounters.day,
+            set: { lastNumber: sql`${quoteDayCounters.lastNumber} + 1` }
+          })
+          .returning({ lastNumber: quoteDayCounters.lastNumber })
+        if (!counter) throw new Error("No rank for the day")
+        const {
+          id: _id,
+          issuedOn: _issuedOn,
+          dayNumber: _dayNumber,
+          status: _status,
+          sentAt: _sentAt,
+          cancelledAt: _cancelledAt,
+          replacedById: _replacedById,
+          ...copied
+        } = sent
+        const [copy] = await tx
+          .insert(quotes)
+          .values({ ...copied, issuedOn, dayNumber: counter.lastNumber })
+          .returning({ id: quotes.id })
+        if (!copy) throw new Error("The copy was not added")
+        const lines = await tx
+          .select()
+          .from(quoteLines)
+          .where(eq(quoteLines.quoteId, id))
+          .orderBy(asc(quoteLines.id))
+        if (lines.length > 0)
+          await tx.insert(quoteLines).values(
+            lines.map(({ id: _lineId, ...line }) => ({
+              ...line,
+              quoteId: copy.id
+            }))
+          )
+        await tx
+          .update(quotes)
+          .set({ status: "cancelled", cancelledAt, replacedById: copy.id })
+          .where(eq(quotes.id, id))
+        return counter.lastNumber
+      })
+    )
+  })
+
+// The day and the rank of a quote, its number; undefined when there is none.
+export const getQuoteDay = (
+  id: number
+): Effect.Effect<
+  Pick<Quote, "issuedOn" | "dayNumber"> | undefined,
+  never,
+  Database
+> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const [found] = yield* Effect.promise(() =>
+      db
+        .select({ issuedOn: quotes.issuedOn, dayNumber: quotes.dayNumber })
+        .from(quotes)
+        .where(eq(quotes.id, id))
+    )
+    return found
+  })
+
 // What the client answered to a sent quote (INTENT.md, Cycle de vie).
 export type QuoteDecision = "accepted" | "declined"
 
@@ -265,4 +357,28 @@ export const markQuoteDecided = (
         .returning({ id: quotes.id })
     )
     return updated.length > 0
+  })
+
+// Cancels every sent quote whose end of validity (its day of issue plus its
+// validity) is before this day (INTENT.md, Cycle de vie), at this moment, in
+// one statement; gives back how many were cancelled.
+export const cancelExpiredQuotes = (
+  today: string,
+  cancelledAt: Date
+): Effect.Effect<number, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const cancelled = yield* Effect.promise(() =>
+      db
+        .update(quotes)
+        .set({ status: "cancelled", cancelledAt })
+        .where(
+          and(
+            eq(quotes.status, "sent"),
+            sql`${quotes.issuedOn} + ${quotes.validityDays} < ${today}::date`
+          )
+        )
+        .returning({ id: quotes.id })
+    )
+    return cancelled.length
   })

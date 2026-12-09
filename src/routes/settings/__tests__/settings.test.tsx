@@ -167,6 +167,19 @@ describe("SettingsScreen", () => {
     )
   })
 
+  it("gives every panel a distinct key when no production cost group is saved yet", async () => {
+    resetSettingsFake({})
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    await renderSettings()
+
+    const duplicates = errors.mock.calls.filter((call) =>
+      String(call[0]).includes("same key")
+    )
+    errors.mockRestore()
+    expect(duplicates).toEqual([])
+  })
+
   it("switches the print time rounding locally", async () => {
     await renderSettings()
 
