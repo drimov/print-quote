@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "302ca5c9-7d25-48d6-8026-6ac5c04ac5a6",
+  "prevIds": [
+    "d4ddc6d1-c0ba-42c2-b24f-74a27a3dd318"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "spools",
+        "densityThousandths"
+      ],
+      "writes": [
+        "s|col|public.spools.densityThousandths",
+        "n|col|public.spools.densityThousandths",
+        "e|col|public.spools.densityThousandths"
+      ],
+      "reads": [
+        "n|tbl|public.spools",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "spools",
+        "name": "densityThousandths",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

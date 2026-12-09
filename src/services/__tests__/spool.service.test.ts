@@ -55,7 +55,9 @@ describe("addSpool", () => {
     await run(
       addSpool({ material, brand, colorName, color, purchasePriceCents })
     )
-    expect(fakeSpoolRows()).toEqual([{ id: 1, ...petg, archivedAt: null }])
+    expect(fakeSpoolRows()).toEqual([
+      { id: 1, ...petg, densityThousandths: null, archivedAt: null }
+    ])
   })
 
   it("keeps the entered weight and threshold", async () => {
@@ -68,6 +70,7 @@ describe("addSpool", () => {
         ...petg,
         netWeightGrams: 750,
         alertThresholdGrams: 100,
+        densityThousandths: null,
         archivedAt: null
       }
     ])
@@ -85,6 +88,7 @@ describe("listSpools", () => {
       {
         id: 1,
         ...petg,
+        densityThousandths: null,
         name: "PETG Prusament orange",
         remainingGrams: 1000,
         remainingPercent: 100,
@@ -119,7 +123,15 @@ describe("listSpools", () => {
   })
 
   it("shows no price per kg nor remaining share for a spool without weight", async () => {
-    resetSpoolsFake([{ id: 7, ...petg, netWeightGrams: 0, archivedAt: null }])
+    resetSpoolsFake([
+      {
+        id: 7,
+        ...petg,
+        netWeightGrams: 0,
+        densityThousandths: null,
+        archivedAt: null
+      }
+    ])
     const [spool] = await run(listSpools)
     expect(spool).toMatchObject({ pricePerKgCents: null, remainingPercent: 0 })
   })
@@ -220,7 +232,9 @@ describe("updateSpool", () => {
     await run(
       updateSpool(1, { material, brand, colorName, color, purchasePriceCents })
     )
-    expect(fakeSpoolRows()).toEqual([{ id: 1, ...petg, archivedAt: null }])
+    expect(fakeSpoolRows()).toEqual([
+      { id: 1, ...petg, densityThousandths: null, archivedAt: null }
+    ])
   })
 })
 

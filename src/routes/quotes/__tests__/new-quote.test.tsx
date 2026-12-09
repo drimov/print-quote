@@ -14,25 +14,27 @@ import {
   fakeSlicedFileRows,
   resetSlicedFilesFake
 } from "@/data/sliced-file.repository.fake"
+import type { Spool } from "@/data/spool.repository"
+import { fakeSpoolRows, resetSpoolsFake } from "@/data/spool.repository.fake"
 import { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
 import { NewQuoteScreen } from "@/routes/quotes/-components/new-quote-screen"
-import {
-  lowStockNewQuoteFixture,
-  newQuoteFixture,
-  unknownSpoolNewQuoteFixture
-} from "@/routes/quotes/-components/new-quote.fixtures"
+import { newQuoteFixture } from "@/routes/quotes/-components/new-quote.fixtures"
 import {
   fileOfSize,
   gcodeFile,
   sampleGcode,
   sampleThumbnail
 } from "@/services/__tests__/gcode-fixtures"
-import { importSlicedFile } from "@/services/sliced-file.service"
+import {
+  addSpoolFromSlicedFile,
+  importSlicedFile
+} from "@/services/sliced-file.service"
 import {
   decodeGcodeUpload,
   gcodeMaxBytes
 } from "@/services/sliced-file.validator"
+import type { SpoolInput } from "@/services/spool.service"
 
 vi.mock(
   "@/data/printers.repository",
@@ -42,8 +44,9 @@ vi.mock(
   "@/data/sliced-file.repository",
   () => import("@/data/sliced-file.repository.fake")
 )
+vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
 
-import { runResultOnFakes } from "@/services/__tests__/run-on-fakes"
+import { runOnFakes, runResultOnFakes } from "@/services/__tests__/run-on-fakes"
 
 const printer = (model: string) => ({
   model,
@@ -55,21 +58,58 @@ const printer = (model: string) => ({
   preheatMinutes: 10
 })
 
-// The server function, run on the fakes: the form decoded by its schema, then the service.
+// A spool of the stock: 1 000 g, no density of its own unless given.
+const spoolRow = (
+  id: number,
+  material: string,
+  brand: string,
+  colorName: string,
+  color: string,
+  more: Partial<Spool> = {}
+): Spool => ({
+  id,
+  material,
+  brand,
+  colorName,
+  color,
+  netWeightGrams: 1000,
+  purchasePriceCents: 2999,
+  alertThresholdGrams: 150,
+  densityThousandths: null,
+  archivedAt: null,
+  ...more
+})
+
+// The spool of the sample G-code's profile: PETG Prusament #F2701D.
+const orange = spoolRow(1, "PETG", "Prusament", "orange", "#f2701d")
+
+// The server functions, run on the fakes: the form decoded by its schema, then the service.
 const importGcode = vi.fn((form: FormData) =>
   runResultOnFakes(importSlicedFile(decodeGcodeUpload(form)))
+)
+const createSpool = vi.fn((slicedFileId: number, spool: SpoolInput) =>
+  runOnFakes(addSpoolFromSlicedFile(slicedFileId, spool))
 )
 
 beforeEach(() => {
   resetPrintersFake([printer("Prusa MK4S"), printer("Voron 2.4 350")])
   resetSlicedFilesFake()
+  resetSpoolsFake([orange])
   importGcode.mockClear()
+  createSpool.mockClear()
   vi.spyOn(toast, "error").mockClear()
+  vi.spyOn(toast, "success").mockClear()
 })
 afterEach(cleanup)
 
 async function renderNewQuote(data = newQuoteFixture) {
-  return renderScreen(<NewQuoteScreen {...data} importGcode={importGcode} />)
+  return renderScreen(
+    <NewQuoteScreen
+      {...data}
+      importGcode={importGcode}
+      createSpool={createSpool}
+    />
+  )
 }
 
 function chooseFile(file: File) {
@@ -124,8 +164,9 @@ describe("NewQuoteScreen", () => {
     expect(summaryValue("Temps d’impression")).toBe("2 h 5 min 12 s")
     expect(summaryValue("Imprimante")).toBe("Voron 2.4 350")
     expect(summaryValue("Pièces sur le plateau")).toBe("2")
-    expect(summaryValue("Bobine")).toBe("ABS Artillery turquoise")
+    expect(summaryValue("Bobine")).toBe("PETG Prusament orange")
     expect(screen.queryByText("Profil de filament")).toBeNull()
+    expect(screen.queryByText(/^Poids recalculé/)).toBeNull()
     expect(
       screen.getByText(
         "Bobine et imprimante reconnues d’après le G-code (matériau, marque, couleur ; modèle)."
@@ -213,6 +254,7 @@ describe("NewQuoteScreen", () => {
       <NewQuoteScreen
         {...newQuoteFixture}
         importGcode={() => Promise.reject(new Error("network"))}
+        createSpool={createSpool}
       />
     )
 
@@ -233,27 +275,29 @@ describe("NewQuoteScreen", () => {
     expect(await screen.findByText("phone-stand.gcode")).toBeTruthy()
   })
 
-  it("warns when the matched spool lacks filament", async () => {
-    await readFile(lowStockNewQuoteFixture)
+  it("warns when the matched spool lacks filament for the quantity", async () => {
+    resetSpoolsFake([{ ...orange, netWeightGrams: 5 }])
+    await readFile()
 
     const warning = screen.getByLabelText(
-      "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock"
+      "Attention : filament insuffisant, 5,67 g nécessaires pour 5 g en stock"
     )
     fireEvent.click(warning)
     expect(
       await screen.findByText(
-        "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock",
+        "Attention : filament insuffisant, 5,67 g nécessaires pour 5 g en stock",
         { selector: "[data-slot=popover-content]" }
       )
     ).toBeTruthy()
-    expect(summaryValue("Bobine")).toBe("ABS Artillery turquoise")
+    expect(summaryValue("Bobine")).toBe("PETG Prusament orange")
   })
 
   it("shows the spool warning when hovering it", async () => {
-    await readFile(lowStockNewQuoteFixture)
+    resetSpoolsFake([{ ...orange, netWeightGrams: 5 }])
+    await readFile()
 
     const trigger = screen.getByLabelText(
-      "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock"
+      "Attention : filament insuffisant, 5,67 g nécessaires pour 5 g en stock"
     )
     fireEvent.pointerEnter(trigger, { pointerType: "mouse" })
     fireEvent.pointerMove(trigger, { pointerType: "mouse" })
@@ -261,20 +305,73 @@ describe("NewQuoteScreen", () => {
     fireEvent.mouseMove(trigger)
     expect(
       await screen.findByText(
-        "Attention : filament insuffisant, 16,65 g nécessaires pour 12 g en stock",
+        "Attention : filament insuffisant, 5,67 g nécessaires pour 5 g en stock",
         { selector: "[data-slot=popover-content]" }
       )
     ).toBeTruthy()
   })
 
-  it("offers to create the spool the G-code asks for when none matches", async () => {
-    await readFile(unknownSpoolNewQuoteFixture)
+  it("shows the weight recalculated from the volume for a spool of another density", async () => {
+    resetSpoolsFake([{ ...orange, densityThousandths: 1100 }])
+    await readFile()
+
+    expect(summaryValue("Filament")).toBe("9,82 g · PETG")
+    expect(
+      screen.getByText(
+        "Poids recalculé depuis le volume, à la densité de la bobine."
+      )
+    ).toBeTruthy()
+  })
+
+  it("lets the spool be chosen among those of the G-code's material and brand, or created", async () => {
+    resetSpoolsFake([
+      spoolRow(1, "PETG", "Prusament", "noir", "#2b2b33", {
+        netWeightGrams: 5
+      }),
+      spoolRow(2, "PLA", "Prusament", "orange", "#f2701d"),
+      spoolRow(3, "PETG", "Prusament", "bleu", "#1e66d0")
+    ])
+    await readFile()
+
+    expect(screen.queryByText(/^Bobine et imprimante reconnues/)).toBeNull()
+    const alert = screen.getByRole("status")
+    expect(alert.textContent).toBe(
+      "Le G-code demande PETG Prusament, couleur #F2701D : aucune bobine de cette couleur. Choisissez la bobine ou créez-la.Créer la bobine"
+    )
+    fireEvent.click(screen.getByRole("combobox", { name: "Bobine" }))
+    const option = await screen.findByRole("option", {
+      name: "PETG Prusament noir"
+    })
+    expect(
+      screen.getAllByRole("option").map((item) => item.textContent)
+    ).toEqual(["PETG Prusament bleu", "PETG Prusament noir"])
+    fireEvent.keyDown(option, { key: "Enter" })
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("combobox", { name: "Bobine" }).textContent
+      ).toContain("PETG Prusament noir")
+    )
+    expect(
+      screen.getByLabelText(
+        "Attention : filament insuffisant, 5,67 g nécessaires pour 5 g en stock"
+      )
+    ).toBeTruthy()
+    fireEvent.click(
+      within(alert).getByRole("button", { name: "Créer la bobine" })
+    )
+    expect(await screen.findByText("Nouvelle bobine")).toBeTruthy()
+  })
+
+  it("offers to create the spool the G-code asks for when none matches, filled from the G-code", async () => {
+    resetSpoolsFake()
+    await readFile()
 
     expect(summaryValue("Bobine")).toBe("Aucune bobine en stock")
     expect(screen.queryByText(/^Bobine et imprimante reconnues/)).toBeNull()
     const alert = screen.getByRole("status")
     expect(alert.textContent).toBe(
-      "Le G-code demande ABS Artillery, couleur #2B2B33 : aucune bobine ne correspond.Créer la bobine"
+      "Le G-code demande PETG Prusament, couleur #F2701D : aucune bobine ne correspond.Créer la bobine"
     )
 
     fireEvent.click(
@@ -283,21 +380,74 @@ describe("NewQuoteScreen", () => {
 
     expect(await screen.findByText("Nouvelle bobine")).toBeTruthy()
     expect((screen.getByLabelText("Matériau") as HTMLInputElement).value).toBe(
-      "ABS"
+      "PETG"
     )
     expect((screen.getByLabelText("Marque") as HTMLInputElement).value).toBe(
-      "Artillery"
+      "Prusament"
     )
-    expect(screen.getByText("Choisie : Noir")).toBeTruthy()
-    expect(screen.queryByLabelText("Nom de la couleur")).toBeNull()
     expect(
-      screen.getByRole("button", { name: "Noir" }).getAttribute("aria-pressed")
-    ).toBe("true")
+      (screen.getByLabelText("Choisir une autre couleur") as HTMLInputElement)
+        .value
+    ).toBe("#f2701d")
+    expect(
+      (screen.getByLabelText("Nom de la couleur") as HTMLInputElement).value
+    ).toBe("")
     expect(
       screen.getByText(
         "Matériau, marque et teinte repris du G-code : les prochains fichiers avec ce profil retrouveront cette bobine."
       )
     ).toBeTruthy()
+  })
+
+  it("takes the palette name when the G-code's color is in the palette", async () => {
+    resetSpoolsFake()
+    const turquoise = sampleGcode.replace(
+      "; filament_colour = #F2701D",
+      "; filament_colour = #26A69A"
+    )
+    await readFile(newQuoteFixture, gcodeFile(turquoise))
+
+    fireEvent.click(screen.getByRole("button", { name: "Créer la bobine" }))
+
+    expect(await screen.findByText("Choisie : Turquoise")).toBeTruthy()
+    expect(screen.queryByLabelText("Nom de la couleur")).toBeNull()
+  })
+
+  it("saves the spool created from the G-code, shows it, and finds it in the next G-code", async () => {
+    resetSpoolsFake()
+    await readFile()
+    fireEvent.click(screen.getByRole("button", { name: "Créer la bobine" }))
+    await screen.findByText("Nouvelle bobine")
+    fireEvent.change(screen.getByLabelText("Nom de la couleur"), {
+      target: { value: "orange vif" }
+    })
+    fireEvent.change(screen.getByLabelText("Prix d’achat"), {
+      target: { value: "29,99" }
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }))
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Bobine ajoutée.")
+    )
+    expect(createSpool).toHaveBeenCalledWith(1, {
+      material: "PETG",
+      brand: "Prusament",
+      colorName: "orange vif",
+      color: "#f2701d",
+      netWeightGrams: 1000,
+      purchasePriceCents: 2999,
+      alertThresholdGrams: 150
+    })
+    expect(fakeSpoolRows()).toMatchObject([{ densityThousandths: 1270 }])
+    await waitFor(() =>
+      expect(summaryValue("Bobine")).toBe("PETG Prusament orange vif")
+    )
+    expect(screen.queryByRole("status")).toBeNull()
+
+    cleanup()
+    await readFile()
+    expect(summaryValue("Bobine")).toBe("PETG Prusament orange vif")
   })
 
   it("shows the quote form, client first, its designation filled with the part name", async () => {

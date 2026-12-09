@@ -107,7 +107,9 @@ export const defaultAlertThresholdGrams = 150
 // The spools. Prices in cents, weights in whole grams; the color is the tint's
 // hex code, its name the palette name or the one typed. An archived spool
 // leaves the stock and keeps its row, with the time it was archived; null
-// while it is in stock.
+// while it is in stock. A spool created from a G-code keeps the density of its
+// filament profile, in thousandths of g/cm³, never typed; null for a spool
+// entered by hand, whose density is then the profile's.
 export const spools = pgTable("spools", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   material: text().notNull(),
@@ -117,6 +119,7 @@ export const spools = pgTable("spools", {
   netWeightGrams: integer().notNull().default(defaultNetWeightGrams),
   purchasePriceCents: integer().notNull(),
   alertThresholdGrams: integer().notNull().default(defaultAlertThresholdGrams),
+  densityThousandths: integer(),
   archivedAt: timestamp({ withTimezone: true })
 })
 

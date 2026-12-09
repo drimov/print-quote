@@ -5,7 +5,8 @@ import { Database } from "@/data/database"
 import { spools, weighings } from "@/data/schema"
 
 export type Spool = typeof spools.$inferSelect
-// What the spool form enters: every field but the archiving time.
+// What the spool form enters, and the density of the G-code it was created
+// from: every field but the archiving time.
 export type NewSpool = Omit<Spool, "id" | "archivedAt">
 export type ArchivedSpool = Spool & { archivedAt: Date }
 export type Weighing = typeof weighings.$inferSelect

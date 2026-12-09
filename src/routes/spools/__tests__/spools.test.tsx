@@ -41,6 +41,7 @@ const spool = (
   netWeightGrams,
   purchasePriceCents,
   alertThresholdGrams: 150,
+  densityThousandths: null,
   archivedAt: null
 })
 

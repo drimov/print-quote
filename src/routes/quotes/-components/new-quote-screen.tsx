@@ -21,6 +21,7 @@ import {
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
 import {
   formatDuration,
+  formatGrams,
   formatHundredths,
   formatLayerHeight,
   formatPercent
@@ -28,23 +29,34 @@ import {
 import { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
 import { cn } from "@/lib/utils"
-import { SpoolFormDialog } from "@/routes/-components/spool-form-dialog"
+import {
+  SpoolFormDialog,
+  spoolFormFields
+} from "@/routes/-components/spool-form-dialog"
 import type { Swatch } from "@/routes/-components/spool-form-dialog"
 import type {
-  GcodeSpool,
   NewQuoteData,
   NewQuoteForm
 } from "@/routes/quotes/-components/new-quote.fixtures"
 import type { Result } from "@/services/result"
 import type {
   PrinterChoice,
-  SlicedFileView
+  SlicedFileView,
+  SpoolChoice,
+  SpoolMatch
 } from "@/services/sliced-file.service"
 import { gcodeField, isGcodeTooLarge } from "@/services/sliced-file.validator"
+import type { SpoolInput } from "@/services/spool.service"
 
 export type ImportGcode = (
   form: FormData
 ) => Promise<Result<SlicedFileView, keyof typeof labels.errors>>
+
+// Creates the spool the sliced file asks for: the file's spool, found again.
+export type CreateSpool = (
+  slicedFileId: number,
+  spool: SpoolInput
+) => Promise<SpoolMatch>
 
 const panel = "rounded-lg border border-border bg-card"
 // Label on the left, control on the right (prototype .field).
@@ -58,12 +70,12 @@ const clientField =
 const fieldLabel = "font-normal leading-[1.45] text-muted-foreground"
 
 export function NewQuoteScreen({
-  spool,
   form,
   swatches,
   draftQuoteNumber,
-  importGcode
-}: NewQuoteData & { importGcode: ImportGcode }) {
+  importGcode,
+  createSpool
+}: NewQuoteData & { importGcode: ImportGcode; createSpool: CreateSpool }) {
   const [slicedFile, setSlicedFile] = useState<SlicedFileView | null>(null)
 
   return (
@@ -74,8 +86,9 @@ export function NewQuoteScreen({
           <>
             <FileSummary
               slicedFile={slicedFile}
-              spool={spool}
               swatches={swatches}
+              createSpool={(spool) => createSpool(slicedFile.id, spool)}
+              onSpoolMatch={(spool) => setSlicedFile({ ...slicedFile, spool })}
             />
             <QuoteForm
               form={form}
@@ -174,21 +187,40 @@ function supportsText({ supportsEnabled, supportType }: SlicedFileView) {
 
 function FileSummary({
   slicedFile,
-  spool,
-  swatches
+  swatches,
+  createSpool,
+  onSpoolMatch
 }: {
   slicedFile: SlicedFileView
-  spool: GcodeSpool
   swatches: Swatch[]
+  createSpool: (spool: SpoolInput) => Promise<SpoolMatch>
+  onSpoolMatch: (spool: SpoolMatch) => void
 }) {
+  const match = slicedFile.spool
+  // The spool chosen among those of the G-code's material and brand.
+  const [chosenId, setChosenId] = useState<number | null>(null)
+  const spool =
+    match.status === "recognized"
+      ? match.spool
+      : match.status === "choose"
+        ? (match.spools.find((choice) => choice.id === chosenId) ?? null)
+        : null
   const values = [
     [
       "Filament",
-      `${formatHundredths(slicedFile.filamentHundredthsGrams, "g")} · ${slicedFile.material}`
+      `${formatHundredths(spool?.filamentHundredthsGrams ?? slicedFile.filamentHundredthsGrams, "g")} · ${slicedFile.material}`
     ],
     ["Supports", supportsText(slicedFile)],
     ["Temps d’impression", formatDuration(slicedFile.printSeconds)],
-    ["Bobine", <SpoolValue key="spool" spool={spool} />],
+    [
+      "Bobine",
+      <SpoolValue
+        key="spool"
+        match={match}
+        spool={spool}
+        onChoose={setChosenId}
+      />
+    ],
     [
       "Imprimante",
       slicedFile.printer ? (
@@ -249,6 +281,11 @@ function FileSummary({
           ))}
         </TableBody>
       </Table>
+      {spool?.recalculated ? (
+        <p className="text-[13px] text-muted-foreground">
+          Poids recalculé depuis le volume, à la densité de la bobine.
+        </p>
+      ) : null}
       {slicedFile.printer ? null : (
         <p className="text-[13px] text-muted-foreground">
           {slicedFile.printerModel === ""
@@ -256,14 +293,22 @@ function FileSummary({
             : `Modèle du G-code : ${slicedFile.printerModel}, non reconnu. Choisissez l’imprimante.`}
         </p>
       )}
-      {spool.status === "unknown" ? (
-        <UnknownSpool spool={spool} swatches={swatches} />
-      ) : slicedFile.printer ? (
-        <p className="text-[13px] text-muted-foreground">
-          Bobine et imprimante reconnues d’après le G-code (matériau, marque,
-          couleur ; modèle).
-        </p>
-      ) : null}
+      {match.status === "recognized" ? (
+        slicedFile.printer ? (
+          <p className="text-[13px] text-muted-foreground">
+            Bobine et imprimante reconnues d’après le G-code (matériau, marque,
+            couleur ; modèle).
+          </p>
+        ) : null
+      ) : (
+        <SpoolToCreate
+          slicedFile={slicedFile}
+          unknown={match.status === "unknown"}
+          swatches={swatches}
+          createSpool={createSpool}
+          onSpoolMatch={onSpoolMatch}
+        />
+      )}
     </div>
   )
 }
@@ -294,65 +339,144 @@ function PrinterChoiceSelect({ printers }: { printers: PrinterChoice[] }) {
   )
 }
 
-function SpoolValue({ spool }: { spool: GcodeSpool }) {
-  if (spool.status === "unknown") {
+// The spool of the sliced file: recognized, to choose among those of the
+// G-code's material and brand, or none in stock.
+function SpoolValue({
+  match,
+  spool,
+  onChoose
+}: {
+  match: SpoolMatch
+  spool: SpoolChoice | null
+  onChoose: (id: number) => void
+}) {
+  if (match.status === "unknown") {
     return (
       <span className="font-semibold text-status-declined">
         Aucune bobine en stock
       </span>
     )
   }
+  if (match.status === "choose") {
+    const items = match.spools.map((choice) => ({
+      value: String(choice.id),
+      label: choice.name
+    }))
+    return (
+      <span className="inline-flex w-full items-center justify-end">
+        <Select
+          items={items}
+          onValueChange={(value) => onChoose(Number(value))}
+        >
+          <SelectTrigger
+            aria-label="Bobine"
+            className="w-full max-w-56 min-w-0 bg-card"
+          >
+            <SelectValue placeholder="Choisir" />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {spool ? <ShortageWarning spool={spool} /> : null}
+      </span>
+    )
+  }
   return (
     <>
       <span className="inline-flex items-start gap-1.5">
-        <SpoolDot color={spool.color} className="mt-0.75" />
-        {spool.name}
+        <SpoolDot color={match.spool.color} className="mt-0.75" />
+        {match.spool.name}
       </span>
-      {spool.status === "lowStock" ? (
-        <Popover>
-          <PopoverTrigger
-            openOnHover
-            aria-label={spool.warning}
-            className="ml-1.5 inline-flex cursor-help align-[-3px] text-status-declined"
-          >
-            <TriangleAlert
-              aria-hidden="true"
-              className="size-4.25"
-              strokeWidth={2.2}
-            />
-          </PopoverTrigger>
-          <PopoverContent>{spool.warning}</PopoverContent>
-        </Popover>
-      ) : null}
+      <ShortageWarning spool={match.spool} />
     </>
   )
 }
 
-function UnknownSpool({
-  spool,
-  swatches
+// The warning of a spool whose stock is short for the quantity, its detail on
+// hover or touch.
+function ShortageWarning({ spool }: { spool: SpoolChoice }) {
+  if (!spool.shortage) return null
+  const warning = `Attention : filament insuffisant, ${formatHundredths(spool.shortage.neededHundredthsGrams, "g")} nécessaires pour ${formatGrams(spool.shortage.remainingGrams)} en stock`
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        aria-label={warning}
+        className="ml-1.5 inline-flex flex-none cursor-help align-[-3px] text-status-declined"
+      >
+        <TriangleAlert
+          aria-hidden="true"
+          className="size-4.25"
+          strokeWidth={2.2}
+        />
+      </PopoverTrigger>
+      <PopoverContent>{warning}</PopoverContent>
+    </Popover>
+  )
+}
+
+const spoolNote =
+  "Matériau, marque et teinte repris du G-code : les prochains fichiers avec ce profil retrouveront cette bobine."
+
+// No spool of the G-code's color: the spool to create, its form filled with
+// the G-code's material, brand and color; only the color name is left to type.
+function SpoolToCreate({
+  slicedFile,
+  unknown,
+  swatches,
+  createSpool,
+  onSpoolMatch
 }: {
-  spool: Extract<GcodeSpool, { status: "unknown" }>
+  slicedFile: SlicedFileView
+  // No spool of this material and brand at all.
+  unknown: boolean
   swatches: Swatch[]
+  createSpool: (spool: SpoolInput) => Promise<SpoolMatch>
+  onSpoolMatch: (spool: SpoolMatch) => void
 }) {
+  // The color input only takes a lower case hex code.
+  const tint = slicedFile.colorCode.toLowerCase()
   const [open, setOpen] = useState(false)
-  const [color, setColor] = useState(spool.color)
+  const [color, setColor] = useState(tint)
+  const fields = spoolFormFields.map((field) =>
+    field.id === "f-mat"
+      ? { ...field, value: slicedFile.material }
+      : field.id === "f-brand"
+        ? { ...field, value: slicedFile.brand }
+        : field
+  )
 
   return (
     <>
-      <output className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-status-declined px-3 py-2.5 text-sm">
+      <output
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm",
+          unknown ? "border-status-declined" : "border-border"
+        )}
+      >
         <span className="inline-flex min-w-0 items-center gap-2">
-          <SpoolDot color={spool.color} />
+          <SpoolDot color={tint} />
           <span>
-            Le G-code demande <b>{spool.requested}</b>, couleur{" "}
-            {spool.colorCode} : aucune bobine ne correspond.
+            Le G-code demande{" "}
+            <b>
+              {slicedFile.material} {slicedFile.brand}
+            </b>
+            , couleur {slicedFile.colorCode} :{" "}
+            {unknown
+              ? "aucune bobine ne correspond."
+              : "aucune bobine de cette couleur. Choisissez la bobine ou créez-la."}
           </span>
         </span>
         <Button
           variant="outline"
           className="h-9 bg-card px-3.5 font-semibold"
           onClick={() => {
-            setColor(spool.color)
+            setColor(tint)
             setOpen(true)
           }}
         >
@@ -363,11 +487,12 @@ function UnknownSpool({
         open={open}
         onOpenChange={setOpen}
         title="Nouvelle bobine"
-        fields={spool.spoolForm}
+        fields={fields}
         swatches={swatches}
         color={color}
         onColorChange={setColor}
-        note={spool.note}
+        note={spoolNote}
+        onSave={async (spool) => onSpoolMatch(await createSpool(spool))}
       />
     </>
   )
