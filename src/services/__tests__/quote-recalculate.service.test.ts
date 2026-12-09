@@ -338,7 +338,9 @@ describe("recalculateQuote", () => {
       editQuoteLine(number, 1, {
         spoolId: 1,
         printerId: 1,
-        otherCostsCents: 1250
+        otherCostsCents: 1250,
+        quantity: 10,
+        realMarginPercent: 50
       })
     )
     const productId = await run(

@@ -869,10 +869,13 @@ const draftLine = (number: string, lineId: number) =>
     )
   })
 
-// Changes the spool, the printer and the other costs of a line of a draft.
-// Another spool or printer prices the whole line again, with the settings of
-// the moment, as when it was created; otherwise the line keeps what it was
-// calculated with (nothing changes without « Recalculer », story 30).
+// Changes the spool, the printer, the other costs, the quantity and the real
+// margin of a line of a draft. Another spool, printer or quantity prices the
+// whole line again, with the settings of the moment, as when it was created;
+// otherwise the line keeps what it was calculated with (nothing changes
+// without « Recalculer », story 30): the real margin and the other costs are
+// saved alone. A product's line keeps the product's real margin: the screen
+// does not offer it. Says whether the line was priced again.
 export const editQuoteLine = (
   number: string,
   lineId: number,
@@ -880,16 +883,22 @@ export const editQuoteLine = (
 ) =>
   Effect.gen(function* () {
     const line = yield* draftLine(number, lineId)
+    yield* found(
+      line.productId === null ||
+        changes.realMarginPercent === line.realMarginPercent
+        ? line
+        : null,
+      "one-off part"
+    )
     const repriced =
-      changes.spoolId === line.spoolId && changes.printerId === line.printerId
-        ? {}
-        : yield* priceLine({ ...line, ...changes })
+      changes.spoolId !== line.spoolId ||
+      changes.printerId !== line.printerId ||
+      changes.quantity !== line.quantity
+    const priced = repriced ? yield* priceLine({ ...line, ...changes }) : {}
     // A product's line stays the product's: its id and minutes are kept.
-    const updated = yield* updateQuoteLine(line.id, {
-      ...changes,
-      ...repriced
-    })
+    const updated = yield* updateQuoteLine(line.id, { ...changes, ...priced })
     if (!updated) return yield* new QuoteNotDraft()
+    return { repriced }
   })
 
 // Changes the labor minutes of a one-off part of a draft; its labor is counted

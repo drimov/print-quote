@@ -87,7 +87,7 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé pour ce devis). Une pièce utilise un seul filament.
 
-- Quantité : de 1 à 999. Marge réelle : de 0 à 95 %, reprise du produit ou saisie pour la pièce ponctuelle.
+- Quantité : de 1 à 999, modifiable tant que le devis est un brouillon. Marge réelle : de 0 à 95 %, reprise du produit (elle se modifie sur le produit) ou saisie pour la pièce ponctuelle, modifiable tant que le devis est un brouillon.
 - Bobine (référence de filament) et imprimante : préremplies depuis le G-code, modifiables.
 - Minutes de main-d'œuvre par étape : pour un produit, reprises du produit et affichées sans se saisir (elles se modifient sur le produit) ; pour une pièce ponctuelle, saisies sur la ligne tant que le devis est un brouillon, préremplies comme pour un nouveau produit. Regroupées par lot, plateau et pièce. Une durée de 60 minutes ou plus s'affiche en heures et minutes.
 - Autres coûts : un montant (0 ou plus), facultatif.
@@ -305,7 +305,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - 10 pièces à 4 copies par plateau font 3 plateaux.
 - Avec 10 € de filament, électricité et usure, et 10 % d'échec, les échecs ajoutent 1,11 €.
 - Un total HT de 1 000 € avec 30 % d'acompte donne un acompte de 300 € et un solde de 700 €.
-- La bobine, l'imprimante et les autres coûts d'une ligne se modifient sur un brouillon ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre d'une pièce ponctuelle se saisissent sur un brouillon ; celles d'un produit s'affichent sans se saisir.
+- La bobine, l'imprimante, les autres coûts et la quantité d'une ligne se modifient sur un brouillon, ainsi que la marge réelle d'une pièce ponctuelle ; une autre bobine, imprimante ou quantité recalcule la ligne avec les réglages du moment, une autre marge ne change que son prix, et l'alerte de stock suit la nouvelle quantité ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre d'une pièce ponctuelle se saisissent sur un brouillon ; celles d'un produit s'affichent sans se saisir.
 - Sur tablette et téléphone, le total HT, le bénéfice net, les avertissements et l'action principale restent visibles pendant le défilement du devis.
 - Avec un poids de 20 g par pièce et 10 pièces, le filament compté est 200 g.
 - Une marge réelle au-dessus de 95 %, ou une quantité hors de 1 à 999, est refusée.
