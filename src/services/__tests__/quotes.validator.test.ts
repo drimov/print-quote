@@ -3,11 +3,15 @@ import { describe, expect, it } from "vite-plus/test"
 import {
   checkLaborMinutes,
   checkNewProductQuote,
+  checkNewProductQuoteLine,
   checkNewQuote,
+  checkNewQuoteLine,
   checkQuoteAdjustments,
   checkQuoteDetails,
   checkQuoteLineChanges,
   isQuoteQuantity,
+  newQuoteSearch,
+  quoteSearch,
   type LaborMinutesFields,
   type NewProductQuoteFields,
   type NewQuoteFields,
@@ -330,5 +334,74 @@ describe("checkLaborMinutes", () => {
     expect(negative.ok ? {} : negative.errors).toEqual({
       finishingMinutes: "Les minutes valent 0 ou plus, en nombre entier."
     })
+  })
+})
+
+describe("checkNewQuoteLine", () => {
+  const { clientId: _client, subject: _subject, ...piece } = quote
+
+  it("accepts a one-off part without client nor subject, which are the quote's", () => {
+    expect(checkNewQuoteLine(piece)).toEqual({ ok: true, value: piece })
+    // A client or a subject sent along is not kept.
+    expect(checkNewQuoteLine(quote)).toEqual({ ok: true, value: piece })
+  })
+
+  it("refuses the part as on a new quote: designation, quantity, margin, G-code, spool, printer", () => {
+    const result = checkNewQuoteLine({
+      ...piece,
+      name: "",
+      quantity: 1000,
+      realMarginPercent: 96,
+      slicedFileId: 0,
+      spoolId: 0,
+      printerId: 0
+    })
+    expect(result.ok ? {} : result.errors).toEqual({
+      name: nameMessage,
+      quantity: quantityMessage,
+      realMarginPercent: marginMessage,
+      slicedFileId: "Importez le G-code de la pièce.",
+      spoolId: "Choisissez la bobine.",
+      printerId: "Choisissez l’imprimante."
+    })
+  })
+})
+
+describe("checkNewProductQuoteLine", () => {
+  const piece = { productId: 3, spoolId: 1, printerId: 1, quantity: 10 }
+
+  it("accepts a product of the catalog, its spool, printer and quantity", () => {
+    expect(checkNewProductQuoteLine(piece)).toEqual({ ok: true, value: piece })
+  })
+
+  it("asks for the product and refuses a quantity out of 1 to 999", () => {
+    const result = checkNewProductQuoteLine({
+      ...piece,
+      productId: 0,
+      quantity: 0
+    })
+    expect(result.ok ? {} : result.errors).toEqual({
+      productId: "Choisissez le produit.",
+      quantity: quantityMessage
+    })
+  })
+})
+
+describe("newQuoteSearch and quoteSearch", () => {
+  it("keeps the number of the draft a piece is added to, 20 characters at most", () => {
+    expect(newQuoteSearch({ quote: "D-20261209-01" })).toEqual({
+      quote: "D-20261209-01"
+    })
+    expect(newQuoteSearch({})).toEqual({})
+    expect(newQuoteSearch({ quote: "D".repeat(21) })).toEqual({})
+    expect(newQuoteSearch({ quote: 12 })).toEqual({})
+  })
+
+  it("keeps the id of the line to open, a whole number of 1 or more", () => {
+    expect(quoteSearch({ line: 4 })).toEqual({ line: 4 })
+    expect(quoteSearch({})).toEqual({})
+    expect(quoteSearch({ line: 0 })).toEqual({})
+    expect(quoteSearch({ line: 1.5 })).toEqual({})
+    expect(quoteSearch({ line: "4" })).toEqual({})
   })
 })

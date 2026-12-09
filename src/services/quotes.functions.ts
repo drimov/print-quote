@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start"
 
 import { clientIdValidator } from "@/services/clients.validator"
 import {
+  addProductQuoteLine,
+  addQuoteLine,
   adjustQuote,
   createProductQuote,
   createQuote,
@@ -14,6 +16,8 @@ import {
   setLineMinutes
 } from "@/services/quotes.service"
 import {
+  addProductQuoteLineValidator,
+  addQuoteLineValidator,
   adjustQuoteValidator,
   editQuoteLineValidator,
   editQuoteValidator,
@@ -70,6 +74,22 @@ export const setLineMinutesFn = createServerFn({ method: "POST" })
   .validator(setLineMinutesValidator)
   .handler(({ data: { number, lineId, ...minutes } }) =>
     run(toResult(setLineMinutes(number, lineId, minutes)))
+  )
+
+// Adds a one-off part to a draft; gives back the line's id, or the tag of a
+// quote no longer a draft or of a missing rate.
+export const addQuoteLineFn = createServerFn({ method: "POST" })
+  .validator(addQuoteLineValidator)
+  .handler(({ data: { number, ...input } }) =>
+    run(toResult(addQuoteLine(number, input)))
+  )
+
+// Adds a product of the catalog to a draft; gives back the line's id, or the
+// tag of a quote no longer a draft or of a missing rate.
+export const addProductQuoteLineFn = createServerFn({ method: "POST" })
+  .validator(addProductQuoteLineValidator)
+  .handler(({ data: { number, ...input } }) =>
+    run(toResult(addProductQuoteLine(number, input)))
   )
 
 // The clients, spools and printers a draft offers to choose from.

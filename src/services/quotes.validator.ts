@@ -308,3 +308,71 @@ export const setLineMinutesValidator = Schema.toStandardSchemaV1(
     ...laborMinutesSchema.fields
   })
 )
+
+// A one-off part added to a draft (story 19): a new quote's line, without the
+// client and the subject, which are the quote's.
+export const newQuoteLineSchema = Schema.Struct(
+  newQuoteSchema.mapFields(
+    Struct.pick([
+      "slicedFileId",
+      "spoolId",
+      "printerId",
+      "name",
+      "quantity",
+      "realMarginPercent"
+    ])
+  ).fields
+)
+
+export type NewQuoteLineFields = typeof newQuoteLineSchema.Type
+
+const newQuoteLineValidator = Schema.toStandardSchemaV1(newQuoteLineSchema)
+
+export const checkNewQuoteLine = (input: unknown) =>
+  check(newQuoteLineValidator, input)
+
+// A product of the catalog added to a draft: its spool, printer and quantity.
+export const newProductQuoteLineSchema = Schema.Struct(
+  newProductQuoteSchema.mapFields(
+    Struct.pick(["productId", "spoolId", "printerId", "quantity"])
+  ).fields
+)
+
+export type NewProductQuoteLineFields = typeof newProductQuoteLineSchema.Type
+
+const newProductQuoteLineValidator = Schema.toStandardSchemaV1(
+  newProductQuoteLineSchema
+)
+
+export const checkNewProductQuoteLine = (input: unknown) =>
+  check(newProductQuoteLineValidator, input)
+
+// The piece added to the draft of this number, sent by the screen.
+export const addQuoteLineValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({ number: quoteNumberField, ...newQuoteLineSchema.fields })
+)
+
+export const addProductQuoteLineValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    number: quoteNumberField,
+    ...newProductQuoteLineSchema.fields
+  })
+)
+
+const isQuoteNumber = Schema.is(quoteNumberField)
+const isLineId = Schema.is(lineIdField)
+
+// The search of /quotes/new: the draft a piece is added to, its number 20
+// characters at most; another value is left out.
+export function newQuoteSearch(search: Record<string, unknown>): {
+  quote?: string
+} {
+  return isQuoteNumber(search.quote) ? { quote: search.quote } : {}
+}
+
+// The search of /quotes/$number: the line to open; another value is left out.
+export function quoteSearch(search: Record<string, unknown>): {
+  line?: number
+} {
+  return isLineId(search.line) ? { line: search.line } : {}
+}

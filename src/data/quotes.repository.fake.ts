@@ -60,6 +60,14 @@ export const updateQuoteAdjustments: typeof Real.updateQuoteAdjustments = (
 const isDraft = (quoteId: number) =>
   quoteRows.some((row) => row.id === quoteId && row.status === "draft")
 
+export const addQuoteLine: typeof Real.addQuoteLine = (quoteId, line) =>
+  Effect.sync(() => {
+    if (!isDraft(quoteId)) return undefined
+    const id = lineRows.length + 1
+    lineRows.push({ id, quoteId, ...line })
+    return id
+  })
+
 export const updateQuoteDetails: typeof Real.updateQuoteDetails = (
   id,
   details

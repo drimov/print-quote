@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { renderQuotePdf } from "@/lib/quote-pdf-document"
+import {
+  printable,
+  printablePdf,
+  renderQuotePdf
+} from "@/lib/quote-pdf-document"
 import type { QuotePdf } from "@/services/quote-pdf.service"
 
 // A quote with every part of the PDF: header, adjustments, legal notices.
@@ -50,5 +54,70 @@ describe("renderQuotePdf", () => {
 
     expect(new TextDecoder().decode(file.slice(0, 5))).toBe("%PDF-")
     expect(file.length).toBeGreaterThan(1000)
+  })
+})
+
+describe("printable", () => {
+  it("keeps the Windows-1252 characters", () => {
+    expect(printable("Café « Noël » – 12 € œuvre ’")).toBe(
+      "Café « Noël » – 12 € œuvre ’"
+    )
+  })
+
+  it("turns the minus sign into a hyphen", () => {
+    expect(printable("− 21,19 €")).toBe("- 21,19 €")
+  })
+
+  it("replaces a character outside Windows-1252 by its base letter, else by a question mark", () => {
+    expect(printable("Ćmę Žižek")).toBe("Cme Žižek")
+    expect(printable("株式会社 😀")).toBe("???? ?")
+  })
+
+  it("composes decomposed accents instead of turning the mark into a question mark", () => {
+    expect(printable("Cafe\u0301")).toBe("Café")
+    expect(printable("E\u0301ric")).toBe("Éric")
+    expect(printable("c\u0301")).toBe("c")
+  })
+
+  it("renders a quote whose free texts hold such characters", async () => {
+    const file = await renderQuotePdf({
+      ...pdf,
+      client: { name: "Łukasz 株式会社", lines: ["😀"] },
+      lines: [{ ...pdf.lines[0], name: "Zażółć" }]
+    })
+
+    expect(new TextDecoder().decode(file.slice(0, 5))).toBe("%PDF-")
+  })
+
+  it("makes every text field of the PDF printable", () => {
+    const dirty = (text: string) => `${text} 株ć−`
+    const result = printablePdf({
+      ...pdf,
+      title: dirty(pdf.title),
+      company: { name: dirty("Atelier"), lines: pdf.company.lines.map(dirty) },
+      client: { name: dirty("Client"), lines: ["😀"] },
+      intro: dirty(pdf.intro),
+      lines: [
+        {
+          ...pdf.lines[0],
+          name: dirty("n"),
+          unitPrice: dirty("1"),
+          total: dirty("2")
+        }
+      ],
+      totals: pdf.totals.map((t) => ({
+        label: dirty(t.label),
+        value: dirty(t.value)
+      })),
+      terms: pdf.terms.map(dirty),
+      approval: dirty(pdf.approval)
+    })
+    const { fileName: _fileName, ...texts } = result
+    const strings = JSON.stringify(texts).match(/"(?:[^"\\]|\\.)*"/g) ?? []
+
+    expect(JSON.stringify(texts)).toContain("?c-")
+    expect(JSON.stringify(texts)).not.toMatch(/[株ć−😀]/u)
+    expect(result.title).toBe(printable(dirty(pdf.title)))
+    expect(strings.length).toBeGreaterThan(20)
   })
 })

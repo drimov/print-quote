@@ -65,9 +65,52 @@ const styles = StyleSheet.create({
   }
 })
 
-// The standard fonts write the Windows-1252 characters only: the minus sign of
-// a discount becomes a hyphen.
-const printable = (text: string) => text.replaceAll("−", "-")
+// The standard fonts write the Windows-1252 characters only. Any other
+// character of a text is replaced by its base letter (accents removed) when it
+// has one, by a hyphen for the minus sign, else by a question mark.
+const windows1252Extra = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ")
+const isWindows1252 = (char: string) => {
+  const code = char.codePointAt(0) ?? 0
+  return (
+    code === 0x0a ||
+    (code >= 0x20 && code <= 0x7e) ||
+    (code >= 0xa0 && code <= 0xff) ||
+    windows1252Extra.has(char)
+  )
+}
+
+export const printable = (text: string) =>
+  Array.from(text.normalize("NFC").replaceAll("−", "-"), (char) => {
+    if (isWindows1252(char)) return char
+    const base = char.normalize("NFD").replace(/\p{M}/gu, "")
+    return base !== "" && Array.from(base).every(isWindows1252) ? base : "?"
+  }).join("")
+
+export const printablePdf = (pdf: QuotePdf): QuotePdf => ({
+  ...pdf,
+  title: printable(pdf.title),
+  company: {
+    name: pdf.company.name && printable(pdf.company.name),
+    lines: pdf.company.lines.map(printable)
+  },
+  client: {
+    name: printable(pdf.client.name),
+    lines: pdf.client.lines.map(printable)
+  },
+  intro: printable(pdf.intro),
+  lines: pdf.lines.map((line) => ({
+    ...line,
+    name: printable(line.name),
+    unitPrice: printable(line.unitPrice),
+    total: printable(line.total)
+  })),
+  totals: pdf.totals.map((total) => ({
+    label: printable(total.label),
+    value: printable(total.value)
+  })),
+  terms: pdf.terms.map(printable),
+  approval: printable(pdf.approval)
+})
 
 export function QuotePdfDocument({ pdf }: { pdf: QuotePdf }) {
   return (
@@ -108,8 +151,7 @@ export function QuotePdfDocument({ pdf }: { pdf: QuotePdf }) {
         <View style={styles.totals} wrap={false}>
           {pdf.totals.map((total) => (
             <Text key={total.label} style={styles.total}>
-              {total.label}{" "}
-              <Text style={styles.bold}>{printable(total.value)}</Text>
+              {total.label} <Text style={styles.bold}>{total.value}</Text>
             </Text>
           ))}
         </View>
@@ -126,5 +168,7 @@ export function QuotePdfDocument({ pdf }: { pdf: QuotePdf }) {
 export async function renderQuotePdf(
   pdf: QuotePdf
 ): Promise<Uint8Array<ArrayBuffer>> {
-  return new Uint8Array(await renderToBuffer(<QuotePdfDocument pdf={pdf} />))
+  return new Uint8Array(
+    await renderToBuffer(<QuotePdfDocument pdf={printablePdf(pdf)} />)
+  )
 }

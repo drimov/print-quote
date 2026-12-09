@@ -4,9 +4,8 @@ import { openPage } from "./helpers"
 import { attachmentOf, findMail } from "./mailpit"
 import { createDraftQuote } from "./quotes"
 
-// The sender address is saved by the first test and the email sent by the
-// next one: they run one after the other. Only the email of this run's
-// subject is read from Mailpit.
+// The tests run one after the other. Only the email of this run's subject is
+// read from Mailpit.
 test.describe.configure({ mode: "serial" })
 
 const run = Date.now()
@@ -18,17 +17,19 @@ const headerGroup = (page: Page) =>
     has: page.getByRole("heading", { name: "En-tête du devis PDF" })
   })
 
-test("the sender address is saved in the settings", async ({ page }) => {
+// The sender address of this run, saved in the settings (story 3).
+async function saveSender(page: Page) {
   await openPage(page, "/settings")
   await headerGroup(page).getByLabel("Email d’envoi").fill(sender)
   await headerGroup(page).getByRole("button", { name: "Enregistrer" }).click()
   await expect(page.getByText("En-tête enregistré.")).toBeVisible()
-})
+}
 
 test("a draft's email, prefilled then edited, leaves from the sender address with its PDF, and the quote is sent", async ({
   page,
   request
 }) => {
+  await saveSender(page)
   const quoteNumber = await createDraftQuote(page, run)
   await openPage(page, `/quotes/${quoteNumber}`)
   await page

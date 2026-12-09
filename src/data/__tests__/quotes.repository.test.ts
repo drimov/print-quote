@@ -415,6 +415,52 @@ describe.each(implementations)(
       )
     })
 
+    it("adds a line to a draft, after its lines, and gives back its id", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const draft = await run(repository.getQuote("2026-12-09", 1))
+      if (!draft) throw new Error("The quote was not added")
+
+      const lineId = await run(
+        repository.addQuoteLine(draft.id, {
+          ...line(),
+          name: "cable-clip",
+          productId: references.productId
+        })
+      )
+
+      const found = await run(repository.getQuote("2026-12-09", 1))
+      expect(found?.lines).toEqual([
+        draft.lines[0],
+        {
+          ...line(),
+          id: lineId,
+          quoteId: draft.id,
+          name: "cable-clip",
+          productId: references.productId
+        }
+      ])
+      // The other quote keeps its only line.
+      expect(
+        (await run(repository.getQuote("2026-12-09", 2)))?.lines
+      ).toHaveLength(1)
+    })
+
+    it("adds a line to a draft only, and says whether it did", async () => {
+      await run(repository.addQuote(quote("2026-12-09"), line()))
+      const draft = await run(repository.getQuote("2026-12-09", 1))
+      if (!draft) throw new Error("The quote was not added")
+
+      await send(draft.id)
+      expect(
+        await run(repository.addQuoteLine(draft.id, line()))
+      ).toBeUndefined()
+      expect(
+        (await run(repository.getQuote("2026-12-09", 1)))?.lines
+      ).toHaveLength(1)
+      expect(await run(repository.addQuoteLine(9999, line()))).toBeUndefined()
+    })
+
     it("lists no quote when there is none", async () => {
       expect(await run(repository.listQuotes)).toEqual([])
       expect(
