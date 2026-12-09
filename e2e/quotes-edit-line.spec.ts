@@ -35,6 +35,21 @@ const costRow = (page: Page, label: string) =>
 const cost = async (page: Page, label: string) =>
   centsOf((await costRow(page, label).locator("td").last().textContent()) ?? "")
 
+// The time spent on the quote, in minutes: print time + labor, whatever the
+// labor rates of the settings ("8 h 05" → 485).
+const timeSpent = async (page: Page) => {
+  const text =
+    (await page
+      .getByRole("complementary")
+      .locator("dl > div")
+      .filter({ has: page.getByText("Temps passé", { exact: true }) })
+      .locator("dd")
+      .textContent()) ?? ""
+  const match = /^([\d\s]+) h(?: (\d{2}))?$/u.exec(text.trim())
+  if (!match?.[1]) throw new Error(`Unreadable time spent: ${text}`)
+  return Number(match[1].replace(/\s/gu, "")) * 60 + Number(match[2] ?? 0)
+}
+
 async function choose(page: Page, label: string, option: string) {
   await page.getByRole("combobox", { name: label }).click()
   await page.getByRole("option", { name: option, exact: true }).click()
@@ -56,7 +71,7 @@ test("another spool, another printer and other costs recalculate the cost price 
   await spoolForm.getByLabel("Matériau", { exact: true }).fill("PETG")
   await spoolForm.getByLabel("Marque", { exact: true }).fill(`Atelier${run}`)
   await spoolForm.getByLabel("Choisir une autre couleur").fill("#2b2b33")
-  await spoolForm.getByLabel("Nom de la couleur").fill("noir")
+  // #2b2b33 is the palette's "Noir": its name, "noir", comes with it.
   await spoolForm.getByLabel("Prix d’achat", { exact: true }).fill("50")
   await spoolForm.getByRole("button", { name: "Enregistrer" }).click()
   await expect(page.getByText("Bobine ajoutée.").last()).toBeVisible()
@@ -105,22 +120,22 @@ test("another spool, another printer and other costs recalculate the cost price 
   await expect(piece(page).getByLabel("Autres coûts")).toHaveValue("12,50 €")
 })
 
-test("new labor minutes of the one-off part recalculate the labor; negative or non-whole minutes are refused", async ({
+test("new labor minutes of the one-off part are counted; negative or non-whole minutes are refused", async ({
   page
 }) => {
   expect(quoteNumber).not.toBe("")
   await openPage(page, `/quotes/${quoteNumber}`)
-  const firstLabor = await cost(page, "Main-d’œuvre")
+  // The labor rates may be 0 on a fresh database: the minutes are checked
+  // through the time spent, which does not depend on them.
+  const firstTime = await timeSpent(page)
 
   await labor(page)
     .getByLabel("Design et réparation", { exact: true })
     .fill("30 min")
   await labor(page).getByRole("button", { name: "Enregistrer" }).click()
   await expect(page.getByText("Minutes enregistrées.").last()).toBeVisible()
-  await expect
-    .poll(() => cost(page, "Main-d’œuvre"))
-    .toBeGreaterThan(firstLabor)
-  const savedLabor = await cost(page, "Main-d’œuvre")
+  // 30 min of design, once for the batch.
+  await expect.poll(() => timeSpent(page)).toBe(firstTime + 30)
 
   await labor(page).getByLabel("Lancement", { exact: true }).fill("-5 min")
   await labor(page).getByLabel("Finition", { exact: true }).fill("2,5")
@@ -139,7 +154,7 @@ test("new labor minutes of the one-off part recalculate the labor; negative or n
   await expect(
     labor(page).getByLabel("Lancement", { exact: true })
   ).toHaveValue("5 min")
-  expect(await cost(page, "Main-d’œuvre")).toBe(savedLabor)
+  expect(await timeSpent(page)).toBe(firstTime + 30)
 })
 
 test("another client, subject and validity update the quote", async ({
