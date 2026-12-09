@@ -610,7 +610,9 @@ export const adjustQuote = (number: string, adjustments: QuoteAdjustments) =>
       "quote"
     )
     if (quote.status !== "draft") return yield* new QuoteNotDraft()
-    yield* updateQuoteAdjustments(quote.id, adjustments)
+    // The status is checked again by the update: a quote sent in between is kept.
+    const updated = yield* updateQuoteAdjustments(quote.id, adjustments)
+    if (!updated) return yield* new QuoteNotDraft()
   })
 
 // A quote of the list, ready to show; amounts in cents.

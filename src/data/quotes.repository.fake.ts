@@ -46,9 +46,15 @@ export const updateQuoteAdjustments: typeof Real.updateQuoteAdjustments = (
   adjustments
 ) =>
   Effect.sync(() => {
-    quoteRows = quoteRows.map((row) =>
-      row.id === id ? { ...row, ...adjustments } : row
+    const draft = quoteRows.some(
+      (row) => row.id === id && row.status === "draft"
     )
+    if (draft) {
+      quoteRows = quoteRows.map((row) =>
+        row.id === id ? { ...row, ...adjustments } : row
+      )
+    }
+    return draft
   })
 
 // Moves a quote on in its life cycle, for the tests of a quote that is no
