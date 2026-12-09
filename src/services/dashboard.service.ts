@@ -31,9 +31,10 @@ export type Dashboard = {
   revenue: {
     cents: number
     previousCents: number
-    // How much the revenue changed since the previous month, in whole
-    // percent; none without a previous revenue.
-    changePercent: number | null
+    // How much the revenue changed since the previous month: the size in
+    // whole percent, its sign, and whether it rose; none without a previous
+    // revenue.
+    change: { percent: number; sign: "+" | "−"; rising: boolean } | null
   }
   netProfit: { cents: number; previousCents: number }
   realMargin: { percent: number | null; previousPercent: number | null }
@@ -128,6 +129,17 @@ function monthFigures(quotes: readonly AcceptedQuote[]) {
 const share = (part: number, whole: number) =>
   whole <= 0 || part <= 0 ? 0 : Math.round((part * 100) / whole)
 
+// The change from the previous revenue to the current one, ready to show.
+function revenueChange(current: number, previous: number) {
+  if (previous === 0) return null
+  const percent = Math.round(((current - previous) * 100) / previous)
+  return {
+    percent: Math.abs(percent),
+    sign: percent < 0 ? ("−" as const) : ("+" as const),
+    rising: percent > 0
+  }
+}
+
 // The best of these products or clients by the amount of their id, at most
 // 5, the largest first, by name when equal.
 function ranking(
@@ -218,13 +230,7 @@ export const getDashboard = Effect.gen(function* () {
       revenue: {
         cents: current.revenueCents,
         previousCents: previous.revenueCents,
-        changePercent:
-          previous.revenueCents === 0
-            ? null
-            : Math.round(
-                ((current.revenueCents - previous.revenueCents) * 100) /
-                  previous.revenueCents
-              )
+        change: revenueChange(current.revenueCents, previous.revenueCents)
       },
       netProfit: {
         cents: current.netProfitCents,

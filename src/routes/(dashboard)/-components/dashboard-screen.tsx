@@ -78,7 +78,7 @@ function Overview({
   const inPrevious = (value: string) =>
     `${value} en ${formatMonth(previousMonth)}`
   const { revenue, netProfit, realMargin, hourlyEarnings } = dashboard
-  const change = revenue.changePercent
+  const { change } = revenue
   return (
     <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
@@ -88,11 +88,9 @@ function Overview({
           previous={
             change === null
               ? inPrevious(money(revenue.previousCents))
-              : `${change < 0 ? "−" : "+"} ${formatPercent(Math.abs(change))} (${inPrevious(money(revenue.previousCents))})`
+              : `${change.sign} ${formatPercent(change.percent)} (${inPrevious(money(revenue.previousCents))})`
           }
-          previousClassName={
-            change !== null && change > 0 ? "text-success" : undefined
-          }
+          previousClassName={change?.rising ? "text-success" : undefined}
         />
         <div className="min-w-0 p-3.5 pei-plate corner-cut">
           <p className="text-[13px] font-semibold">Bénéfice net</p>
