@@ -127,7 +127,8 @@ export function SpoolFormDialog({
   onColorChange,
   colorName = "",
   note,
-  onSave
+  onSave,
+  done = "Bobine ajoutée."
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -140,6 +141,8 @@ export function SpoolFormDialog({
   colorName?: string
   note?: string
   onSave?: (input: SpoolInput) => Promise<void>
+  // The confirmation once saved.
+  done?: string
 }) {
   const router = useRouter()
   const [errors, setErrors] = useState<Errors>({})
@@ -164,7 +167,7 @@ export function SpoolFormDialog({
     setSaving(true)
     try {
       await send(result.value)
-      toast.success("Bobine ajoutée.")
+      toast.success(done)
       changeOpen(false)
       await router.invalidate()
     } catch {

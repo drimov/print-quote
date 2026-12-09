@@ -83,8 +83,10 @@ export const wearParts = pgTable("wear_parts", {
 export const defaultNetWeightGrams = 1000
 export const defaultAlertThresholdGrams = 150
 
-// The spools in stock. Prices in cents, weights in whole grams; the color is the
-// tint's hex code, its name the palette name or the one typed.
+// The spools. Prices in cents, weights in whole grams; the color is the tint's
+// hex code, its name the palette name or the one typed. An archived spool
+// leaves the stock and keeps its row, with the time it was archived; null
+// while it is in stock.
 export const spools = pgTable("spools", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   material: text().notNull(),
@@ -93,7 +95,8 @@ export const spools = pgTable("spools", {
   color: text().notNull(),
   netWeightGrams: integer().notNull().default(defaultNetWeightGrams),
   purchasePriceCents: integer().notNull(),
-  alertThresholdGrams: integer().notNull().default(defaultAlertThresholdGrams)
+  alertThresholdGrams: integer().notNull().default(defaultAlertThresholdGrams),
+  archivedAt: timestamp({ withTimezone: true })
 })
 
 // Each weighing of a spool: remaining = weighed weight - empty spool weight

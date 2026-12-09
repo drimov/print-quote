@@ -1,23 +1,48 @@
-import { asc, desc } from "drizzle-orm"
+import { asc, desc, eq, isNotNull, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { Database } from "@/data/database"
 import { spools, weighings } from "@/data/schema"
 
 export type Spool = typeof spools.$inferSelect
-export type NewSpool = Omit<Spool, "id">
+// What the spool form enters: every field but the archiving time.
+export type NewSpool = Omit<Spool, "id" | "archivedAt">
+export type ArchivedSpool = Spool & { archivedAt: Date }
 export type Weighing = typeof weighings.$inferSelect
 export type NewWeighing = Omit<Weighing, "id" | "weighedAt">
 
-// Every spool, in the order they were added.
+// The spools in stock, in the order they were added.
 export const listSpools: Effect.Effect<Spool[], never, Database> = Effect.gen(
   function* () {
     const db = yield* Database
     return yield* Effect.promise(() =>
-      db.select().from(spools).orderBy(asc(spools.id))
+      db
+        .select()
+        .from(spools)
+        .where(isNull(spools.archivedAt))
+        .orderBy(asc(spools.id))
     )
   }
 )
+
+// The archived spools, the latest archived first.
+export const listArchivedSpools: Effect.Effect<
+  ArchivedSpool[],
+  never,
+  Database
+> = Effect.gen(function* () {
+  const db = yield* Database
+  const rows = yield* Effect.promise(() =>
+    db
+      .select()
+      .from(spools)
+      .where(isNotNull(spools.archivedAt))
+      .orderBy(desc(spools.archivedAt), desc(spools.id))
+  )
+  return rows.flatMap((row) =>
+    row.archivedAt ? [{ ...row, archivedAt: row.archivedAt }] : []
+  )
+})
 
 export const insertSpool = (
   spool: NewSpool
@@ -30,6 +55,52 @@ export const insertSpool = (
     const added = rows[0]
     if (!added) return yield* Effect.die("The new spool was not returned")
     return added
+  })
+
+// Replaces a spool's fields; its archiving time and weighings do not change.
+export const updateSpool = (
+  id: number,
+  fields: NewSpool
+): Effect.Effect<void, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    yield* Effect.promise(() =>
+      db
+        .update(spools)
+        .set({
+          material: fields.material,
+          brand: fields.brand,
+          colorName: fields.colorName,
+          color: fields.color,
+          netWeightGrams: fields.netWeightGrams,
+          purchasePriceCents: fields.purchasePriceCents,
+          alertThresholdGrams: fields.alertThresholdGrams
+        })
+        .where(eq(spools.id, id))
+    )
+  })
+
+// Archives a spool at this time: it leaves the stock, its row stays.
+export const archiveSpool = (
+  id: number,
+  at: Date
+): Effect.Effect<void, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    yield* Effect.promise(() =>
+      db.update(spools).set({ archivedAt: at }).where(eq(spools.id, id))
+    )
+  })
+
+// Brings an archived spool back to the stock.
+export const restoreSpool = (
+  id: number
+): Effect.Effect<void, never, Database> =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    yield* Effect.promise(() =>
+      db.update(spools).set({ archivedAt: null }).where(eq(spools.id, id))
+    )
   })
 
 export const insertWeighing = (

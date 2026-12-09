@@ -1,4 +1,5 @@
-import { Option } from "effect"
+import { Effect, Option } from "effect"
+import { TestClock } from "effect/testing"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import {
@@ -8,8 +9,12 @@ import {
 } from "@/data/spool.repository.fake"
 import {
   addSpool,
+  archiveSpool,
+  listArchivedSpools,
   listSpools,
   pricePerKgCents,
+  restoreSpool,
+  updateSpool,
   weighSpool
 } from "@/services/spool.service"
 
@@ -50,7 +55,7 @@ describe("addSpool", () => {
     await run(
       addSpool({ material, brand, colorName, color, purchasePriceCents })
     )
-    expect(fakeSpoolRows()).toEqual([{ id: 1, ...petg }])
+    expect(fakeSpoolRows()).toEqual([{ id: 1, ...petg, archivedAt: null }])
   })
 
   it("keeps the entered weight and threshold", async () => {
@@ -58,7 +63,13 @@ describe("addSpool", () => {
       addSpool({ ...petg, netWeightGrams: 750, alertThresholdGrams: 100 })
     )
     expect(fakeSpoolRows()).toEqual([
-      { id: 1, ...petg, netWeightGrams: 750, alertThresholdGrams: 100 }
+      {
+        id: 1,
+        ...petg,
+        netWeightGrams: 750,
+        alertThresholdGrams: 100,
+        archivedAt: null
+      }
     ])
   })
 })
@@ -108,7 +119,7 @@ describe("listSpools", () => {
   })
 
   it("shows no price per kg nor remaining share for a spool without weight", async () => {
-    resetSpoolsFake([{ id: 7, ...petg, netWeightGrams: 0 }])
+    resetSpoolsFake([{ id: 7, ...petg, netWeightGrams: 0, archivedAt: null }])
     const [spool] = await run(listSpools)
     expect(spool).toMatchObject({ pricePerKgCents: null, remainingPercent: 0 })
   })
@@ -187,5 +198,103 @@ describe("listSpools after a weighing", () => {
     )
     const [spool] = await run(listSpools)
     expect(spool).toMatchObject({ remainingGrams: 1090, remainingPercent: 100 })
+  })
+})
+
+describe("updateSpool", () => {
+  it("recalculates the price per kg from the new price", async () => {
+    await run(addSpool(petg))
+    await run(updateSpool(1, { ...petg, purchasePriceCents: 3499 }))
+    const [spool] = await run(listSpools)
+    expect(spool).toMatchObject({
+      purchasePriceCents: 3499,
+      pricePerKgCents: 3499
+    })
+  })
+
+  it("weighs 1 000 g and alerts under 150 g when they are emptied", async () => {
+    await run(
+      addSpool({ ...petg, netWeightGrams: 750, alertThresholdGrams: 100 })
+    )
+    const { material, brand, colorName, color, purchasePriceCents } = petg
+    await run(
+      updateSpool(1, { material, brand, colorName, color, purchasePriceCents })
+    )
+    expect(fakeSpoolRows()).toEqual([{ id: 1, ...petg, archivedAt: null }])
+  })
+})
+
+// Archives a spool on December 2, 2026.
+function archiveOnDecember2(id: number) {
+  return run(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-02T10:00:00Z"))
+      yield* archiveSpool(id)
+    }).pipe(Effect.provide(TestClock.layer()))
+  )
+}
+
+describe("empty spool", () => {
+  it("stays in the stock while it is not archived", async () => {
+    await run(addSpool(petg))
+    await run(
+      weighSpool({ spoolId: 1, weighedGrams: 210, emptySpoolGrams: 210 })
+    )
+    expect(await run(listSpools)).toEqual([
+      expect.objectContaining({ id: 1, remainingGrams: 0 })
+    ])
+    expect(await run(listArchivedSpools)).toEqual([])
+  })
+})
+
+describe("archiveSpool", () => {
+  it("takes the spool out of the stock and into the archives, archived today", async () => {
+    await run(addSpool(petg))
+    await run(addSpool({ ...petg, material: "PLA" }))
+    await archiveOnDecember2(2)
+    expect((await run(listSpools)).map((spool) => spool.id)).toEqual([1])
+    expect(await run(listArchivedSpools)).toEqual([
+      {
+        id: 2,
+        name: "PLA Prusament orange",
+        archivedOn: "2 déc.",
+        empty: false
+      }
+    ])
+    expect(fakeSpoolRows()[1]?.archivedAt).toEqual(
+      new Date("2026-12-02T10:00:00Z")
+    )
+  })
+
+  it("shows the archiving day in the Europe/Paris time zone", async () => {
+    await run(addSpool(petg))
+    await run(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse("2026-12-02T23:30:00Z"))
+        yield* archiveSpool(1)
+      }).pipe(Effect.provide(TestClock.layer()))
+    )
+    const [archived] = await run(listArchivedSpools)
+    expect(archived?.archivedOn).toBe("3 déc.")
+  })
+
+  it("marks an archived spool empty when nothing remains on it", async () => {
+    await run(addSpool(petg))
+    await run(
+      weighSpool({ spoolId: 1, weighedGrams: 210, emptySpoolGrams: 210 })
+    )
+    await archiveOnDecember2(1)
+    const [archived] = await run(listArchivedSpools)
+    expect(archived?.empty).toBe(true)
+  })
+})
+
+describe("restoreSpool", () => {
+  it("brings an archived spool back to the stock", async () => {
+    await run(addSpool(petg))
+    await archiveOnDecember2(1)
+    await run(restoreSpool(1))
+    expect(await run(listArchivedSpools)).toEqual([])
+    expect((await run(listSpools)).map((spool) => spool.id)).toEqual([1])
   })
 })

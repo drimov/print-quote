@@ -4,7 +4,9 @@ import {
   checkSpool,
   checkWeighing,
   paletteColorName,
-  spoolName
+  spoolIdValidator,
+  spoolName,
+  updateSpoolValidator
 } from "@/services/spool.validator"
 
 const valid = {
@@ -178,5 +180,35 @@ describe("checkSpool, 32-bit limits", () => {
     expect(checkSpool({ ...valid, purchasePriceCents: 2147483647 }).ok).toBe(
       true
     )
+  })
+})
+
+// Validates with a Standard Schema validator: whether it accepts the input.
+function accepts(
+  validator: typeof spoolIdValidator | typeof updateSpoolValidator,
+  input: unknown
+) {
+  const result = validator["~standard"].validate(input)
+  if (result instanceof Promise) throw new Error("Unexpected async schema")
+  return !result.issues
+}
+
+describe("spool edit", () => {
+  it("accepts a spool id of the integer column only", () => {
+    expect(accepts(spoolIdValidator, { id: 1 })).toBe(true)
+    expect(accepts(spoolIdValidator, { id: 2147483647 })).toBe(true)
+    expect(accepts(spoolIdValidator, { id: 0 })).toBe(false)
+    expect(accepts(spoolIdValidator, { id: 1.5 })).toBe(false)
+    expect(accepts(spoolIdValidator, { id: 2147483648 })).toBe(false)
+  })
+
+  it("checks the edited spool with the spool form schema", () => {
+    expect(accepts(updateSpoolValidator, { id: 1, spool: valid })).toBe(true)
+    expect(
+      accepts(updateSpoolValidator, {
+        id: 1,
+        spool: { ...valid, purchasePriceCents: 0 }
+      })
+    ).toBe(false)
   })
 })

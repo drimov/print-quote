@@ -17,10 +17,18 @@ const spool = (
   alertThresholdGrams: 150
 })
 
-export const spoolsSeed: NewSpool[] = [
+// A seed spool may be archived.
+type SeedSpool = NewSpool & { archivedAt?: Date }
+
+export const spoolsSeed: SeedSpool[] = [
   spool("ASA", "Polymaker", "noir", "#1c1e20", 2650),
   spool("ABS", "Artillery", "turquoise", "#26a69a", 1890),
   spool("PETG", "Prusament", "noir galaxie", "#2b2b33", 2999),
   spool("PETG", "Prusament", "gris", "#8b8f93", 2999),
-  spool("PLA", "Sunlu", "blanc", "#f4f4f0", 1699)
+  spool("PLA", "Sunlu", "blanc", "#f4f4f0", 1699),
+  // The archived spool of the prototype.
+  {
+    ...spool("PLA", "Sunlu", "rouge", "#d32f2f", 1699),
+    archivedAt: new Date("2026-12-02T10:00:00Z")
+  }
 ]
