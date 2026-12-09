@@ -10,6 +10,7 @@ import {
   fakeWearPartRows,
   resetPrintersFake
 } from "@/data/printers.repository.fake"
+import { CurrencyProvider } from "@/routes/-components/currency"
 import { PrintersScreen } from "@/routes/printers/-components/printers-screen"
 import {
   addPrinter,
@@ -70,21 +71,24 @@ const edit = vi.fn((input: PrinterUpdate) => run(updatePrinter(input)))
 const archive = vi.fn((input: { id: number }) => run(archivePrinter(input)))
 const restore = vi.fn((input: { id: number }) => run(restorePrinter(input)))
 
-async function renderPrinters() {
+// The screen as the app shows it, under the currency of the settings.
+async function renderPrinters(currency = "EUR") {
   const printers = await run(listPrinters)
   const archived = await run(listArchivedPrinters)
   return renderScreen(
-    <PrintersScreen
-      printers={printers}
-      archived={archived}
-      addPrinter={save}
-      updatePrinter={edit}
-      archivePrinter={archive}
-      restorePrinter={restore}
-      addWearPart={addPart}
-      updateWearPart={updatePart}
-      deleteWearPart={removePart}
-    />
+    <CurrencyProvider currency={currency}>
+      <PrintersScreen
+        printers={printers}
+        archived={archived}
+        addPrinter={save}
+        updatePrinter={edit}
+        archivePrinter={archive}
+        restorePrinter={restore}
+        addWearPart={addPart}
+        updateWearPart={updatePart}
+        deleteWearPart={removePart}
+      />
+    </CurrencyProvider>
   )
 }
 
@@ -232,6 +236,20 @@ describe("PrintersScreen", () => {
     ).toEqual(["Buse à changer : 520 h sur 500 h, durée de vie dépassée."])
   })
 
+  it("shows the amounts in the currency of the settings", async () => {
+    await renderPrinters("CHF")
+
+    const voronCard = card("Voron 2.4 350")
+    expect(
+      (voronCard.getByLabelText("Prix d’achat") as HTMLInputElement).value
+    ).toBe("1 650,00 CHF")
+    expect(voronCard.getAllByRole("cell")[1]?.textContent).toBe("12,00 CHF")
+    expect(voronCard.getByText("0,28 CHF/h")).toBeTruthy()
+    expect(
+      voronCard.getByText(/: amortissement 0,19 CHF\/h \+ usure 0,09 CHF\/h$/)
+    ).toBeTruthy()
+  })
+
   it("invites to add a printer when there is none", async () => {
     resetPrintersFake()
     await renderPrinters()
@@ -366,6 +384,25 @@ describe("PrintersScreen", () => {
         (voronCard.getByLabelText("Prix d’achat") as HTMLInputElement).value
       ).toBe("2 050,00 €")
       expect(voronCard.getByText(/: amortissement 0,24 €\/h \+/)).toBeTruthy()
+    })
+
+    it("shows and reads the amounts in the currency of the settings", async () => {
+      await renderPrinters("CHF")
+      const form = await openEditForm()
+
+      expect(
+        (form.getByLabelText("Prix d’achat") as HTMLInputElement).value
+      ).toBe("1 650,00 CHF")
+      fill(form, { "Prix d’achat": "2 050,00 CHF" })
+      fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(edit).toHaveBeenCalledWith({
+          id: 1,
+          ...voron,
+          purchasePriceCents: 205000
+        })
+      )
     })
 
     it("refuses an empty model without saving", async () => {

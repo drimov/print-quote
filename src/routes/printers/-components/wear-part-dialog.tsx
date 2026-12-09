@@ -6,6 +6,7 @@ import {
   parseCents,
   parseMinutes
 } from "@/lib/format"
+import { useCurrency } from "@/routes/-components/currency"
 import {
   DialogNote,
   FormDialog,
@@ -46,12 +47,12 @@ const formFields: (FormFieldData & { name: Field })[] = [
 type Texts = Record<Field, string>
 type Errors = Partial<Record<Field, string>>
 
-function textsOf(part: WearPartView | null): Texts {
+function textsOf(part: WearPartView | null, currency: string): Texts {
   if (!part)
     return { name: "", priceCents: "", lifetimeMinutes: "", usedMinutes: "" }
   return {
     name: part.name,
-    priceCents: formatCents(part.priceCents),
+    priceCents: formatCents(part.priceCents, currency),
     lifetimeMinutes: formatMinutes(part.lifetimeMinutes),
     usedMinutes: formatMinutes(part.usedMinutes)
   }
@@ -59,7 +60,7 @@ function textsOf(part: WearPartView | null): Texts {
 
 // Reads the typed texts (hours done left empty: a new part, 0 h), then checks
 // them against the schema shared with the server.
-function readForm(texts: Texts) {
+function readForm(texts: Texts, currency: string) {
   const errors: Errors = {}
   const read = (name: Field, value: number | undefined, message: string) => {
     if (value === undefined) errors[name] = message
@@ -70,7 +71,7 @@ function readForm(texts: Texts) {
     name: texts.name.trim(),
     priceCents: read(
       "priceCents",
-      parseCents(texts.priceCents),
+      parseCents(texts.priceCents, currency),
       "Montant invalide, par exemple 25 €."
     ),
     lifetimeMinutes: read(
@@ -101,12 +102,13 @@ export function WearPartDialog({
   onOpenChange: (open: boolean) => void
   save: (fields: WearPartFields) => Promise<boolean>
 }) {
-  const [texts, setTexts] = useState(() => textsOf(part))
+  const currency = useCurrency()
+  const [texts, setTexts] = useState(() => textsOf(part, currency))
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
 
   async function submit() {
-    const result = readForm(texts)
+    const result = readForm(texts, currency)
     if (!result.ok) {
       setErrors(result.errors)
       return

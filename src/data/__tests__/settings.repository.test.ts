@@ -14,10 +14,13 @@ import * as Real from "@/data/settings.repository"
 import * as Fake from "@/data/settings.repository.fake"
 
 import {
+  currencyAndTimeZoneExample,
   electricityExample,
   failureRatesExample,
   fixedCostsExample,
   laborRatesExample,
+  quoteDefaultsExample,
+  quoteHeaderExample,
   wearFactorsExample
 } from "./settings-fixtures"
 
@@ -192,6 +195,109 @@ describe.each(implementations)(
           rentCents: 99900
         })
       }
+    })
+
+    it("has no quote settings before the first save", async () => {
+      expect(await run(repository.getQuoteSettings)).toBeUndefined()
+    })
+
+    it("saves each quote settings group and reads it back", async () => {
+      await run(repository.saveQuoteHeader(quoteHeaderExample))
+      await run(repository.saveQuoteDefaults(quoteDefaultsExample))
+      await run(repository.saveCurrencyAndTimeZone(currencyAndTimeZoneExample))
+      expect(await run(repository.getQuoteSettings)).toEqual({
+        ...quoteHeaderExample,
+        ...quoteDefaultsExample,
+        ...currencyAndTimeZoneExample
+      })
+    })
+
+    it("keeps an empty header field and empty legal notices as null", async () => {
+      await run(
+        repository.saveQuoteHeader({
+          ...quoteHeaderExample,
+          companyLogo: null
+        })
+      )
+      await run(
+        repository.saveQuoteDefaults({
+          ...quoteDefaultsExample,
+          legalNotice: null
+        })
+      )
+      const saved = await run(repository.getQuoteSettings)
+      expect(saved?.companyLogo).toBeNull()
+      expect(saved?.legalNotice).toBeNull()
+    })
+
+    it("saves a quote settings group without touching the columns of the other groups", async () => {
+      await run(repository.saveFixedCosts(fixedCostsExample))
+      await run(repository.saveLaborRates(laborRatesExample))
+      await run(repository.saveElectricity(electricityExample))
+      await run(repository.saveFailureRates(failureRatesExample))
+      await run(repository.saveWearFactors(wearFactorsExample))
+      await run(repository.savePrintTimeRounding({ roundPrintTimeUp: true }))
+      await run(repository.saveQuoteHeader(quoteHeaderExample))
+      await run(repository.saveQuoteDefaults(quoteDefaultsExample))
+      await run(repository.saveCurrencyAndTimeZone(currencyAndTimeZoneExample))
+
+      const fixedCosts = await run(repository.getFixedCosts)
+      const productionCosts = await run(repository.getProductionCosts)
+      let expected = await run(repository.getQuoteSettings)
+
+      // Each quote settings group in turn: only its own columns change.
+      const changes = [
+        {
+          save: repository.saveQuoteHeader({
+            ...quoteHeaderExample,
+            companyName: "Autre atelier"
+          }),
+          changed: { companyName: "Autre atelier" }
+        },
+        {
+          save: repository.saveQuoteDefaults({
+            ...quoteDefaultsExample,
+            validityDays: 45
+          }),
+          changed: { validityDays: 45 }
+        },
+        {
+          save: repository.saveCurrencyAndTimeZone({
+            currency: "USD",
+            timeZone: "America/Montreal"
+          }),
+          changed: { currency: "USD", timeZone: "America/Montreal" }
+        }
+      ]
+      for (const { save, changed } of changes) {
+        await run(save)
+        expected = { ...expected, ...changed } as typeof expected
+        expect(await run(repository.getQuoteSettings)).toEqual(expected)
+        expect(await run(repository.getFixedCosts)).toEqual(fixedCosts)
+        expect(await run(repository.getProductionCosts)).toEqual(
+          productionCosts
+        )
+      }
+
+      // And the other groups leave the quote settings as they are.
+      await run(
+        repository.saveFixedCosts({ ...fixedCostsExample, rentCents: 1 })
+      )
+      await run(
+        repository.saveLaborRates({
+          ...laborRatesExample,
+          laborRateDesignCents: 1
+        })
+      )
+      expect(await run(repository.getQuoteSettings)).toEqual(expected)
+    })
+
+    it("has no fixed costs nor production costs when only quote settings were saved", async () => {
+      await run(repository.saveCurrencyAndTimeZone(currencyAndTimeZoneExample))
+      expect(await run(repository.getFixedCosts)).toBeUndefined()
+      expect(
+        (await run(repository.getProductionCosts))?.laborRateDesignCents
+      ).toBeNull()
     })
   }
 )

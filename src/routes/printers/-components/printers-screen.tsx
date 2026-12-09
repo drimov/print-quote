@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { useCurrency } from "@/routes/-components/currency"
 import { FormDialog } from "@/routes/-components/form-dialog"
 import {
   EmptyPanel,
@@ -59,12 +60,15 @@ export function PrintersScreen({
   deleteWearPart: (input: { id: number }) => Promise<void>
 }) {
   const router = useRouter()
+  const currency = useCurrency()
   const [formOpen, setFormOpen] = useState(false)
   // The printer being edited; null for a new printer.
   const [editing, setEditing] = useState<PrinterView | null>(null)
   const [texts, setTexts] = useState(emptyPrinterTexts)
   const [errors, setErrors] = useState<PrinterErrors>({})
-  const [usualParts, setUsualParts] = useState(initialUsualParts)
+  const [usualParts, setUsualParts] = useState(() =>
+    initialUsualParts(currency)
+  )
   const [saving, setSaving] = useState(false)
   const [partDialog, setPartDialog] = useState<PartDialog | null>(null)
   // Remounts the wear part form each time it opens, with its own values.
@@ -86,16 +90,16 @@ export function PrintersScreen({
 
   function openForm(printer: PrinterView | null) {
     setEditing(printer)
-    setTexts(printer ? printerTexts(printer) : emptyPrinterTexts)
+    setTexts(printer ? printerTexts(printer, currency) : emptyPrinterTexts)
     setErrors({})
-    setUsualParts(initialUsualParts())
+    setUsualParts(initialUsualParts(currency))
     setFormOpen(true)
   }
 
   // Saves the edited printer, or the new one with its usual wear parts.
   async function save() {
-    const result = readPrinterForm(texts)
-    const parts = editing ? null : readUsualParts(usualParts)
+    const result = readPrinterForm(texts, currency)
+    const parts = editing ? null : readUsualParts(usualParts, currency)
     setErrors(result.ok ? {} : result.errors)
     if (parts && !parts.ok) setUsualParts(parts.rows)
     if (!result.ok || (parts && !parts.ok)) return

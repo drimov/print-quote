@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { useCurrency } from "@/routes/-components/currency"
 import { PrintersScreen } from "@/routes/printers/-components/printers-screen"
 import {
   addPrinterFn,
@@ -44,8 +45,11 @@ const deleteWearPart = (input: { id: number }) =>
 
 function Printers() {
   const { printers, archived } = Route.useLoaderData()
+  const currency = useCurrency()
   return (
     <PrintersScreen
+      // Its texts hold amounts written once, at mount: a new currency remounts it.
+      key={currency}
       printers={printers}
       archived={archived}
       addPrinter={addPrinter}

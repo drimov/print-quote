@@ -2,7 +2,7 @@ import { Effect } from "effect"
 
 import type * as Real from "@/data/settings.repository"
 
-type Row = Partial<Real.FixedCosts & Real.ProductionCosts>
+type Row = Partial<Real.FixedCosts & Real.ProductionCosts & Real.QuoteSettings>
 
 // In-memory settings row, for the tests only. A column never saved is absent.
 let row: Row | undefined
@@ -73,3 +73,26 @@ export const saveElectricity: typeof Real.saveElectricity = save
 export const saveFailureRates: typeof Real.saveFailureRates = save
 export const saveWearFactors: typeof Real.saveWearFactors = save
 export const savePrintTimeRounding: typeof Real.savePrintTimeRounding = save
+
+export const getQuoteSettings: typeof Real.getQuoteSettings = Effect.sync(
+  () =>
+    row && {
+      companyName: row.companyName ?? null,
+      companyAddress: row.companyAddress ?? null,
+      companySiret: row.companySiret ?? null,
+      senderEmail: row.senderEmail ?? null,
+      companyPhone: row.companyPhone ?? null,
+      companyLogo: row.companyLogo ?? null,
+      minimumPriceCents: row.minimumPriceCents ?? null,
+      depositPercent: row.depositPercent ?? null,
+      validityDays: row.validityDays ?? null,
+      leadTimeBusinessDays: row.leadTimeBusinessDays ?? null,
+      legalNotice: row.legalNotice ?? null,
+      currency: row.currency ?? null,
+      timeZone: row.timeZone ?? null
+    }
+)
+
+export const saveQuoteHeader: typeof Real.saveQuoteHeader = save
+export const saveQuoteDefaults: typeof Real.saveQuoteDefaults = save
+export const saveCurrencyAndTimeZone: typeof Real.saveCurrencyAndTimeZone = save

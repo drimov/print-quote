@@ -66,13 +66,16 @@ export const emptyPrinterTexts = Object.fromEntries(
   formFields.map((field) => [field.name, ""])
 ) as PrinterTexts
 
-// The texts of a saved printer, to edit it.
-export function printerTexts(printer: PrinterInput): PrinterTexts {
+// The texts of a saved printer, to edit it, its amounts in this currency.
+export function printerTexts(
+  printer: PrinterInput,
+  currency: string
+): PrinterTexts {
   return {
     model: printer.model,
-    purchasePriceCents: formatCents(printer.purchasePriceCents),
-    upgradesCents: formatCents(printer.upgradesCents),
-    resaleValueCents: formatCents(printer.resaleValueCents),
+    purchasePriceCents: formatCents(printer.purchasePriceCents, currency),
+    upgradesCents: formatCents(printer.upgradesCents, currency),
+    resaleValueCents: formatCents(printer.resaleValueCents, currency),
     lifetimeMinutes: formatMinutes(printer.lifetimeMinutes),
     powerWatts: formatWholeNumber(printer.powerWatts, "W"),
     preheatMinutes: formatWholeNumber(printer.preheatMinutes, "min")
@@ -83,8 +86,8 @@ const optional = (text: string) => (text.trim() === "" ? "0" : text)
 
 // Reads the typed texts: a text that is not an amount, a duration or a number
 // is refused here; the values are then checked against the schema shared with
-// the server.
-export function readPrinterForm(texts: PrinterTexts) {
+// the server. Amounts are read in this currency.
+export function readPrinterForm(texts: PrinterTexts, currency: string) {
   const errors: PrinterErrors = {}
   const read = (
     name: Field,
@@ -99,17 +102,17 @@ export function readPrinterForm(texts: PrinterTexts) {
     model: texts.model.trim(),
     purchasePriceCents: read(
       "purchasePriceCents",
-      parseCents(texts.purchasePriceCents),
+      parseCents(texts.purchasePriceCents, currency),
       amount
     ),
     upgradesCents: read(
       "upgradesCents",
-      parseCents(optional(texts.upgradesCents)),
+      parseCents(optional(texts.upgradesCents), currency),
       amount
     ),
     resaleValueCents: read(
       "resaleValueCents",
-      parseCents(optional(texts.resaleValueCents)),
+      parseCents(optional(texts.resaleValueCents), currency),
       amount
     ),
     lifetimeMinutes: read(

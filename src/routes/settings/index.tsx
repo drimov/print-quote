@@ -1,29 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import type { SaveProductionCosts } from "@/routes/settings/-components/production-costs-panels"
+import type { SaveQuoteSettings } from "@/routes/settings/-components/quote-settings-panels"
 import { SettingsScreen } from "@/routes/settings/-components/settings-screen"
-import { settingsFixture } from "@/routes/settings/-components/settings.fixtures"
 import {
   getFixedCostsFn,
   getProductionCostsFn,
+  getQuoteSettingsFn,
+  saveCurrencyAndTimeZoneFn,
   saveElectricityFn,
   saveFailureRatesFn,
   saveFixedCostsFn,
   saveLaborRatesFn,
   savePrintTimeRoundingFn,
+  saveQuoteDefaultsFn,
+  saveQuoteHeaderFn,
   saveWearFactorsFn
 } from "@/services/settings.functions"
 import type { FixedCostsInput } from "@/services/settings.service"
 
-// The fixed costs and the production costs come from the database; the other
-// groups keep their fixtures until their own story.
 export const Route = createFileRoute("/settings/")({
   loader: async () => {
-    const [fixedCosts, productionCosts] = await Promise.all([
+    const [fixedCosts, productionCosts, quoteSettings] = await Promise.all([
       getFixedCostsFn(),
-      getProductionCostsFn()
+      getProductionCostsFn(),
+      getQuoteSettingsFn()
     ])
-    return { ...settingsFixture, fixedCosts, productionCosts }
+    return { fixedCosts, productionCosts, quoteSettings }
   },
   component: Settings
 })
@@ -39,6 +42,12 @@ const saveProductionCosts: SaveProductionCosts = {
   printTimeRounding: (data) => savePrintTimeRoundingFn({ data })
 }
 
+const saveQuoteSettings: SaveQuoteSettings = {
+  header: (data) => saveQuoteHeaderFn({ data }),
+  defaults: (data) => saveQuoteDefaultsFn({ data }),
+  currencyAndTimeZone: (data) => saveCurrencyAndTimeZoneFn({ data })
+}
+
 function Settings() {
   const data = Route.useLoaderData()
   return (
@@ -46,6 +55,7 @@ function Settings() {
       {...data}
       saveFixedCosts={saveFixedCosts}
       saveProductionCosts={saveProductionCosts}
+      saveQuoteSettings={saveQuoteSettings}
     />
   )
 }

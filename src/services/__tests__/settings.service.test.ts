@@ -2,22 +2,32 @@ import { Option } from "effect"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import {
+  currencyAndTimeZoneExample,
   electricityExample,
   failureRatesExample,
   laborRatesExample,
+  quoteDefaultsExample,
+  quoteHeaderExample,
   wearFactorsExample
 } from "@/data/__tests__/settings-fixtures"
 import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
+  currencyOptions,
   fixedCostPerHourCents,
+  getCurrency,
   getFixedCosts,
   getProductionCosts,
+  getQuoteSettings,
+  saveCurrencyAndTimeZone,
   saveElectricity,
   saveFailureRates,
   saveFixedCosts,
   saveLaborRates,
   savePrintTimeRounding,
-  saveWearFactors
+  saveQuoteDefaults,
+  saveQuoteHeader,
+  saveWearFactors,
+  timeZoneOptions
 } from "@/services/settings.service"
 
 vi.mock(
@@ -118,6 +128,78 @@ describe("production costs", () => {
       failureRates: failureRatesExample,
       wearFactors: wearFactorsExample,
       roundPrintTimeUp: true
+    })
+  })
+})
+
+describe("quote settings", () => {
+  it("has an empty header and defaults, a 30-day validity, the euro and Europe/Paris before any save", async () => {
+    const quoteSettings = await run(getQuoteSettings)
+    expect(quoteSettings.header).toEqual({
+      companyName: null,
+      companyAddress: null,
+      companySiret: null,
+      senderEmail: null,
+      companyPhone: null,
+      companyLogo: null
+    })
+    expect(quoteSettings.defaults).toEqual({
+      minimumPriceCents: null,
+      depositPercent: null,
+      validityDays: 30,
+      leadTimeBusinessDays: null,
+      legalNotice: null
+    })
+    expect(quoteSettings.currencyAndTimeZone).toEqual({
+      currency: "EUR",
+      timeZone: "Europe/Paris"
+    })
+  })
+
+  it("offers the full lists of currencies and time zones", async () => {
+    const { currencies, timeZones } = await run(getQuoteSettings)
+    expect(currencies).toEqual(currencyOptions())
+    expect(timeZones).toEqual(timeZoneOptions())
+  })
+
+  it("returns every saved group", async () => {
+    await run(saveQuoteHeader(quoteHeaderExample))
+    await run(saveQuoteDefaults(quoteDefaultsExample))
+    await run(saveCurrencyAndTimeZone(currencyAndTimeZoneExample))
+    const quoteSettings = await run(getQuoteSettings)
+    expect(quoteSettings.header).toEqual(quoteHeaderExample)
+    expect(quoteSettings.defaults).toEqual(quoteDefaultsExample)
+    expect(quoteSettings.currencyAndTimeZone).toEqual(
+      currencyAndTimeZoneExample
+    )
+  })
+})
+
+describe("currency", () => {
+  it("is the euro until another currency is saved", async () => {
+    expect(await run(getCurrency)).toBe("EUR")
+    await run(saveCurrencyAndTimeZone(currencyAndTimeZoneExample))
+    expect(await run(getCurrency)).toBe("CHF")
+  })
+
+  it("lists every supported currency by its French name and symbol, sorted", () => {
+    const options = currencyOptions()
+    expect(options).toHaveLength(Intl.supportedValuesOf("currency").length)
+    expect(options).toContainEqual({ value: "EUR", label: "Euro (€)" })
+    expect(options).toContainEqual({
+      value: "CHF",
+      label: "Franc suisse (CHF)"
+    })
+    const labels = options.map((option) => option.label)
+    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, "fr")))
+  })
+
+  it("lists every supported time zone by its identifier", () => {
+    const options = timeZoneOptions()
+    expect(options).toHaveLength(Intl.supportedValuesOf("timeZone").length)
+    expect(options).toContainEqual({
+      value: "Europe/Paris",
+      label: "Europe/Paris"
     })
   })
 })
