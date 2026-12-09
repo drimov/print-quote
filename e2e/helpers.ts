@@ -1,4 +1,6 @@
-import type { Page } from "@playwright/test"
+import { readFileSync } from "node:fs"
+
+import { expect, type Page } from "@playwright/test"
 
 // Opens a page and waits until React has hydrated it: before that, a click or
 // a typed value is lost.
@@ -16,3 +18,63 @@ export const archives = (page: Page) =>
   page.locator("section").filter({
     has: page.getByRole("heading", { name: "Archives" })
   })
+
+// Creates a draft quote through the screens, with a printer, a spool, a part
+// and a new client of this run (names ending with `tag`), for this subject;
+// gives back its number and the client's name.
+export async function createQuote(page: Page, tag: string, subject: string) {
+  const printerModel = `Core One ${tag}`
+  const brand = `Atelier${tag}`
+  const partName = `piece-${tag}`
+  const company = `Client ${tag}`
+  const gcode = readFileSync(
+    "src/services/__tests__/fixtures/sample.gcode",
+    "utf8"
+  )
+    .replace("; filament_vendor = Prusament", `; filament_vendor = ${brand}`)
+    .replace(
+      "; printer_model = Voron 2.4 350",
+      `; printer_model = ${printerModel}`
+    )
+    .replaceAll("phone-stand.stl", `${partName}.stl`)
+
+  await openPage(page, "/printers")
+  await page.getByRole("button", { name: "Ajouter une imprimante" }).click()
+  const printerForm = page.getByRole("dialog")
+  await printerForm.getByLabel("Modèle").fill(printerModel)
+  await printerForm.getByLabel("Prix d’achat", { exact: true }).fill("1 600")
+  await printerForm.getByLabel("Durée de vie", { exact: true }).fill("8 000 h")
+  await printerForm.getByLabel("Puissance moyenne").fill("200 W")
+  await printerForm.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(page.getByText("Imprimante ajoutée.").last()).toBeVisible()
+
+  await openPage(page, "/quotes/new")
+  await page.getByLabel("Fichier G-code").setInputFiles({
+    name: `${partName}.gcode`,
+    mimeType: "text/plain",
+    buffer: Buffer.from(gcode)
+  })
+  await page.getByRole("button", { name: "Créer la bobine" }).click()
+  const spoolForm = page.getByRole("dialog")
+  await spoolForm.getByLabel("Nom de la couleur").fill("orange")
+  await spoolForm.getByLabel("Prix d’achat", { exact: true }).fill("25")
+  await spoolForm.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(page.getByText("Bobine ajoutée.").last()).toBeVisible()
+  await expect(summaryRow(page, "Imprimante")).toContainText(printerModel)
+
+  await page.getByRole("combobox", { name: "Client" }).click()
+  await page.getByRole("option", { name: "Nouveau client…" }).click()
+  const clientForm = page.getByRole("dialog", { name: "Nouveau client" })
+  await clientForm.getByLabel("Société").fill(company)
+  await clientForm.getByLabel("Email").fill("contact@example.fr")
+  await clientForm.getByRole("button", { name: "Enregistrer" }).click()
+  await expect(clientForm).toBeHidden()
+
+  await page.getByLabel("Objet").fill(subject)
+  await page.getByLabel("Marge réelle").fill("50 %")
+  await page.getByLabel("Quantité").fill("2")
+  await page.getByRole("button", { name: "Calculer le devis" }).click()
+  await expect(page).toHaveURL(/\/quotes\/D-\d{8}-\d{2}$/)
+  const quoteNumber = new URL(page.url()).pathname.split("/").pop() ?? ""
+  return { quoteNumber, company }
+}
