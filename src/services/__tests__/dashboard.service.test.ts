@@ -225,30 +225,22 @@ describe("getDashboard", () => {
     expect(months[0]).toEqual({
       month: "2026-01",
       revenueCents: 4000,
-      netProfitCents: 2000,
-      revenueShare: 100,
-      netProfitShare: 50
+      netProfitCents: 2000
     })
     expect(months[1]).toEqual({
       month: "2026-02",
       revenueCents: 0,
-      netProfitCents: 0,
-      revenueShare: 0,
-      netProfitShare: 0
+      netProfitCents: 0
     })
     expect(months[2]).toEqual({
       month: "2026-03",
       revenueCents: 0,
-      netProfitCents: -1000,
-      revenueShare: 0,
-      netProfitShare: 0
+      netProfitCents: -1000
     })
     expect(months[11]).toEqual({
       month: "2026-12",
       revenueCents: 2000,
-      netProfitCents: 1000,
-      revenueShare: 50,
-      netProfitShare: 25
+      netProfitCents: 1000
     })
   })
 
