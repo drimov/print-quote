@@ -284,6 +284,23 @@ describe("getDashboard, the quotes to follow", () => {
     ])
   })
 
+  it("shows the first 5 quotes to follow, and counts them all", async () => {
+    for (const day of ["01", "02", "03", "04", "05", "06", "07"])
+      await draftQuote(garage, `2026-12-${day}`)
+
+    const { dashboard } = await dashboardAt(now)
+    expect(dashboard?.quotesToFollow.map((quote) => quote.quoteNumber)).toEqual(
+      [
+        "D-20261201-01",
+        "D-20261202-01",
+        "D-20261203-01",
+        "D-20261204-01",
+        "D-20261205-01"
+      ]
+    )
+    expect(dashboard?.quotesToFollowCount).toBe(7)
+  })
+
   it("cancels a sent quote past its end of validity before reading: it is never followed", async () => {
     // Valid until 1 December.
     const expired = await sentQuote(

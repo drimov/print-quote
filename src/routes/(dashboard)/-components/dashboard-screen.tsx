@@ -137,8 +137,14 @@ function Overview({
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <QuotesToFollow quotes={dashboard.quotesToFollow} money={money} />
+      {/* Each panel keeps its own height: the workshop never stretches to
+          the list of quotes. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <QuotesToFollow
+          quotes={dashboard.quotesToFollow}
+          count={dashboard.quotesToFollowCount}
+          money={money}
+        />
         <WorkshopPanel workshop={dashboard.workshop} money={money} />
       </div>
     </>
@@ -367,9 +373,11 @@ function followNote(quote: QuoteToFollow) {
 
 function QuotesToFollow({
   quotes,
+  count,
   money
 }: {
   quotes: QuoteToFollow[]
+  count: number
   money: (cents: number) => string
 }) {
   return (
@@ -407,6 +415,14 @@ function QuotesToFollow({
           </Link>
         )
       })}
+      {count > quotes.length && (
+        <Link
+          to="/quotes"
+          className="border-t border-border p-3.5 text-sm font-semibold underline hover:bg-muted/50"
+        >
+          Voir les {count} devis à suivre
+        </Link>
+      )}
     </div>
   )
 }

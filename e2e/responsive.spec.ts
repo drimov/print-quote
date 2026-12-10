@@ -39,6 +39,9 @@ for (const route of routes) {
 // On a desktop, the chart keeps the height of its panel, and a card of a list
 // keeps the width of its column, even alone in the list.
 test.describe("desktop layout", () => {
+  // One worker for the whole group: its quote is created once.
+  test.describe.configure({ mode: "serial" })
+
   test.beforeAll(async ({ browser }) => {
     const page = await browser.newPage()
     // A quote, with its printer and spool: the dashboard and both lists show.

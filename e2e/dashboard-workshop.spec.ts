@@ -18,13 +18,8 @@ const tag = Date.now() * 10 + 2
 const printerModel = `Core One ${tag}`
 let quoteNumber = ""
 
-// The line of this run's quote among the quotes to follow.
-const followed = (page: Page) =>
-  page
-    .getByRole("heading", { name: "Devis à suivre" })
-    .locator("..")
-    .getByRole("link")
-    .filter({ hasText: quoteNumber })
+const followedPanel = (page: Page) =>
+  page.getByRole("heading", { name: "Devis à suivre" }).locator("..")
 
 const workshopPanel = (page: Page) =>
   page.getByRole("heading", { name: "Atelier ce mois-ci" }).locator("..")
@@ -53,22 +48,30 @@ async function workshop(page: Page) {
   }
 }
 
-test("a draft to send, then sent and waiting for an answer, is among the quotes to follow", async ({
+test("the quotes to follow show the first 5, with a link to all of them", async ({
   page
 }) => {
+  // Six quotes to create: three times the usual time.
+  test.slow()
   await saveE2eSender(page)
   quoteNumber = await createDraftQuote(page, tag)
+  // Six drafts at least, whatever the other specs created.
+  for (const rank of [1, 2, 3, 4, 5])
+    await createDraftQuote(page, Number(`${tag}${rank}`))
 
   await openPage(page, "/")
-  await expect(followed(page)).toContainText("Brouillon à terminer et envoyer")
-  await expect(followed(page)).toContainText("Brouillon")
+  const panel = followedPanel(page)
+  await expect(
+    panel.getByRole("link", { name: /^D-\d{8}-\d{2}/u })
+  ).toHaveCount(5)
+  const more = panel.getByRole("link", {
+    name: /^Voir les \d+ devis à suivre$/u
+  })
+  const count = Number(/\d+/u.exec((await more.textContent()) ?? "")?.[0])
+  expect(count).toBeGreaterThanOrEqual(6)
 
-  await sendDraftQuote(page, quoteNumber)
-  await openPage(page, "/")
-  await expect(followed(page)).toContainText(/Envoyé le \d{1,2} \S+/u)
-
-  await followed(page).click()
-  await expect(page).toHaveURL(new RegExp(`/quotes/${quoteNumber}$`))
+  await more.click()
+  await expect(page).toHaveURL(/\/quotes$/u)
 })
 
 test("a failed print counts in the workshop of the month, brings its spool under its threshold and moves its printer's wear part past its lifetime", async ({
@@ -78,7 +81,9 @@ test("a failed print counts in the workshop of the month, brings its spool under
   await openPage(page, "/printers")
   await page
     .locator("article")
-    .filter({ has: page.getByRole("heading", { name: printerModel }) })
+    .filter({
+      has: page.getByRole("heading", { name: printerModel, exact: true })
+    })
     .getByRole("button", { name: "Ajouter une pièce d’usure" })
     .click()
   const form = page.getByRole("dialog")
@@ -95,8 +100,7 @@ test("a failed print counts in the workshop of the month, brings its spool under
       name: `${printerModel} : Buse e2e à changer dans environ 1 h`
     })
   ).toBeVisible()
-  await expect(followed(page)).toHaveCount(1)
-
+  await sendDraftQuote(page, quoteNumber)
   await openPage(page, `/quotes/${quoteNumber}`)
   await page
     .getByRole("complementary")
@@ -119,6 +123,4 @@ test("a failed print counts in the workshop of the month, brings its spool under
       name: `${printerModel} : Buse e2e à changer, durée de vie dépassée`
     })
   ).toBeVisible()
-  // Accepted, it is no longer to follow.
-  await expect(followed(page)).toHaveCount(0)
 })
