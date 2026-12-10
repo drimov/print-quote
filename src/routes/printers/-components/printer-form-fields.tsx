@@ -6,14 +6,14 @@ import {
   parseMinutes,
   parseWholeNumber
 } from "@/lib/format"
-import { FormField, type FormFieldData } from "@/routes/-components/form-dialog"
+import type { FormFieldData } from "@/routes/-components/form-dialog"
 import type { PrinterInput } from "@/services/printers.service"
 import { checkPrinter } from "@/services/printers.validator"
 
 type Field = keyof PrinterInput
 
 // The four fields of the prototype, then the optional ones (0 when left empty).
-const formFields: (FormFieldData & { name: Field })[] = [
+export const printerFormFields: (FormFieldData & { name: Field })[] = [
   {
     id: "f-prname",
     name: "model",
@@ -63,7 +63,7 @@ export type PrinterTexts = Record<Field, string>
 export type PrinterErrors = Partial<Record<Field, string>>
 
 export const emptyPrinterTexts = Object.fromEntries(
-  formFields.map((field) => [field.name, ""])
+  printerFormFields.map((field) => [field.name, ""])
 ) as PrinterTexts
 
 // The texts of a saved printer, to edit it, its amounts in this currency.
@@ -133,25 +133,4 @@ export function readPrinterForm(texts: PrinterTexts, currency: string) {
   }
   if (Object.keys(errors).length > 0) return { ok: false as const, errors }
   return checkPrinter(values)
-}
-
-// The fields of the printer form, shared by the new printer and edit dialogs.
-export function PrinterFormFields({
-  texts,
-  errors,
-  onChange
-}: {
-  texts: PrinterTexts
-  errors: PrinterErrors
-  onChange: (texts: PrinterTexts) => void
-}) {
-  return formFields.map((field) => (
-    <FormField
-      key={field.id}
-      field={field}
-      text={texts[field.name]}
-      onChange={(text) => onChange({ ...texts, [field.name]: text })}
-      error={errors[field.name]}
-    />
-  ))
 }

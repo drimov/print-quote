@@ -30,6 +30,12 @@ import {
 import { labels } from "@/lib/labels"
 import { marginMessage, quantityMessage, unexpectedError } from "@/lib/messages"
 import { cn } from "@/lib/utils"
+import {
+  checkedOnSubmit,
+  messageOf,
+  saveForm,
+  useAppForm
+} from "@/routes/-components/app-form"
 import { ClientFormDialog } from "@/routes/-components/client-form-dialog"
 import {
   useGcodeImport,
@@ -720,6 +726,20 @@ type Texts = {
 type Errors = Partial<
   Record<keyof NewQuoteFields | keyof NewProductQuoteFields, string>
 >
+// The form of a piece: its typed texts and its client.
+type Values = Texts & { clientId: number | null }
+// Every field that can be refused, for its message.
+const errorNames = [
+  "clientId",
+  "subject",
+  "name",
+  "realMarginPercent",
+  "quantity",
+  "productId",
+  "slicedFileId",
+  "spoolId",
+  "printerId"
+] as const satisfies (keyof Errors)[]
 
 // Reads the typed texts: a quantity or a margin that is not a whole number is
 // refused here; the piece is then checked against the schema shared with the
@@ -844,18 +864,9 @@ function QuoteForm({
   onQuantity: (quantity: number) => void
 }) {
   const router = useRouter()
-  const [clientId, setClientId] = useState<number | null>(null)
   const [clientFormOpen, setClientFormOpen] = useState(false)
   // A new key at each opening starts the client form empty.
   const [clientFormKey, setClientFormKey] = useState(0)
-  const [texts, setTexts] = useState<Texts>({
-    subject: partName,
-    name: partName,
-    realMarginPercent: "",
-    quantity: "1"
-  })
-  const [errors, setErrors] = useState<Errors>({})
-  const [saving, setSaving] = useState(false)
   const clientItems = [
     ...clients.map((client) => ({
       value: String(client.id),
@@ -875,11 +886,8 @@ function QuoteForm({
   function chooseProduct(id: number) {
     if (!product) return
     const previous = productName(product.productId)
-    const next = productName(id)
-    setTexts((current) => ({
-      ...current,
-      subject: current.subject === previous ? next : current.subject
-    }))
+    if (form.getFieldValue("subject") === previous)
+      form.setFieldValue("subject", productName(id))
     product.onChoose(id)
   }
 
@@ -898,7 +906,7 @@ function QuoteForm({
     })
 
   // The sending of the checked piece; or the message of each refused field.
-  function prepare(): (() => Sent) | Errors {
+  function prepare({ clientId, ...texts }: Values): (() => Sent) | Errors {
     if (product) {
       const { input, errors } = readProductForm(texts, {
         clientId,
@@ -945,33 +953,45 @@ function QuoteForm({
     return { ...(result.ok ? {} : result.errors), ...errors }
   }
 
-  async function submit() {
-    const send = prepare()
-    if (typeof send !== "function") {
-      setErrors(send)
-      return
-    }
-    setErrors({})
-    setSaving(true)
-    try {
-      const sent = await send()
-      if (!sent.ok) {
-        toast.error(labels.errors[sent.error])
-        return
-      }
-      const { number, line, done } = sent.value
-      toast.success(done)
-      await router.navigate({
-        to: "/quotes/$number",
-        params: { number },
-        search: line === undefined ? {} : { line }
-      })
-    } catch {
-      toast.error(unexpectedError)
-    } finally {
-      setSaving(false)
-    }
+  // The prepared sending, or the message of each refused field.
+  const checked = (values: Values) => {
+    const send = prepare(values)
+    return typeof send === "function"
+      ? { ok: true as const, value: send }
+      : { ok: false as const, errors: send }
   }
+
+  const defaultValues: Values = {
+    clientId: null,
+    subject: partName,
+    name: partName,
+    realMarginPercent: "",
+    quantity: "1"
+  }
+  const form = useAppForm({
+    defaultValues,
+    ...checkedOnSubmit(checked),
+    onSubmit: async ({ value }) => {
+      const send = prepare(value)
+      if (typeof send !== "function") return
+      try {
+        const sent = await send()
+        if (!sent.ok) {
+          toast.error(labels.errors[sent.error])
+          return
+        }
+        const { number, line, done } = sent.value
+        toast.success(done)
+        await router.navigate({
+          to: "/quotes/$number",
+          params: { number },
+          search: line === undefined ? {} : { line }
+        })
+      } catch {
+        toast.error(unexpectedError)
+      }
+    }
+  })
 
   // A valid quantity checks the spool's stock again; another one waits for
   // the next.
@@ -981,180 +1001,202 @@ function QuoteForm({
       onQuantity(quantity)
   }
 
-  const textField = (
-    id: string,
-    name: keyof Texts,
-    label: string,
-    className: string,
-    options: {
-      maxLength?: number
-      placeholder?: string
-      numeric?: boolean
-    } = {}
-  ) => (
-    <div className={className}>
-      <Label htmlFor={id} className={fieldLabel}>
-        {label}
-      </Label>
-      <Input
-        id={id}
-        value={texts[name]}
-        maxLength={options.maxLength}
-        placeholder={options.placeholder}
-        className={options.numeric ? "tabular-nums" : undefined}
-        aria-invalid={errors[name] ? true : undefined}
-        aria-describedby={errors[name] ? `${id}-error` : undefined}
-        onChange={(event) => {
-          setTexts({ ...texts, [name]: event.target.value })
-          if (name === "quantity") typedQuantity(event.target.value)
-        }}
-      />
-      <FieldError
-        id={`${id}-error`}
-        error={errors[name]}
-        className="col-span-full"
-      />
-    </div>
-  )
-  // The choices made in the sliced file's summary.
-  // The spool and printer wait for the product to be chosen.
-  const choiceErrors = errors.productId
-    ? []
-    : [errors.spoolId, errors.printerId, errors.slicedFileId]
+  // The panel, with the values, the messages and the saving of the form.
+  const panelOf = (values: Values, fieldMeta: object, saving: boolean) => {
+    const errors = Object.fromEntries(
+      errorNames.map((name) => [name, messageOf(fieldMeta, name)])
+    ) as Errors
+    const textField = (
+      id: string,
+      name: keyof Texts,
+      label: string,
+      className: string,
+      options: {
+        maxLength?: number
+        placeholder?: string
+        numeric?: boolean
+      } = {}
+    ) => (
+      <div className={className}>
+        <Label htmlFor={id} className={fieldLabel}>
+          {label}
+        </Label>
+        <Input
+          id={id}
+          value={values[name]}
+          maxLength={options.maxLength}
+          placeholder={options.placeholder}
+          className={options.numeric ? "tabular-nums" : undefined}
+          aria-invalid={errors[name] ? true : undefined}
+          aria-describedby={errors[name] ? `${id}-error` : undefined}
+          onChange={(event) => {
+            form.setFieldValue(name, event.target.value)
+            if (name === "quantity") typedQuantity(event.target.value)
+          }}
+        />
+        <FieldError
+          id={`${id}-error`}
+          error={errors[name]}
+          className="col-span-full"
+        />
+      </div>
+    )
+    // The choices made in the sliced file's summary.
+    // The spool and printer wait for the product to be chosen.
+    const choiceErrors = errors.productId
+      ? []
+      : [errors.spoolId, errors.printerId, errors.slicedFileId]
 
-  return (
-    <div className={cn(panel, "flex min-w-0 flex-col gap-2.5 p-4")}>
-      {addTo ? null : (
-        <>
-          <div className={clientField}>
-            <Label htmlFor="n-client" className={fieldLabel}>
-              Client
+    return (
+      <div className={cn(panel, "flex min-w-0 flex-col gap-2.5 p-4")}>
+        {addTo ? null : (
+          <>
+            <div className={clientField}>
+              <Label htmlFor="n-client" className={fieldLabel}>
+                Client
+              </Label>
+              <Select
+                items={clientItems}
+                value={
+                  values.clientId === null ? null : String(values.clientId)
+                }
+                onValueChange={(value) => {
+                  if (value === newClient) {
+                    setClientFormKey((key) => key + 1)
+                    setClientFormOpen(true)
+                  } else form.setFieldValue("clientId", Number(value))
+                }}
+              >
+                <SelectTrigger
+                  id="n-client"
+                  className="w-full min-w-0"
+                  aria-invalid={errors.clientId ? true : undefined}
+                >
+                  <SelectValue placeholder="Choisir" />
+                </SelectTrigger>
+                <SelectContent>
+                  {clientItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldError
+                id="n-client-error"
+                error={errors.clientId}
+                className="col-start-2"
+              />
+            </div>
+          </>
+        )}
+        {/* The product first: the subject takes its name. */}
+        {product && (
+          <div className={stackedField}>
+            <Label htmlFor="n-prod" className={fieldLabel}>
+              Produit
             </Label>
             <Select
-              items={clientItems}
-              value={clientId === null ? null : String(clientId)}
-              onValueChange={(value) => {
-                if (value === newClient) {
-                  setClientFormKey((key) => key + 1)
-                  setClientFormOpen(true)
-                } else setClientId(Number(value))
-              }}
+              items={productItems}
+              value={
+                product.productId === null ? null : String(product.productId)
+              }
+              onValueChange={(value) => chooseProduct(Number(value))}
             >
               <SelectTrigger
-                id="n-client"
+                id="n-prod"
                 className="w-full min-w-0"
-                aria-invalid={errors.clientId ? true : undefined}
+                aria-invalid={errors.productId ? true : undefined}
               >
                 <SelectValue placeholder="Choisir" />
               </SelectTrigger>
               <SelectContent>
-                {clientItems.map((item) => (
+                {productItems.map((item) => (
                   <SelectItem key={item.value} value={item.value}>
                     {item.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <FieldError
-              id="n-client-error"
-              error={errors.clientId}
-              className="col-start-2"
-            />
+            <FieldError id="n-prod-error" error={errors.productId} />
           </div>
-        </>
-      )}
-      {/* The product first: the subject takes its name. */}
-      {product && (
-        <div className={stackedField}>
-          <Label htmlFor="n-prod" className={fieldLabel}>
-            Produit
-          </Label>
-          <Select
-            items={productItems}
-            value={
-              product.productId === null ? null : String(product.productId)
-            }
-            onValueChange={(value) => chooseProduct(Number(value))}
-          >
-            <SelectTrigger
-              id="n-prod"
-              className="w-full min-w-0"
-              aria-invalid={errors.productId ? true : undefined}
-            >
-              <SelectValue placeholder="Choisir" />
-            </SelectTrigger>
-            <SelectContent>
-              {productItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldError id="n-prod-error" error={errors.productId} />
-        </div>
-      )}
-      {addTo
-        ? null
-        : textField("n-title", "subject", "Objet", stackedField, {
-            maxLength: 80
-          })}
-      {product ? null : (
-        <>
-          <div className={stackedField}>
-            <Label htmlFor="n-name" className={fieldLabel}>
-              Désignation
-            </Label>
-            <Input
-              id="n-name"
-              value={texts.name}
-              maxLength={80}
-              aria-invalid={errors.name ? true : undefined}
-              onChange={(event) =>
-                setTexts({ ...texts, name: event.target.value })
-              }
-            />
-            <span className="text-xs text-muted-foreground">
-              Repris du nom du fichier STL, à corriger au besoin.
-            </span>
-            <FieldError id="n-name-error" error={errors.name} />
-          </div>
-          {textField("n-margin", "realMarginPercent", "Marge réelle", field, {
-            placeholder: "55 %",
-            numeric: true
-          })}
-        </>
-      )}
-      {textField("n-qty", "quantity", "Quantité", field, { numeric: true })}
-      {choiceErrors.map((error) =>
-        error ? (
-          <p key={error} className="text-[13px] text-destructive">
-            {error}
-          </p>
-        ) : null
-      )}
-      <Button
-        className="h-9 w-full px-3.5 font-semibold"
-        disabled={saving}
-        onClick={() => void submit()}
-      >
+        )}
         {addTo
-          ? saving
-            ? "Ajout de la pièce…"
-            : "Ajouter la pièce"
-          : saving
-            ? "Calcul du devis…"
-            : "Calculer le devis"}
-      </Button>
-      <ClientFormDialog
-        key={clientFormKey}
-        open={clientFormOpen}
-        onOpenChange={setClientFormOpen}
-        title="Nouveau client"
-        save={async (input) => setClientId(await addClient(input))}
-        done="Client ajouté."
-      />
-    </div>
+          ? null
+          : textField("n-title", "subject", "Objet", stackedField, {
+              maxLength: 80
+            })}
+        {product ? null : (
+          <>
+            <div className={stackedField}>
+              <Label htmlFor="n-name" className={fieldLabel}>
+                Désignation
+              </Label>
+              <Input
+                id="n-name"
+                value={values.name}
+                maxLength={80}
+                aria-invalid={errors.name ? true : undefined}
+                onChange={(event) =>
+                  form.setFieldValue("name", event.target.value)
+                }
+              />
+              <span className="text-xs text-muted-foreground">
+                Repris du nom du fichier STL, à corriger au besoin.
+              </span>
+              <FieldError id="n-name-error" error={errors.name} />
+            </div>
+            {textField("n-margin", "realMarginPercent", "Marge réelle", field, {
+              placeholder: "55 %",
+              numeric: true
+            })}
+          </>
+        )}
+        {textField("n-qty", "quantity", "Quantité", field, { numeric: true })}
+        {choiceErrors.map((error) =>
+          error ? (
+            <p key={error} className="text-[13px] text-destructive">
+              {error}
+            </p>
+          ) : null
+        )}
+        <Button
+          className="h-9 w-full px-3.5 font-semibold"
+          disabled={saving}
+          onClick={() => void saveForm(form)}
+        >
+          {addTo
+            ? saving
+              ? "Ajout de la pièce…"
+              : "Ajouter la pièce"
+            : saving
+              ? "Calcul du devis…"
+              : "Calculer le devis"}
+        </Button>
+        <ClientFormDialog
+          key={clientFormKey}
+          open={clientFormOpen}
+          onOpenChange={setClientFormOpen}
+          title="Nouveau client"
+          save={async (input) =>
+            form.setFieldValue("clientId", await addClient(input))
+          }
+          done="Client ajouté."
+        />
+      </div>
+    )
+  }
+
+  return (
+    <form.Subscribe
+      selector={(state) => ({
+        values: state.values,
+        fieldMeta: state.fieldMeta,
+        saving: state.isSubmitting
+      })}
+    >
+      {({ values, fieldMeta, saving }) => panelOf(values, fieldMeta, saving)}
+    </form.Subscribe>
   )
 }
 

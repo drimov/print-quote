@@ -1,5 +1,4 @@
 import { useRouter } from "@tanstack/react-router"
-import { useState } from "react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -23,6 +22,12 @@ import { Textarea } from "@/components/ui/textarea"
 import { formatDay } from "@/lib/format"
 import { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
+import {
+  checkedOnSubmit,
+  firstError,
+  saveForm,
+  useAppForm
+} from "@/routes/-components/app-form"
 import {
   FieldError,
   FieldInput,
@@ -66,38 +71,28 @@ export function EmailDialog({
 }: DialogProps & { sendQuote: SendQuote }) {
   const stacked = "grid-cols-[60px_minmax(0,1fr)] gap-2"
   const router = useRouter()
-  const [subject, setSubject] = useState(
-    `Devis ${quote.quoteNumber} : ${quote.subject}`
-  )
-  const [message, setMessage] = useState(
-    `Bonjour,\n\nVous trouverez ci-joint notre devis pour ${quote.subject}. Il est valable jusqu’au ${formatDay(quote.validUntil)}. Pour l’accepter, renvoyez-le daté et signé.\n\nBien à vous,`
-  )
-  const [errors, setErrors] = useState<
-    Partial<Record<keyof QuoteEmailFields, string>>
-  >({})
-  const [sending, setSending] = useState(false)
-
-  async function onSend() {
-    const result = checkQuoteEmail({ subject, message })
-    if (!result.ok) {
-      setErrors(result.errors)
-      return
-    }
-    setErrors({})
-    setSending(true)
-    try {
-      const sent = await sendQuote(quote.quoteNumber, result.value)
-      if (sent.ok) {
-        toast.success(`Devis envoyé à ${sent.value.to}.`)
-        onClose()
-      } else toast.error(labels.errors[sent.error])
-      await router.invalidate()
-    } catch {
-      toast.error(unexpectedError)
-    } finally {
-      setSending(false)
-    }
+  const defaultValues: QuoteEmailFields = {
+    subject: `Devis ${quote.quoteNumber} : ${quote.subject}`,
+    message: `Bonjour,\n\nVous trouverez ci-joint notre devis pour ${quote.subject}. Il est valable jusqu’au ${formatDay(quote.validUntil)}. Pour l’accepter, renvoyez-le daté et signé.\n\nBien à vous,`
   }
+  const form = useAppForm({
+    defaultValues,
+    ...checkedOnSubmit(checkQuoteEmail),
+    onSubmit: async ({ value }) => {
+      const result = checkQuoteEmail(value)
+      if (!result.ok) return
+      try {
+        const sent = await sendQuote(quote.quoteNumber, result.value)
+        if (sent.ok) {
+          toast.success(`Devis envoyé à ${sent.value.to}.`)
+          onClose()
+        } else toast.error(labels.errors[sent.error])
+        await router.invalidate()
+      } catch {
+        toast.error(unexpectedError)
+      }
+    }
+  })
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -113,33 +108,52 @@ export function EmailDialog({
             className="font-normal"
           />
         </QuoteField>
-        <div className="grid gap-1">
-          <QuoteField id="m-sub" label="Objet" className={stacked}>
-            <FieldInput
-              id="m-sub"
-              value={subject}
-              maxLength={EMAIL_SUBJECT_MAX_LENGTH}
-              onChange={(event) => setSubject(event.target.value)}
-              aria-invalid={errors.subject ? true : undefined}
-              aria-describedby={errors.subject ? "m-sub-error" : undefined}
-              className="font-normal"
-            />
-          </QuoteField>
-          <FieldError id="m-sub" error={errors.subject} />
-        </div>
-        <Label htmlFor="m-body" className="font-normal text-muted-foreground">
-          Message
-        </Label>
-        <Textarea
-          id="m-body"
-          value={message}
-          maxLength={EMAIL_MESSAGE_MAX_LENGTH}
-          onChange={(event) => setMessage(event.target.value)}
-          aria-invalid={errors.message ? true : undefined}
-          aria-describedby={errors.message ? "m-body-error" : undefined}
-          className="field-sizing-fixed h-29 resize-y bg-card leading-normal"
-        />
-        <FieldError id="m-body" error={errors.message} />
+        <form.Field name="subject">
+          {(field) => {
+            const error = firstError(field.state.meta.errors)
+            return (
+              <div className="grid gap-1">
+                <QuoteField id="m-sub" label="Objet" className={stacked}>
+                  <FieldInput
+                    id="m-sub"
+                    value={field.state.value}
+                    maxLength={EMAIL_SUBJECT_MAX_LENGTH}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? "m-sub-error" : undefined}
+                    className="font-normal"
+                  />
+                </QuoteField>
+                <FieldError id="m-sub" error={error} />
+              </div>
+            )
+          }}
+        </form.Field>
+        <form.Field name="message">
+          {(field) => {
+            const error = firstError(field.state.meta.errors)
+            return (
+              <>
+                <Label
+                  htmlFor="m-body"
+                  className="font-normal text-muted-foreground"
+                >
+                  Message
+                </Label>
+                <Textarea
+                  id="m-body"
+                  value={field.state.value}
+                  maxLength={EMAIL_MESSAGE_MAX_LENGTH}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? "m-body-error" : undefined}
+                  className="field-sizing-fixed h-29 resize-y bg-card leading-normal"
+                />
+                <FieldError id="m-body" error={error} />
+              </>
+            )
+          }}
+        </form.Field>
         <Badge variant="outline" className="h-6.5 text-muted-foreground">
           {quote.quoteNumber}.pdf joint
         </Badge>
@@ -147,9 +161,17 @@ export function EmailDialog({
           <DialogClose render={<Button variant="ghost" size="lg" />}>
             Annuler
           </DialogClose>
-          <Button size="lg" disabled={sending} onClick={() => void onSend()}>
-            Envoyer
-          </Button>
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(sending) => (
+              <Button
+                size="lg"
+                disabled={sending}
+                onClick={() => void saveForm(form)}
+              >
+                Envoyer
+              </Button>
+            )}
+          </form.Subscribe>
         </div>
       </DialogContent>
     </Dialog>

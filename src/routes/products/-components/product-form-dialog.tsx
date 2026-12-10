@@ -14,10 +14,12 @@ import {
 } from "@/lib/format"
 import { marginMessage, unexpectedError } from "@/lib/messages"
 import {
-  DialogNote,
-  FormDialog,
-  FormField
-} from "@/routes/-components/form-dialog"
+  checkedOnSubmit,
+  messageOf,
+  saveForm,
+  useAppForm
+} from "@/routes/-components/app-form"
+import { DialogNote, FormDialog } from "@/routes/-components/form-dialog"
 import {
   useGcodeImport,
   type ImportGcode
@@ -150,7 +152,6 @@ export function ProductFormDialog({
   importGcode: ImportGcode
 }) {
   const router = useRouter()
-  const [texts, setTexts] = useState(() => initialTexts(product))
   const [slicedFile, setSlicedFile] = useState<GcodeSummary | null>(() =>
     product
       ? {
@@ -162,32 +163,26 @@ export function ProductFormDialog({
         }
       : null
   )
-  const [errors, setErrors] = useState<Errors>({})
-  const [saving, setSaving] = useState(false)
-
-  async function submit() {
-    const result = readForm(texts, slicedFile)
-    if (!result.ok) {
-      setErrors(result.errors)
-      return
+  const form = useAppForm({
+    defaultValues: initialTexts(product),
+    ...checkedOnSubmit((value: Texts) => readForm(value, slicedFile)),
+    onSubmit: async ({ value }) => {
+      const result = readForm(value, slicedFile)
+      if (!result.ok) return
+      try {
+        await save(result.value)
+        onOpenChange(false)
+        toast.success(
+          product
+            ? "Produit modifié : les prochains devis reprennent ses nouvelles valeurs."
+            : "Produit ajouté."
+        )
+        await router.invalidate()
+      } catch {
+        toast.error(unexpectedError)
+      }
     }
-    setErrors({})
-    setSaving(true)
-    try {
-      await save(result.value)
-      onOpenChange(false)
-      toast.success(
-        product
-          ? "Produit modifié : les prochains devis reprennent ses nouvelles valeurs."
-          : "Produit ajouté."
-      )
-      await router.invalidate()
-    } catch {
-      toast.error(unexpectedError)
-    } finally {
-      setSaving(false)
-    }
-  }
+  })
 
   const textField = (
     id: string,
@@ -195,43 +190,50 @@ export function ProductFormDialog({
     label: string,
     options: { placeholder?: string; maxLength?: number } = {}
   ) => (
-    <FormField
-      key={id}
-      field={{ id, label, value: texts[name], ...options }}
-      error={errors[name]}
-      onChange={(value) => setTexts({ ...texts, [name]: value })}
-    />
+    <form.AppField key={id} name={name}>
+      {(input) => <input.TextField data={{ id, label, ...options }} />}
+    </form.AppField>
   )
 
   return (
-    <FormDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!saving) onOpenChange(next)
-      }}
-      title={product ? `Modifier : ${product.name}` : "Nouveau produit"}
-      onSave={() => void submit()}
-      saving={saving}
-    >
-      {textField("f-pname", "name", "Nom", {
-        placeholder: "Silencieux long",
-        maxLength: 80
-      })}
-      <GcodeField
-        slicedFile={slicedFile}
-        importGcode={importGcode}
-        onRead={setSlicedFile}
-        error={errors.slicedFileId}
-      />
-      {textField("f-pmargin", "realMarginPercent", "Marge réelle", {
-        placeholder: "50 %"
-      })}
-      {laborSteps.map((step) => textField(step.id, step.name, step.label))}
-      <DialogNote>
-        Minutes de main-d’œuvre par étape : reprises par chaque devis de ce
-        produit.
-      </DialogNote>
-    </FormDialog>
+    <form.Subscribe selector={(state) => state.isSubmitting}>
+      {(saving) => (
+        <FormDialog
+          open={open}
+          onOpenChange={(next) => {
+            if (!saving) onOpenChange(next)
+          }}
+          title={product ? `Modifier : ${product.name}` : "Nouveau produit"}
+          onSave={() => void saveForm(form)}
+          saving={saving}
+        >
+          {textField("f-pname", "name", "Nom", {
+            placeholder: "Silencieux long",
+            maxLength: 80
+          })}
+          <form.Subscribe
+            selector={(state) => messageOf(state.fieldMeta, "slicedFileId")}
+          >
+            {(gcodeError) => (
+              <GcodeField
+                slicedFile={slicedFile}
+                importGcode={importGcode}
+                onRead={setSlicedFile}
+                error={gcodeError}
+              />
+            )}
+          </form.Subscribe>
+          {textField("f-pmargin", "realMarginPercent", "Marge réelle", {
+            placeholder: "50 %"
+          })}
+          {laborSteps.map((step) => textField(step.id, step.name, step.label))}
+          <DialogNote>
+            Minutes de main-d’œuvre par étape : reprises par chaque devis de ce
+            produit.
+          </DialogNote>
+        </FormDialog>
+      )}
+    </form.Subscribe>
   )
 }
 

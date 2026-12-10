@@ -1,50 +1,64 @@
 import { useRouter } from "@tanstack/react-router"
-import { useState } from "react"
 import { toast } from "sonner"
 
 import { formatGrams, parseGrams } from "@/lib/format"
-import { FormDialog, FormField } from "@/routes/-components/form-dialog"
+import { unexpectedError } from "@/lib/messages"
+import {
+  checkedOnSubmit,
+  saveForm,
+  useAppForm
+} from "@/routes/-components/app-form"
+import {
+  FormDialog,
+  type FormFieldData
+} from "@/routes/-components/form-dialog"
 import type { SpoolView, WeighingInput } from "@/services/spool.service"
-import { checkWeighing, type WeighingFields } from "@/services/spool.validator"
+import { checkWeighing } from "@/services/spool.validator"
 
-const weighedId = "f-w"
-const emptySpoolId = "f-t"
-
-// The input of each field of the schema.
-const fieldIds: Record<keyof WeighingFields, string> = {
-  spoolId: weighedId,
-  weighedGrams: weighedId,
-  emptySpoolGrams: emptySpoolId
+const weighedField: FormFieldData = {
+  id: "f-w",
+  label: "Poids pesé (bobine comprise)",
+  placeholder: "620 g"
+}
+const emptySpoolField: FormFieldData = {
+  id: "f-t",
+  label: "Poids de la bobine vide",
+  placeholder: "210 g"
 }
 
-type Errors = Partial<Record<string, string>>
+type Texts = { weighedGrams: string; emptySpoolGrams: string }
+type Errors = Partial<Record<keyof Texts, string>>
 
 // Reads the typed weights: an empty or unreadable weight is refused here; the
-// values are then checked against the schema shared with the server.
-function readForm(form: FormData, spoolId: number) {
+// values are then checked against the schema shared with the server, its
+// message on the weight typed.
+function readForm(texts: Texts, spoolId: number) {
   const errors: Errors = {}
-  const grams = (id: string) => {
-    const value = form.get(id)
-    const text = typeof value === "string" ? value.trim() : ""
+  const grams = (name: keyof Texts) => {
+    const text = texts[name].trim()
     if (text === "") {
-      errors[id] = "Poids obligatoire, par exemple 210 g."
+      errors[name] = "Poids obligatoire, par exemple 210 g."
       return undefined
     }
     const parsed = parseGrams(text)
-    if (parsed === undefined) errors[id] = "Poids invalide, par exemple 210 g."
+    if (parsed === undefined)
+      errors[name] = "Poids invalide, par exemple 210 g."
     return parsed
   }
-  const weighedGrams = grams(weighedId)
-  const emptySpoolGrams = grams(emptySpoolId)
+  const weighedGrams = grams("weighedGrams")
+  const emptySpoolGrams = grams("emptySpoolGrams")
   if (weighedGrams === undefined || emptySpoolGrams === undefined)
     return { ok: false as const, errors }
 
   const result = checkWeighing({ spoolId, weighedGrams, emptySpoolGrams })
   if (result.ok) return { ok: true as const, value: result.value }
-  const byId: Errors = {}
-  for (const [field, message] of Object.entries(result.errors))
-    byId[fieldIds[field as keyof WeighingFields]] ??= message
-  return { ok: false as const, errors: byId }
+  return {
+    ok: false as const,
+    errors: {
+      weighedGrams: result.errors.weighedGrams ?? result.errors.spoolId,
+      emptySpoolGrams: result.errors.emptySpoolGrams
+    }
+  }
 }
 
 // Weighs a spool: its empty spool weight opens with the last one kept, empty
@@ -58,67 +72,72 @@ export function WeighSpoolDialog({
   onOpenChange: (open: boolean) => void
   onSave: (input: WeighingInput) => Promise<void>
 }) {
+  // Each spool opens its own form: its last empty weight, no message left.
+  return (
+    <WeighSpoolForm
+      key={spool?.id ?? "closed"}
+      spool={spool}
+      onOpenChange={onOpenChange}
+      onSave={onSave}
+    />
+  )
+}
+
+function WeighSpoolForm({
+  spool,
+  onOpenChange,
+  onSave
+}: {
+  spool: SpoolView | null
+  onOpenChange: (open: boolean) => void
+  onSave: (input: WeighingInput) => Promise<void>
+}) {
   const router = useRouter()
-  const [errors, setErrors] = useState<Errors>({})
-  const [saving, setSaving] = useState(false)
-
-  function changeOpen(next: boolean) {
-    if (!next) setErrors({})
-    onOpenChange(next)
+  const spoolId = spool?.id ?? 0
+  const defaultValues: Texts = {
+    weighedGrams: "",
+    emptySpoolGrams:
+      spool && spool.emptySpoolGrams !== null
+        ? formatGrams(spool.emptySpoolGrams)
+        : ""
   }
-
-  async function save(form: FormData, spoolId: number) {
-    const result = readForm(form, spoolId)
-    if (!result.ok) {
-      setErrors(result.errors)
-      return
+  const form = useAppForm({
+    defaultValues,
+    ...checkedOnSubmit((value: typeof defaultValues) =>
+      readForm(value, spoolId)
+    ),
+    onSubmit: async ({ value }) => {
+      const result = readForm(value, spoolId)
+      if (!result.ok) return
+      try {
+        await onSave(result.value)
+        toast.success("Stock recalé : poids pesé moins poids à vide.")
+        onOpenChange(false)
+        await router.invalidate()
+      } catch {
+        toast.error(unexpectedError)
+      }
     }
-    setErrors({})
-    setSaving(true)
-    try {
-      await onSave(result.value)
-      toast.success("Stock recalé : poids pesé moins poids à vide.")
-      changeOpen(false)
-      await router.invalidate()
-    } catch {
-      toast.error("Une erreur inattendue est survenue.")
-    } finally {
-      setSaving(false)
-    }
-  }
+  })
 
   return (
-    <FormDialog
-      open={spool !== null}
-      onOpenChange={changeOpen}
-      title="Peser une bobine"
-      saving={saving}
-      onSubmit={(form) => {
-        if (spool) void save(form, spool.id)
-      }}
-    >
-      <FormField
-        field={{
-          id: weighedId,
-          label: "Poids pesé (bobine comprise)",
-          placeholder: "620 g"
-        }}
-        error={errors[weighedId]}
-      />
-      <FormField
-        // A new spool opens its own last value.
-        key={spool?.id}
-        field={{
-          id: emptySpoolId,
-          label: "Poids de la bobine vide",
-          placeholder: "210 g",
-          value:
-            spool && spool.emptySpoolGrams !== null
-              ? formatGrams(spool.emptySpoolGrams)
-              : undefined
-        }}
-        error={errors[emptySpoolId]}
-      />
-    </FormDialog>
+    <form.Subscribe selector={(state) => state.isSubmitting}>
+      {(saving) => (
+        <FormDialog
+          open={spool !== null}
+          onOpenChange={onOpenChange}
+          title="Peser une bobine"
+          saving={saving}
+          onSave={() => void saveForm(form)}
+        >
+          <form.AppField name="weighedGrams">
+            {(input) => <input.TextField data={weighedField} />}
+          </form.AppField>
+          <form.AppField name="emptySpoolGrams">
+            {(input) => <input.TextField data={emptySpoolField} />}
+          </form.AppField>
+        </FormDialog>
+      )}
+    </form.Subscribe>
   )
 }
