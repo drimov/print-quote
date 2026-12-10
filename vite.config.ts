@@ -688,6 +688,12 @@ const config = defineConfig({
         rules: { "react/forbid-elements": "off" }
       },
       {
+        // The shadcn chart gives each series its colour through CSS variables
+        // set on the tooltip and legend swatches.
+        files: ["src/components/ui/chart.tsx"],
+        rules: { "react/forbid-dom-props": "off" }
+      },
+      {
         // The shadcn Label is a bare <label>; call sites are checked through labelComponents.
         files: ["src/components/ui/label.tsx"],
         rules: { "jsx-a11y/label-has-associated-control": "off" }

@@ -24,14 +24,11 @@ import {
 import { getQuoteSettings } from "@/services/settings.service"
 import { listSpools, type SpoolView } from "@/services/spool.service"
 
-// A month of the chart: its revenue and net profit in cents, and the height
-// of each bar, in percent of the best revenue of the 12 months.
+// A month of the chart: its revenue and net profit in cents.
 export type DashboardMonth = {
   month: string
   revenueCents: number
   netProfitCents: number
-  revenueShare: number
-  netProfitShare: number
 }
 
 // A product or a client that brings in: its amount in cents, and the length
@@ -175,10 +172,6 @@ function monthFigures(quotes: readonly AcceptedQuote[]) {
   }
 }
 
-// Part of a whole, in whole percent; 0 for nothing or less.
-const share = (part: number, whole: number) =>
-  whole <= 0 || part <= 0 ? 0 : Math.round((part * 100) / whole)
-
 // The change from the previous revenue to the current one, ready to show.
 function revenueChange(current: number, previous: number) {
   if (previous === 0) return null
@@ -202,10 +195,11 @@ function ranking(
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b, "fr"))
     .slice(0, rankedItems)
   const best = sorted[0]?.[1] ?? 0
+  // Every amount kept is above 0: the first one too.
   return sorted.map(([name, amountCents]) => ({
     name,
     amountCents,
-    share: share(amountCents, best)
+    share: Math.round((amountCents * 100) / best)
   }))
 }
 
@@ -245,15 +239,10 @@ export const getDashboard = Effect.gen(function* () {
   const monthKeys = Array.from({ length: chartMonths }, (_, index) =>
     shiftMonth(month, index - chartMonths + 1)
   )
-  const figures = monthKeys.map((key) => ({ month: key, ...ofMonth(key) }))
-  const best = Math.max(...figures.map((each) => each.revenueCents))
-  const months = figures.map((each): DashboardMonth => ({
-    month: each.month,
-    revenueCents: each.revenueCents,
-    netProfitCents: each.netProfitCents,
-    revenueShare: share(each.revenueCents, best),
-    netProfitShare: share(each.netProfitCents, best)
-  }))
+  const months = monthKeys.map((key): DashboardMonth => {
+    const { revenueCents, netProfitCents } = ofMonth(key)
+    return { month: key, revenueCents, netProfitCents }
+  })
 
   // A product brings in its lines' part of each total: the rush surcharge,
   // the discount and the minimum price count as in the revenue.
