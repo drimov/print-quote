@@ -15,8 +15,8 @@ The validated prototype is read following the `design-canvases` rule.
 ## 2. Code the screens
 
 - Port each screen element by element from the prototype source, never from a summary:
-  - first a checklist per screen: every block in order with its values (font, size, color token, spacing, border, height) and its states, responsive (phone, tablet, desktop). It is the brief when a screen is delegated to an agent;
-  - build, then tick each line against responsive screenshots (phone, tablet, desktop).
+  - first a checklist per screen: every block in order with its values (font, size, color token, spacing, border, height) and its states, for each screen type of the `ui` rule. It is the brief when a screen is delegated to an agent;
+  - build, then at each "seen at" width: one image, the prototype rendered locally (as the `prototype` skill does) and the screen side by side, full height. Read it and fix every difference, until none is left. A delegated agent does the same before handing back.
 - Components are pure: their data comes only through props. The route `loader` returns static fixtures: realistic rows covering the states shown (empty, long text, every enum value), written in display order, no computation.
 - Allowed interactions: navigating between routes, opening and closing a panel or a dialog, switching tabs.
 - Tests first: one jsdom test per screen, on what it displays.
@@ -24,7 +24,8 @@ The validated prototype is read following the `design-canvases` rule.
 ## Verify
 
 - `vp check`, `vp test`.
-- Every screen opens and navigates as on the prototype; its responsive screenshots (phone, tablet, desktop) are shown to the user, next to the prototype.
+- Every screen opens and navigates as on the prototype.
+- A side-by-side image per screen and "seen at" width, with no difference left: their folder is given to the user, with every difference kept on purpose and why.
 
 ## Never
 

@@ -3,7 +3,9 @@ node_modules
 dist
 dist-ssr
 *.local
-.env
+# Every env file (.env, .env.local, .env.prod…) but the example
+.env*
+!.env.example
 .nitro
 .tanstack
 .wrangler
@@ -13,10 +15,13 @@ __unconfig*
 todos.json
 
 *.db*
-.env.local
 e2e/.results
 coverage
 .claude/settings.local.json
+.claude/worktrees/
 
 # Business source file, kept out of the repository
 *.xlsx
+
+# CodeGraph index, local to each machine
+.codegraph/

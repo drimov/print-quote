@@ -1,0 +1,1 @@
+ALTER TABLE "clients" ADD COLUMN "archivedAt" timestamp with time zone;

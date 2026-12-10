@@ -1,11 +1,22 @@
 import { TanStackDevtools } from "@tanstack/react-devtools"
-import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
+import {
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRoute,
+  useRouterState
+} from "@tanstack/react-router"
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
 
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
+import { AppShell } from "@/routes/-components/app-shell"
+import { CurrencyProvider } from "@/routes/-components/currency"
+import { getCurrencyFn } from "@/services/settings.functions"
 
 import appCss from "@/styles.css?url"
+
+const pagesWithoutShell = ["/design-system"]
 
 export const Route = createRootRoute({
   head: () => ({
@@ -14,10 +25,36 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "print-quote" }
     ],
-    links: [{ rel: "stylesheet", href: appCss }]
+    links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }
+    ]
   }),
-  shellComponent: RootDocument
+  // The currency of the settings, for every amount of every screen; reloaded
+  // by router.invalidate() once the settings are saved.
+  loader: async () => ({ currency: await getCurrencyFn() }),
+  shellComponent: RootDocument,
+  component: RootLayout
 })
+
+function RootLayout() {
+  const { currency } = Route.useLoaderData()
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname
+  })
+
+  return (
+    <CurrencyProvider currency={currency}>
+      {pagesWithoutShell.includes(pathname) ? (
+        <Outlet />
+      ) : (
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      )}
+    </CurrencyProvider>
+  )
+}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (

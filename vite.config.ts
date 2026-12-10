@@ -1,9 +1,14 @@
+import { existsSync } from "node:fs"
+
 import tailwindcss from "@tailwindcss/vite"
 import { devtools } from "@tanstack/devtools-vite"
 import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 import viteReact from "@vitejs/plugin-react"
 import { nitro } from "nitro/vite"
 import { defineConfig, lazyPlugins } from "vite-plus"
+
+// Local secrets (DATABASE_URL, TEST_DATABASE_URL) for the dev server and the tests; never versioned.
+if (existsSync(".env.local")) process.loadEnvFile(".env.local")
 
 const config = defineConfig({
   fmt: {
@@ -74,13 +79,15 @@ const config = defineConfig({
           paths: [
             {
               name: "@tanstack/react-start",
-              importNames: [
-                "createServerFn",
-                "createMiddleware",
-                "createServerOnlyFn"
-              ],
+              importNames: ["createServerFn", "createServerOnlyFn"],
               message:
-                "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                "Server functions only in *.functions.ts (.claude/rules/business.md)."
+            },
+            {
+              name: "@tanstack/react-start",
+              importNames: ["createMiddleware"],
+              message:
+                "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
             },
             {
               name: "effect",
@@ -106,7 +113,7 @@ const config = defineConfig({
             {
               group: ["**/*.seed"],
               message:
-                "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
             }
           ]
         }
@@ -122,13 +129,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -150,7 +159,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/data/**"],
@@ -210,13 +219,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -243,7 +254,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/components/**", "@/routes/**"],
@@ -290,13 +301,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -318,7 +331,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/components/**", "@/routes/**"],
@@ -339,6 +352,12 @@ const config = defineConfig({
             "error",
             {
               paths: [
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
+                },
                 {
                   name: "effect",
                   importNames: ["Schema"],
@@ -364,7 +383,57 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
+                },
+                {
+                  group: ["@/components/**", "@/routes/**"],
+                  message:
+                    "The business layer never imports the UI (.claude/rules/business.md)."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        files: ["src/services/*.middleware.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              paths: [
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createServerFn", "createServerOnlyFn"],
+                  message:
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "effect",
+                  importNames: ["Schema"],
+                  message:
+                    "Schema only in *.validator.ts (.claude/rules/validation.md)."
+                },
+                {
+                  name: "@/data/database",
+                  message:
+                    "The database only in the data layer and src/services/runtime.ts (.claude/rules/data.md)."
+                }
+              ],
+              patterns: [
+                {
+                  group: ["drizzle-orm", "drizzle-orm/*"],
+                  message:
+                    "Drizzle only in the data layer (.claude/rules/data.md)."
+                },
+                {
+                  group: ["**/*.repository.fake"],
+                  message: "Fakes only in tests (.claude/rules/testing.md)."
+                },
+                {
+                  group: ["**/*.seed"],
+                  message:
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/components/**", "@/routes/**"],
@@ -385,13 +454,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "@/data/database",
@@ -416,7 +487,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/components/**", "@/routes/**"],
@@ -437,13 +508,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -468,6 +541,49 @@ const config = defineConfig({
         }
       },
       {
+        // The development seed goes through the services, as the screens
+        // would, so that its amounts come from the real calculation.
+        files: ["src/data/seed.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              paths: [
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createServerFn", "createServerOnlyFn"],
+                  message:
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
+                },
+                {
+                  name: "effect",
+                  importNames: ["Schema"],
+                  message:
+                    "Schema only in *.validator.ts (.claude/rules/validation.md)."
+                }
+              ],
+              patterns: [
+                {
+                  group: ["**/*.repository.fake"],
+                  message: "Fakes only in tests (.claude/rules/testing.md)."
+                },
+                {
+                  group: ["@/components/**", "@/routes/**"],
+                  message:
+                    "The data layer never imports the UI (.claude/rules/data.md)."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
         // Contract tests open the database.
         files: ["src/data/__tests__/**"],
         rules: { "no-restricted-imports": "off" }
@@ -481,13 +597,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -505,7 +623,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 },
                 {
                   group: ["@/components/**", "@/routes/**"],
@@ -526,13 +644,15 @@ const config = defineConfig({
               paths: [
                 {
                   name: "@tanstack/react-start",
-                  importNames: [
-                    "createServerFn",
-                    "createMiddleware",
-                    "createServerOnlyFn"
-                  ],
+                  importNames: ["createServerFn", "createServerOnlyFn"],
                   message:
-                    "Server functions and middleware only in *.functions.ts (.claude/rules/business.md)."
+                    "Server functions only in *.functions.ts (.claude/rules/business.md)."
+                },
+                {
+                  name: "@tanstack/react-start",
+                  importNames: ["createMiddleware"],
+                  message:
+                    "Middleware only in *.middleware.ts (.claude/rules/conventions.md)."
                 },
                 {
                   name: "effect",
@@ -555,7 +675,7 @@ const config = defineConfig({
                 {
                   group: ["**/*.seed"],
                   message:
-                    "Seeds only in the data layer (db:seed) (.claude/rules/data.md)."
+                    "Seeds only in the data layer (db:reset) (.claude/rules/data.md)."
                 }
               ]
             }
@@ -566,6 +686,12 @@ const config = defineConfig({
         // shadcn wraps the native elements.
         files: ["src/components/ui/**"],
         rules: { "react/forbid-elements": "off" }
+      },
+      {
+        // The shadcn chart gives each series its colour through CSS variables
+        // set on the tooltip and legend swatches.
+        files: ["src/components/ui/chart.tsx"],
+        rules: { "react/forbid-dom-props": "off" }
       },
       {
         // The shadcn Label is a bare <label>; call sites are checked through labelComponents.
@@ -585,7 +711,12 @@ const config = defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: lazyPlugins(() => [
     devtools({ removeDevtoolsOnBuild: true }),
-    nitro(),
+    // pdfkit (under @react-pdf/renderer) loads its standard fonts from its own
+    // package directory: kept out of the bundle, copied whole into the output.
+    nitro({
+      traceDeps: ["pdfkit*"],
+      plugins: ["./src/server/required-config.ts"]
+    }),
     tailwindcss(),
     tanstackStart({ router: { routeFileIgnorePattern: "__tests__" } }),
     viteReact()
@@ -597,7 +728,21 @@ const config = defineConfig({
         test: {
           name: "node",
           environment: "node",
-          include: ["src/**/*.test.ts"]
+          include: ["src/**/*.test.ts"],
+          exclude: ["src/data/**"]
+        }
+      },
+      {
+        extends: true,
+        test: {
+          // The repository contracts share the test database, whose tables
+          // reference each other: one file at a time, so that a table emptied
+          // by one contract never empties another's rows mid-test.
+          name: "data",
+          environment: "node",
+          include: ["src/data/**/*.test.ts"],
+          globalSetup: ["src/data/__tests__/global-setup.ts"],
+          fileParallelism: false
         }
       },
       {
@@ -605,7 +750,8 @@ const config = defineConfig({
         test: {
           name: "dom",
           environment: "jsdom",
-          include: ["src/**/*.test.tsx"]
+          include: ["src/**/*.test.tsx"],
+          setupFiles: ["src/__tests__/dom-setup.ts"]
         }
       }
     ],

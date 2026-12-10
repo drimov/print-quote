@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Plateau PEI</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=Barlow:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="--chassis: #1C1E20; --panel: #26292C; --foreground: #F1F2F0; --muted-foreground: #A9AEB0; --border: #3A3E42; --input: #50565B; --pei: #C9A44C; --pei-dot: #E3C677; --pei-ink: #2A1F05; --primary: #3BD16F; --primary-foreground: #06200F; --destructive: #FF6A5C; --success: #3BD16F; --status-draft: #A9AEB0; --status-sent: #5CB8FF; --status-accepted: #B79CFF; --status-declined: #FFB35C; --chart-1: #3BD16F; --chart-2: #5CB8FF; --chart-3: #FFD25C; --chart-4: #FF7EB6; --chart-5: #E3E5E3; --cut: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); --font-heading: 'Chakra Petch', sans-serif; --font-sans: 'Barlow', sans-serif; width: 720px; box-sizing: border-box; padding: 36px; background: var(--chassis); color: var(--foreground); font-family: var(--font-sans); display: flex; flex-direction: column; gap: 24px">
+
+<header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<p style="font-size: 13px; color: var(--muted-foreground)">Thème B</p>
+<h1 style="font-family: var(--font-heading); font-weight: 700; font-size: 60px; line-height: 0.95">Plateau PEI</h1>
+<p style="font-size: 15px; line-height: 1.5; max-width: 430px">L’outil vu comme l’écran d’une imprimante fermée : châssis anthracite, coins coupés, un vert signal pour lancer, et la plaque texturée dorée pour les chiffres. Titres en Chakra Petch, texte en Barlow.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-end; font-size: 13px">
+<span style="display: inline-flex; align-items: center; gap: 6px; color: var(--primary)"><span style="width: 8px; height: 8px; border-radius: 999px; background: var(--primary)"></span>Prête</span>
+<span class="num" style="color: var(--muted-foreground)">Buse 0,4 mm</span>
+</div>
+</header>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start">
+<div style="clip-path: var(--cut); background: var(--panel); padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="font-family: var(--font-heading); font-weight: 700; font-size: 26px">Nouveau devis</h2>
+<p style="font-size: 14px; color: var(--muted-foreground)">Chargez un G-code, le reste se calcule.</p>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--chassis); border-left: 3px solid var(--primary); font-size: 14px">
+<span style="flex: 1; font-weight: 600">support-camera.gcode</span><span class="num" style="color: var(--muted-foreground)">86 g, 46 min</span>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 110px; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="p-mat" style="font-size: 13px; font-weight: 600; color: var(--muted-foreground)">Matériau</label>
+<select id="p-mat" style="height: 40px; padding: 0 10px; border: 1px solid var(--input); border-radius: 4px; background: var(--chassis); color: var(--foreground); font: 500 15px var(--font-sans)"><option>PETG noir</option><option>PLA mat</option></select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="p-qte" style="font-size: 13px; font-weight: 600; color: var(--muted-foreground)">Quantité</label>
+<input id="p-qte" class="num" value="0" aria-invalid="true" aria-describedby="p-qte-err" style="height: 40px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--destructive); border-radius: 4px; background: var(--chassis); color: var(--foreground); font: 500 15px var(--font-sans)">
+</div>
+</div>
+<p id="p-qte-err" style="font-size: 13px; font-weight: 600; color: var(--destructive)">Saisissez au moins une pièce.</p>
+<div style="display: flex; gap: 10px; padding-top: 4px">
+<button type="button" style="height: 46px; padding: 0 22px; border: 0; clip-path: var(--cut); background: var(--primary); color: var(--primary-foreground); font: 700 16px var(--font-heading)">Calculer le devis</button>
+<button type="button" style="height: 46px; padding: 0 18px; border: 1px solid var(--input); border-radius: 4px; background: transparent; color: var(--foreground); font: 600 16px var(--font-heading)">Annuler</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="clip-path: var(--cut); padding: 22px; background: radial-gradient(circle, var(--pei-dot) 0.9px, transparent 1.3px) 0 0 / 6px 6px, radial-gradient(circle, var(--pei-dot) 0.9px, transparent 1.3px) 3px 3px / 6px 6px, var(--pei); color: var(--pei-ink); display: flex; flex-direction: column; gap: 6px">
+<p style="font-size: 13px; font-weight: 700">Prix HT, 12 pièces</p>
+<p class="num" style="font-family: var(--font-heading); font-weight: 700; font-size: 44px; line-height: 1">177,12 €</p>
+<p class="num" style="font-size: 14px; font-weight: 700">Bénéfice net 26,21 €</p>
+</div>
+<div style="display: flex; height: 12px; gap: 3px" aria-hidden="true">
+<span style="width: 22%; background: var(--chart-1)"></span>
+<span style="width: 18%; background: var(--chart-2)"></span>
+<span style="width: 5%; background: var(--chart-3)"></span>
+<span style="width: 13%; background: var(--chart-4)"></span>
+<span style="width: 42%; background: var(--chart-5)"></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+<span style="display: flex; justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid var(--border)"><span>D-2026-042</span><span style="color: var(--status-draft)">Brouillon</span></span>
+<span style="display: flex; justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid var(--border)"><span>D-2026-041</span><span style="color: var(--status-sent)">Envoyé</span></span>
+<span style="display: flex; justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid var(--border)"><span>D-2026-039</span><span style="color: var(--status-accepted)">Accepté</span></span>
+<span style="display: flex; justify-content: space-between"><span>D-2026-037</span><span style="color: var(--status-declined)">Refusé</span></span>
+</div>
+<p role="status" style="padding: 10px 12px; background: var(--panel); border-left: 3px solid var(--success); color: var(--success); font-size: 14px; font-weight: 600">Devis enregistré.</p>
+</div>
+</div>
+
+<div style="--white: #F4F5F3; --ink: #1C1E20; --green-ink: #12803E; display: flex; align-items: center; gap: 14px; padding: 16px 20px; clip-path: var(--cut); background: var(--white); color: var(--ink)">
+<p style="font-size: 14px; flex: 1">En clair : châssis blanc, panneaux gris perle, vert plus foncé pour rester lisible.</p>
+<span style="width: 30px; height: 30px; background: var(--green-ink)"></span>
+<span style="width: 30px; height: 30px; background: var(--pei)"></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

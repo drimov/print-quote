@@ -9,55 +9,185 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
 import { Route as DesignSystemRouteImport } from './routes/design-system'
+import { Route as dashboardIndexRouteImport } from './routes/(dashboard)/index'
+import { Route as ClientsIndexRouteImport } from './routes/clients/index'
+import { Route as ClientsIdRouteImport } from './routes/clients/$id'
+import { Route as PrintersIndexRouteImport } from './routes/printers/index'
+import { Route as ProductsIndexRouteImport } from './routes/products/index'
+import { Route as QuotesIndexRouteImport } from './routes/quotes/index'
+import { Route as QuotesNumberRouteImport } from './routes/quotes/$number'
+import { Route as QuotesNewRouteImport } from './routes/quotes/new'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SpoolsIndexRouteImport } from './routes/spools/index'
+import { Route as QuotesNumberPdfRouteImport } from './routes/quotes/$number_.pdf'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DesignSystemRoute = DesignSystemRouteImport.update({
   id: '/design-system',
   path: '/design-system',
   getParentRoute: () => rootRouteImport,
 } as any)
+const dashboardIndexRoute = dashboardIndexRouteImport.update({
+  id: '/(dashboard)/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientsIndexRoute = ClientsIndexRouteImport.update({
+  id: '/clients/',
+  path: '/clients/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientsIdRoute = ClientsIdRouteImport.update({
+  id: '/clients/$id',
+  path: '/clients/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrintersIndexRoute = PrintersIndexRouteImport.update({
+  id: '/printers/',
+  path: '/printers/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProductsIndexRoute = ProductsIndexRouteImport.update({
+  id: '/products/',
+  path: '/products/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuotesIndexRoute = QuotesIndexRouteImport.update({
+  id: '/quotes/',
+  path: '/quotes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuotesNumberRoute = QuotesNumberRouteImport.update({
+  id: '/quotes/$number',
+  path: '/quotes/$number',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuotesNewRoute = QuotesNewRouteImport.update({
+  id: '/quotes/new',
+  path: '/quotes/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpoolsIndexRoute = SpoolsIndexRouteImport.update({
+  id: '/spools/',
+  path: '/spools/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuotesNumberPdfRoute = QuotesNumberPdfRouteImport.update({
+  id: '/quotes/$number_/pdf',
+  path: '/quotes/$number/pdf',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
   '/design-system': typeof DesignSystemRoute
+  '/clients/$id': typeof ClientsIdRoute
+  '/quotes/$number': typeof QuotesNumberRoute
+  '/quotes/new': typeof QuotesNewRoute
+  '/': typeof dashboardIndexRoute
+  '/clients/': typeof ClientsIndexRoute
+  '/printers/': typeof PrintersIndexRoute
+  '/products/': typeof ProductsIndexRoute
+  '/quotes/': typeof QuotesIndexRoute
+  '/settings/': typeof SettingsIndexRoute
+  '/spools/': typeof SpoolsIndexRoute
+  '/quotes/$number/pdf': typeof QuotesNumberPdfRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/design-system': typeof DesignSystemRoute
+  '/clients/$id': typeof ClientsIdRoute
+  '/quotes/$number': typeof QuotesNumberRoute
+  '/quotes/new': typeof QuotesNewRoute
+  '/': typeof dashboardIndexRoute
+  '/clients': typeof ClientsIndexRoute
+  '/printers': typeof PrintersIndexRoute
+  '/products': typeof ProductsIndexRoute
+  '/quotes': typeof QuotesIndexRoute
+  '/settings': typeof SettingsIndexRoute
+  '/spools': typeof SpoolsIndexRoute
+  '/quotes/$number/pdf': typeof QuotesNumberPdfRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
   '/design-system': typeof DesignSystemRoute
+  '/clients/$id': typeof ClientsIdRoute
+  '/quotes/$number': typeof QuotesNumberRoute
+  '/quotes/new': typeof QuotesNewRoute
+  '/(dashboard)/': typeof dashboardIndexRoute
+  '/clients/': typeof ClientsIndexRoute
+  '/printers/': typeof PrintersIndexRoute
+  '/products/': typeof ProductsIndexRoute
+  '/quotes/': typeof QuotesIndexRoute
+  '/settings/': typeof SettingsIndexRoute
+  '/spools/': typeof SpoolsIndexRoute
+  '/quotes/$number_/pdf': typeof QuotesNumberPdfRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/design-system'
+  fullPaths:
+    | '/design-system'
+    | '/clients/$id'
+    | '/quotes/$number'
+    | '/quotes/new'
+    | '/'
+    | '/clients/'
+    | '/printers/'
+    | '/products/'
+    | '/quotes/'
+    | '/settings/'
+    | '/spools/'
+    | '/quotes/$number/pdf'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/design-system'
-  id: '__root__' | '/' | '/design-system'
+  to:
+    | '/design-system'
+    | '/clients/$id'
+    | '/quotes/$number'
+    | '/quotes/new'
+    | '/'
+    | '/clients'
+    | '/printers'
+    | '/products'
+    | '/quotes'
+    | '/settings'
+    | '/spools'
+    | '/quotes/$number/pdf'
+  id:
+    | '__root__'
+    | '/design-system'
+    | '/clients/$id'
+    | '/quotes/$number'
+    | '/quotes/new'
+    | '/(dashboard)/'
+    | '/clients/'
+    | '/printers/'
+    | '/products/'
+    | '/quotes/'
+    | '/settings/'
+    | '/spools/'
+    | '/quotes/$number_/pdf'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
   DesignSystemRoute: typeof DesignSystemRoute
+  ClientsIdRoute: typeof ClientsIdRoute
+  QuotesNumberRoute: typeof QuotesNumberRoute
+  QuotesNewRoute: typeof QuotesNewRoute
+  dashboardIndexRoute: typeof dashboardIndexRoute
+  ClientsIndexRoute: typeof ClientsIndexRoute
+  PrintersIndexRoute: typeof PrintersIndexRoute
+  ProductsIndexRoute: typeof ProductsIndexRoute
+  QuotesIndexRoute: typeof QuotesIndexRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
+  SpoolsIndexRoute: typeof SpoolsIndexRoute
+  QuotesNumberPdfRoute: typeof QuotesNumberPdfRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/design-system': {
       id: '/design-system'
       path: '/design-system'
@@ -65,22 +195,110 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DesignSystemRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/(dashboard)/': {
+      id: '/(dashboard)/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof dashboardIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clients/': {
+      id: '/clients/'
+      path: '/clients'
+      fullPath: '/clients/'
+      preLoaderRoute: typeof ClientsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clients/$id': {
+      id: '/clients/$id'
+      path: '/clients/$id'
+      fullPath: '/clients/$id'
+      preLoaderRoute: typeof ClientsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/printers/': {
+      id: '/printers/'
+      path: '/printers'
+      fullPath: '/printers/'
+      preLoaderRoute: typeof PrintersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/products/': {
+      id: '/products/'
+      path: '/products'
+      fullPath: '/products/'
+      preLoaderRoute: typeof ProductsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quotes/': {
+      id: '/quotes/'
+      path: '/quotes'
+      fullPath: '/quotes/'
+      preLoaderRoute: typeof QuotesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quotes/$number': {
+      id: '/quotes/$number'
+      path: '/quotes/$number'
+      fullPath: '/quotes/$number'
+      preLoaderRoute: typeof QuotesNumberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quotes/new': {
+      id: '/quotes/new'
+      path: '/quotes/new'
+      fullPath: '/quotes/new'
+      preLoaderRoute: typeof QuotesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/': {
+      id: '/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/spools/': {
+      id: '/spools/'
+      path: '/spools'
+      fullPath: '/spools/'
+      preLoaderRoute: typeof SpoolsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quotes/$number_/pdf': {
+      id: '/quotes/$number_/pdf'
+      path: '/quotes/$number/pdf'
+      fullPath: '/quotes/$number/pdf'
+      preLoaderRoute: typeof QuotesNumberPdfRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
   DesignSystemRoute: DesignSystemRoute,
+  ClientsIdRoute: ClientsIdRoute,
+  QuotesNumberRoute: QuotesNumberRoute,
+  QuotesNewRoute: QuotesNewRoute,
+  dashboardIndexRoute: dashboardIndexRoute,
+  ClientsIndexRoute: ClientsIndexRoute,
+  PrintersIndexRoute: PrintersIndexRoute,
+  ProductsIndexRoute: ProductsIndexRoute,
+  QuotesIndexRoute: QuotesIndexRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
+  SpoolsIndexRoute: SpoolsIndexRoute,
+  QuotesNumberPdfRoute: QuotesNumberPdfRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
+import type { startInstance } from './start.ts'
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }

@@ -10,14 +10,17 @@ Load the `frontend-design` skill first: each proposal has its own direction, not
 ## 1. Brief
 
 - If the Product section of `INTENT.md` exists, start from it. Otherwise ask the user and write it in a few lines: the project's goal, for whom, what it starts from, its tone.
-- Read only the variable names in `src/styles.css`, not their values: they are what the proposals use. Do not read the shadcn components.
+- Do not start from `src/styles.css` or the shadcn components: designing with their variables limits a direction to colors, two fonts and a radius, and three proposals come out as one theme recolored. The variables come at step 4, once a direction is chosen.
 
 ## 2. Three proposals on a canvas
 
 - Call the artifacts `guide` with `intent: "design"`, then `create_from_type` with the Design type it names, titled `Design system · <project>`.
-- Three clearly different directions, one artboard each, side by side. Each one shows:
-  - its values written with those variables; a new token only for a role they do not cover (a status, success): the canvas never uses a hard-coded color;
-  - its colors, light and dark;
+- Three clearly different directions, one artboard each, side by side, each drawn for itself, without a shared artboard template:
+  - its own visual language: layout, shapes, borders, shadows, textures, density, treatment of headings;
+  - fonts from different families from one direction to the next (serif, monospace, display, rounded, condensed…);
+  - its inspiration taken from the product's world, as the Product section describes it.
+- Each one shows:
+  - its colors, light and dark, each defined once as a CSS variable named after its role, so the canvas never repeats a hard-coded color;
   - its fonts (Google Fonts or Fontsource);
   - its text sizes, on the Tailwind scale;
   - its radius and spacing;
@@ -35,9 +38,9 @@ Load the `frontend-design` skill first: each proposal has its own direction, not
 
 ## 4. Apply the choice
 
-- `src/styles.css`: copy the variable values of the validated direction, as they are.
+- `src/styles.css`: translate the validated direction into the existing variables, one value each, light and dark; a new token only for a role they do not cover (a status, success, a pattern of the direction). A shape the variables cannot hold (a cut corner, a texture) becomes a utility in `src/styles.css`.
 - Fonts: install them and remove the ones no longer used.
-- `/design-system` route: create or update it; it shows every token and every component in `src/components/ui/`.
+- `/design-system` route: create or update it; it shows every token and every component in `src/components/ui/`, a card in full (header, action, content, footer) included.
 - Optional, if the user wants it: copy the final canvas sources to `doc/visuals/design-system/project/`, following the `design-canvases` rule.
 
 ## Verify

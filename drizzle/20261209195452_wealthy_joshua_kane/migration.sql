@@ -1,0 +1,1 @@
+ALTER TABLE "wear_part_replacements" ADD COLUMN "recordedAt" timestamp with time zone DEFAULT now() NOT NULL;

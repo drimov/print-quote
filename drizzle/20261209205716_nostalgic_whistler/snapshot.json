@@ -1,0 +1,69 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5c6d82eb-cc67-4811-ba94-1a0540df6e5a",
+  "prevIds": [
+    "88613559-9d20-4120-817f-c98e5557dad7"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "companyLogoMimeType"
+      ],
+      "writes": [
+        "s|col|public.settings.companyLogoMimeType",
+        "n|col|public.settings.companyLogoMimeType",
+        "e|col|public.settings.companyLogoMimeType"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "settings",
+        "companyLogo"
+      ],
+      "writes": [
+        "s|col|public.settings.companyLogo",
+        "n|col|public.settings.companyLogo",
+        "e|col|public.settings.companyLogo"
+      ],
+      "reads": [
+        "n|tbl|public.settings",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settings",
+        "name": "companyLogoMimeType",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"settings\",\"companyLogo\"]"
+    }
+  ]
+}

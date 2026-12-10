@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Éditorial</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Instrument+Sans:wght@400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,p{margin:0}
+</style>
+</helmet>
+<div style="--background: #FFFFFF; --foreground: #111111; --muted-foreground: #4F4F4F; --border: #111111; --hairline: #CFCFCF; --input: #111111; --primary: #1B3FA6; --primary-foreground: #FFFFFF; --destructive: #B3261E; --success: #1E6B3C; --status-draft: #6B6B6B; --status-sent: #8A5A00; --status-accepted: #6B2FA3; --status-declined: #9C2E6B; --chart-1: #111111; --chart-2: #1B3FA6; --chart-3: #9A9A9A; --chart-4: #C9A227; --chart-5: #5C7A99; --radius: 0rem; --font-heading: 'Instrument Serif', serif; --font-sans: 'Instrument Sans', sans-serif; width: 720px; box-sizing: border-box; padding: 56px 56px 48px; background: var(--background); color: var(--foreground); font-family: var(--font-sans); display: flex; flex-direction: column; gap: 36px">
+
+<header style="display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px; border-bottom: 1px solid var(--border)">
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted-foreground)"><span>Thème 2</span><span>Serif et filets</span></div>
+<h1 style="font-family: var(--font-heading); font-weight: 400; font-size: 88px; line-height: 0.9; letter-spacing: -0.02em">Éditorial</h1>
+<p style="font-family: var(--font-heading); font-size: 22px; line-height: 1.35; max-width: 520px">Une page de magazine plutôt qu’un logiciel : grands titres en Instrument Serif, texte en Instrument Sans, filets fins, champs soulignés, un seul bleu encre pour agir.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="font-family: var(--font-heading); font-weight: 400; font-size: 32px; line-height: 1">Nouveau projet</h2>
+<p style="font-size: 13px; line-height: 1.55; color: var(--muted-foreground)">Renseignez le nom et l’échéance, vous pourrez tout modifier ensuite.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="e-nom" style="font-size: 12px; color: var(--muted-foreground)">Nom du projet</label>
+<input id="e-nom" value="Refonte du catalogue" style="height: 40px; box-sizing: border-box; padding: 0; border: 0; border-bottom: 1px solid var(--input); background: transparent; color: var(--foreground); font: 400 26px var(--font-heading)">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="e-date" style="font-size: 12px; color: var(--muted-foreground)">Échéance</label>
+<input id="e-date" value="31/02/2027" aria-invalid="true" aria-describedby="e-date-err" style="height: 40px; box-sizing: border-box; padding: 0; border: 0; border-bottom: 2px solid var(--destructive); background: transparent; color: var(--foreground); font: 400 26px var(--font-heading)">
+<p id="e-date-err" style="font-size: 13px; font-style: italic; color: var(--destructive)">Cette date n’existe pas.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="e-eq" style="font-size: 12px; color: var(--muted-foreground)">Équipe</label>
+<select id="e-eq" style="height: 40px; padding: 0; border: 0; border-bottom: 1px solid var(--input); background: transparent; color: var(--foreground); font: 400 26px var(--font-heading)"><option>Studio</option><option>Production</option></select>
+</div>
+<div style="display: flex; align-items: center; gap: 24px">
+<button type="button" style="height: 44px; padding: 0 22px; border: 0; border-radius: 0; background: var(--primary); color: var(--primary-foreground); font: 600 14px var(--font-sans)">Créer le projet</button>
+<a href="#" style="font-size: 14px; color: var(--foreground); text-underline-offset: 4px">Annuler</a>
+</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 32px; padding-top: 28px; border-top: 1px solid var(--border)">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="font-size: 12px; color: var(--muted-foreground)">Chiffre d’affaires</p>
+<p style="font-family: var(--font-heading); font-size: 52px; line-height: 0.95">48 250 €</p>
+<p style="font-size: 13px; color: var(--success)">+ 12 % sur un mois</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-end; gap: 14px; height: 90px; border-bottom: 1px solid var(--border)" aria-hidden="true">
+<span style="flex: 1; height: 40%; background: var(--chart-3)"></span>
+<span style="flex: 1; height: 65%; background: var(--chart-3)"></span>
+<span style="flex: 1; height: 50%; background: var(--chart-5)"></span>
+<span style="flex: 1; height: 85%; background: var(--chart-2)"></span>
+<span style="flex: 1; height: 100%; background: var(--chart-1)"></span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px">
+<span style="display: inline-flex; align-items: center; gap: 6px; color: var(--status-draft)"><span style="width: 7px; height: 7px; border-radius: 999px; background: var(--status-draft)"></span>Brouillon</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; color: var(--status-sent)"><span style="width: 7px; height: 7px; border-radius: 999px; background: var(--status-sent)"></span>Envoyé</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; color: var(--status-accepted)"><span style="width: 7px; height: 7px; border-radius: 999px; background: var(--status-accepted)"></span>Accepté</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; color: var(--status-declined)"><span style="width: 7px; height: 7px; border-radius: 999px; background: var(--status-declined)"></span>Refusé</span>
+</div>
+<p role="status" style="font-family: var(--font-heading); font-size: 20px; font-style: italic; color: var(--success); padding-top: 10px; border-top: 1px solid var(--hairline)">Projet créé.</p>
+</div>
+</div>
+
+<div style="--background: #111111; --foreground: #F2F0EB; --border: #F2F0EB; --primary: #8FA8FF; display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--background); color: var(--foreground)">
+<p style="font-family: var(--font-heading); font-size: 20px; flex: 1">En sombre : encre claire sur noir, filets clairs, bleu adouci.</p>
+<span style="width: 30px; height: 30px; background: var(--foreground)"></span>
+<span style="width: 30px; height: 30px; background: var(--primary)"></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":1220}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

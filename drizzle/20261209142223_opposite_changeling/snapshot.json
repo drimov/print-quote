@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1a81a6d9-fdcc-40c7-95d2-93aa742a33bb",
+  "prevIds": [
+    "4575a6b4-f1fc-49be-aa3b-44040983f615"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "spools",
+        "archivedAt"
+      ],
+      "writes": [
+        "s|col|public.spools.archivedAt",
+        "n|col|public.spools.archivedAt",
+        "e|col|public.spools.archivedAt"
+      ],
+      "reads": [
+        "n|tbl|public.spools",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "spools",
+        "name": "archivedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

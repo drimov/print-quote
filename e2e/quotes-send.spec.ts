@@ -1,0 +1,56 @@
+import { openPage, reloadPage } from "./helpers"
+import { attachmentOf, findMail } from "./mailpit"
+import { createDraftQuote, e2eSender, saveE2eSender } from "./quotes"
+import { expect, test } from "./test"
+
+// The tests run one after the other. Only the email of this run's subject is
+// read from Mailpit.
+test.describe.configure({ mode: "serial" })
+
+const run = Date.now()
+const client = "contact@garage-moreau.fr"
+
+test("a draft's email, prefilled then edited, leaves from the sender address with its PDF, and the quote is sent", async ({
+  page,
+  request
+}) => {
+  await saveE2eSender(page)
+  const quoteNumber = await createDraftQuote(page, run)
+  await openPage(page, `/quotes/${quoteNumber}`)
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: "Envoyer au client" })
+    .click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByLabel("À")).toHaveValue(client)
+  await expect(dialog.getByLabel("Objet")).toHaveValue(
+    new RegExp(`^Devis ${quoteNumber} : support-${run}$`)
+  )
+  await expect(dialog.getByLabel("Message")).toHaveValue(
+    new RegExp(`Vous trouverez ci-joint notre devis pour support-${run}\\.`)
+  )
+
+  const subject = `Votre devis ${quoteNumber} (${run})`
+  await dialog.getByLabel("Objet").fill(subject)
+  await dialog.getByLabel("Message").fill(`Bonjour,\n\nVotre devis ${run}.`)
+  await dialog.getByRole("button", { name: "Envoyer" }).click()
+
+  await expect(page.getByText(`Devis envoyé à ${client}.`)).toBeVisible()
+  await expect(dialog).toBeHidden()
+  const header = page.locator("header").filter({ hasText: quoteNumber })
+  await expect(header.getByText("Envoyé", { exact: true })).toBeVisible()
+  await reloadPage(page)
+  await expect(header.getByText("Envoyé", { exact: true })).toBeVisible()
+
+  const mail = await findMail(request, subject)
+  expect(mail.From.Address).toBe(e2eSender)
+  expect(mail.To.map((to) => to.Address)).toEqual([client])
+  const [attachment, ...others] = mail.Attachments
+  expect(others).toEqual([])
+  expect(attachment).toMatchObject({
+    FileName: `${quoteNumber}.pdf`,
+    ContentType: "application/pdf"
+  })
+  const pdf = await attachmentOf(request, mail, attachment?.PartID ?? "")
+  expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-")
+})

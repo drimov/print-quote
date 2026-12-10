@@ -19,7 +19,7 @@ Every tool command is checked against its docs or its `--help` before it runs, n
 
 - TanStack Start (file router, Tailwind, pnpm, no examples), then Vite+ on it. Delete the starter's example routes and components.
 - The import alias is `@/*` → `src/*` (`tsconfig.json` paths), shadcn's default: the rules and the lint restrictions use it.
-- `package.json`: pnpm and Node pinned (`packageManager`, `devEngines.runtime`); `vite` overridden to `@voidzero-dev/vite-plus-core`, bumped together with `vite-plus`; the scripts `test:e2e`, `db:generate`, `db:migrate`, `db:seed` reserved for the stories.
+- `package.json`: pnpm and Node pinned (`packageManager`, `devEngines.runtime`); `vite` overridden to `@voidzero-dev/vite-plus-core`, bumped together with `vite-plus`; the scripts `test:e2e`, `db:generate`, `db:migrate`, `db:reset` reserved for the stories.
 - `vite.config.ts`: the `nitro()` plugin; `routeFileIgnorePattern: "__tests__"`; devtools closed in production; Vitest with two projects, `node` (`*.test.ts`) and `dom` (`*.test.tsx`, jsdom), 100% coverage on `src/services/**/*.service.ts`.
 
 ## 3. Vulnerabilities
@@ -29,15 +29,16 @@ Every tool command is checked against its docs or its `--help` before it runs, n
 
 ## 4. UI base
 
-- shadcn on Base UI; `button`, `input`, `label`, `sonner`. The others come with the screens.
+- shadcn on Base UI; `button`, `input`, `label`, `sonner`, `card`. The others come with the screens.
 - A light and dark `theme-provider`; the neutral shadcn tokens in `src/styles.css`, which the `design-system` skill replaces.
 - The `/design-system` route: every token and every component of `src/components/ui/`.
 - `src/__tests__/theme.test.ts`: every token of `:root` exists in `.dark`.
-- The UI labels module, empty.
+- The shared labels module (domain values and business errors), empty.
 
 ## 5. End-to-end tests
 
 - Playwright, Chromium installed through `vp exec playwright`; specs in `e2e/`, results in `e2e/.results`.
+- `e2e/responsive.spec.ts`: every route without a parameter, at every "overflow at" width of the `ui` rule; the page never scrolls horizontally (`scrollWidth <= clientWidth`).
 
 ## 6. Lint
 

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Néo-brutaliste</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,p{margin:0}
+</style>
+</helmet>
+<div style="--background: #FFFFFF; --foreground: #0A0A0A; --card: #FFFFFF; --muted: #F2F2F2; --muted-foreground: #3D3D3D; --border: #0A0A0A; --input: #0A0A0A; --primary: #FF4FA3; --primary-foreground: #0A0A0A; --secondary: #FFE14D; --secondary-foreground: #0A0A0A; --accent: #B6F36A; --accent-foreground: #0A0A0A; --destructive: #D91E18; --success: #0F7A35; --status-draft: #DADADA; --status-sent: #8FB3FF; --status-accepted: #C9A8FF; --status-declined: #FFB27A; --chart-1: #FF4FA3; --chart-2: #2F5BFF; --chart-3: #FFE14D; --chart-4: #B6F36A; --chart-5: #0A0A0A; --radius: 0rem; --font-heading: 'Archivo Black', sans-serif; --font-sans: 'IBM Plex Mono', monospace; width: 720px; box-sizing: border-box; padding: 40px; background: var(--background); color: var(--foreground); font-family: var(--font-sans); display: flex; flex-direction: column; gap: 28px">
+
+<div style="background: var(--secondary); border: 3px solid var(--border); box-shadow: 8px 8px 0 var(--border); padding: 24px 28px; display: flex; flex-direction: column; gap: 10px">
+<p style="font-size: 13px; font-weight: 700">Thème 1</p>
+<h1 style="font-family: var(--font-heading); font-size: 64px; line-height: 0.95">Néo-brutaliste</h1>
+<p style="font-size: 14px; line-height: 1.5">Bordures noires de 3 px, ombres dures décalées, aucun arrondi, des aplats rose, jaune et vert acide. Titres en Archivo Black, tout le reste en IBM Plex Mono. Bruyant, assumé, impossible à confondre.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start">
+<div style="border: 3px solid var(--border); box-shadow: 6px 6px 0 var(--border); padding: 22px; display: flex; flex-direction: column; gap: 16px; background: var(--card)">
+<h2 style="font-family: var(--font-heading); font-size: 28px; line-height: 1">Nouveau projet</h2>
+<p style="font-size: 13px; line-height: 1.5">Renseignez le nom et l’échéance, vous pourrez tout modifier ensuite.</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="b-nom" style="font-size: 13px; font-weight: 700">Nom du projet</label>
+<input id="b-nom" value="Refonte du catalogue" style="height: 42px; box-sizing: border-box; padding: 0 12px; border: 3px solid var(--input); border-radius: 0; background: var(--background); color: var(--foreground); font: 500 14px var(--font-sans)">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="b-date" style="font-size: 13px; font-weight: 700">Échéance</label>
+<input id="b-date" value="31/02/2027" aria-invalid="true" aria-describedby="b-date-err" style="height: 42px; box-sizing: border-box; padding: 0 12px; border: 3px solid var(--destructive); border-radius: 0; background: var(--background); color: var(--foreground); font: 500 14px var(--font-sans)">
+<p id="b-date-err" style="font-size: 12px; font-weight: 700; color: var(--destructive)">Cette date n’existe pas.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="b-eq" style="font-size: 13px; font-weight: 700">Équipe</label>
+<select id="b-eq" style="height: 42px; padding: 0 10px; border: 3px solid var(--input); border-radius: 0; background: var(--background); color: var(--foreground); font: 500 14px var(--font-sans)"><option>Studio</option><option>Production</option></select>
+</div>
+<div style="display: flex; gap: 14px; padding-top: 4px">
+<button type="button" style="height: 46px; padding: 0 18px; border: 3px solid var(--border); border-radius: 0; box-shadow: 4px 4px 0 var(--border); background: var(--primary); color: var(--primary-foreground); font: 700 14px var(--font-sans)">Créer le projet</button>
+<button type="button" style="height: 46px; padding: 0 18px; border: 3px solid var(--border); border-radius: 0; background: var(--background); color: var(--foreground); font: 700 14px var(--font-sans)">Annuler</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="border: 3px solid var(--border); box-shadow: 6px 6px 0 var(--border); padding: 18px; background: var(--accent); color: var(--accent-foreground); display: flex; flex-direction: column; gap: 8px">
+<p style="font-size: 13px; font-weight: 700">Chiffre d’affaires</p>
+<p style="font-family: var(--font-heading); font-size: 36px; line-height: 1">48 250 €</p>
+<p style="font-size: 13px; font-weight: 700">+ 12 % sur un mois</p>
+<div style="display: flex; align-items: flex-end; gap: 6px; height: 64px; padding-top: 6px" aria-hidden="true">
+<span style="flex: 1; height: 40%; border: 2px solid var(--border); background: var(--chart-1)"></span>
+<span style="flex: 1; height: 65%; border: 2px solid var(--border); background: var(--chart-2)"></span>
+<span style="flex: 1; height: 50%; border: 2px solid var(--border); background: var(--chart-3)"></span>
+<span style="flex: 1; height: 85%; border: 2px solid var(--border); background: var(--background)"></span>
+<span style="flex: 1; height: 100%; border: 2px solid var(--border); background: var(--chart-5)"></span>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 4px 10px; border: 2px solid var(--border); background: var(--status-draft); font-size: 12px; font-weight: 700">Brouillon</span>
+<span style="padding: 4px 10px; border: 2px solid var(--border); background: var(--status-sent); font-size: 12px; font-weight: 700">Envoyé</span>
+<span style="padding: 4px 10px; border: 2px solid var(--border); background: var(--status-accepted); font-size: 12px; font-weight: 700">Accepté</span>
+<span style="padding: 4px 10px; border: 2px solid var(--border); background: var(--status-declined); font-size: 12px; font-weight: 700">Refusé</span>
+</div>
+<div role="status" style="border: 3px solid var(--border); padding: 12px 14px; background: var(--background); font-size: 13px; font-weight: 700; display: flex; gap: 10px; align-items: center">
+<span style="width: 14px; height: 14px; background: var(--success); border: 2px solid var(--border)"></span>Projet créé.</div>
+</div>
+</div>
+
+<div style="--background: #0A0A0A; --foreground: #FFFFFF; --border: #FFFFFF; --primary: #FF6FB5; --secondary: #FFE14D; --accent: #C4FF7A; --chart-2: #6F8CFF; display: flex; align-items: center; gap: 14px; padding: 16px; border: 3px solid var(--border); background: var(--background); color: var(--foreground)">
+<p style="font-size: 13px; font-weight: 700; flex: 1">En sombre : fond noir, bordures et ombres blanches, mêmes aplats.</p>
+<span style="width: 34px; height: 34px; border: 2px solid var(--border); background: var(--primary)"></span>
+<span style="width: 34px; height: 34px; border: 2px solid var(--border); background: var(--secondary)"></span>
+<span style="width: 34px; height: 34px; border: 2px solid var(--border); background: var(--accent)"></span>
+<span style="width: 34px; height: 34px; border: 2px solid var(--border); background: var(--chart-2)"></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

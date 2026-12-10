@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # Throwaway PostgreSQL for this job only: its password is not a secret.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: print_quote_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 2s --health-retries 15
+    env:
+      DATABASE_URL: postgres://ci:ci@localhost:5432/print_quote_test
+      TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/print_quote_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+      - run: vp check
+      - run: vp run db:migrate
+      - run: vp test --coverage
+
+  e2e:
+    runs-on: ubuntu-latest
+    # Throwaway PostgreSQL for this job only: its password is not a secret.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: print_quote_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 2s --health-retries 15
+      # Catches the emails the app sends; the e2e tests read them by its API.
+      mailpit:
+        image: axllent/mailpit
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      DATABASE_URL: postgres://ci:ci@localhost:5432/print_quote_test
+      TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/print_quote_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+      - run: vp exec playwright install --with-deps chromium
+      # Every page reads the settings (currency): the database is migrated before
+      # the servers start, not only in the e2e global setup that runs after them.
+      - run: vp run db:migrate
+      - run: vp run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results
+          path: e2e/.results
+          retention-days: 7
