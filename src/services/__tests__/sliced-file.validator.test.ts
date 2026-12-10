@@ -47,6 +47,14 @@ describe("gcodeComments", () => {
       Effect.runSync(readGcode("plate.gcode", gcodeComments(plate)))
     ).toEqual(whole)
   })
+
+  it("reads the same values from a plate with \\r\\n line endings", () => {
+    const crlf = plate.replaceAll("\n", "\r\n")
+
+    expect(
+      Effect.runSync(readGcode("plate.gcode", gcodeComments(crlf)))
+    ).toEqual(Effect.runSync(readGcode("plate.gcode", plate)))
+  })
 })
 
 describe("gcodeUploadSchema", () => {

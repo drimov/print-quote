@@ -37,7 +37,8 @@ export function useGcodeImport(
     setReading(true)
     try {
       // Only its comments leave: the server reads nothing else, and a whole
-      // G-code may be too large for the host to accept.
+      // G-code may be too large for the host to accept. The whole text is read
+      // in memory, accepted for the 50 Mo limit (a few hundred Mo at worst).
       const comments = gcodeComments(await file.text())
       const form = new FormData()
       form.set(gcodeField, new File([comments], file.name, { type: file.type }))
