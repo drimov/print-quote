@@ -49,6 +49,23 @@ test.describe("desktop layout", () => {
     await page.close()
   })
 
+  // The spools grid already has several columns from the md breakpoint.
+  test("a card of /spools is one column of several at 768px", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 768, height: 900 })
+    await openPage(page, "/spools")
+    const card = page.locator("article").first()
+    await expect(card).toBeVisible()
+    const columns = await card.evaluate(
+      (element) =>
+        getComputedStyle(
+          element.parentElement as HTMLElement
+        ).gridTemplateColumns.split(" ").length
+    )
+    expect(columns).toBeGreaterThan(1)
+  })
+
   for (const width of [1024, 1280, 1920]) {
     test(`the 12-month chart stays under 600px high at ${width}px`, async ({
       page
@@ -60,6 +77,9 @@ test.describe("desktop layout", () => {
       })
       const box = await chart.boundingBox()
       expect(box?.height).toBeLessThan(600)
+      // The chart stays inside its panel: it never sets the panel's height.
+      const panel = await chart.locator("xpath=ancestor::div[1]").boundingBox()
+      expect(box?.height).toBeLessThanOrEqual(panel?.height ?? 0)
     })
 
     // A printer card needs 400px for its wear parts table: one column at 1024.
