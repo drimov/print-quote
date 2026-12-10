@@ -71,7 +71,9 @@ ALLOW_REMOTE_RESET=ep-….neon.tech
 ```
 
 - `DATABASE_URL` : l'URL directe de la base Neon (pas celle qui contient `-pooler`), avec `sslmode=require`.
-- `ALLOW_REMOTE_RESET` : l'hôte de cette même URL, recopié tel quel. Sans lui, ou avec un autre hôte, le reset et le vidage refusent : aucune base en ligne n'est vidée par erreur.
+- `ALLOW_REMOTE_RESET` : l'hôte de cette même URL, recopié ; majuscules et espaces autour sont ignorés. Sans lui, ou avec un autre hôte, le reset et le vidage refusent : aucune base en ligne n'est vidée par erreur.
+
+⚠️ Une `DATABASE_URL` déjà exportée dans le shell l'emporte sur `.env` (`--env-file` n'écrase pas une variable existante) : `unset DATABASE_URL` avant de lancer les commandes `:online`, sinon elles visent cette base-là.
 
 Puis :
 
