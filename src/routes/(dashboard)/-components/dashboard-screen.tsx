@@ -1,7 +1,23 @@
 import { Link } from "@tanstack/react-router"
+import { Bar, BarChart, XAxis } from "recharts"
 
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
+import {
+  type ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent
+} from "@/components/ui/chart"
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from "@/components/ui/table"
 import {
   formatCents,
   formatGrams,
@@ -179,14 +195,36 @@ function IndicatorValue({ value }: { value: string }) {
   )
 }
 
-// The tooltip of the first months opens to the right, of the last ones to the
-// left, so that it stays inside the chart.
-const tooltipAlign = (index: number, count: number) =>
-  index < 2
-    ? "left-0"
-    : index >= count - 2
-      ? "right-0"
-      : "left-1/2 -translate-x-1/2"
+// The two series of the chart, in the theme's chart colors.
+const chartConfig = {
+  revenue: { label: "Chiffre d’affaires", color: "var(--chart-5)" },
+  netProfit: { label: "Bénéfice net", color: "var(--chart-1)" }
+} satisfies ChartConfig
+
+// A month under its bars: its initial on a phone, its short name above.
+function MonthTick({
+  x,
+  y,
+  payload
+}: {
+  x?: number | string
+  y?: number | string
+  payload?: { value: string }
+}) {
+  const month = payload?.value ?? ""
+  return (
+    <text
+      x={x}
+      y={y}
+      dy={12}
+      textAnchor="middle"
+      className="fill-muted-foreground text-xs"
+    >
+      <tspan className="md:hidden">{formatMonthInitial(month)}</tspan>
+      <tspan className="hidden md:inline">{formatShortMonth(month)}</tspan>
+    </text>
+  )
+}
 
 function MonthsChart({
   months,
@@ -197,6 +235,11 @@ function MonthsChart({
 }) {
   const first = months[0]?.month ?? ""
   const last = months.at(-1)?.month ?? ""
+  const data = months.map((month) => ({
+    month: month.month,
+    revenue: month.revenueCents,
+    netProfit: month.netProfitCents
+  }))
   return (
     <div
       className={cn(panel, "flex min-w-0 flex-col gap-2.5 p-4.5 corner-cut")}
@@ -216,94 +259,78 @@ function MonthsChart({
       </div>
       <figure
         aria-label={`Chiffre d’affaires et bénéfice net par mois, de ${formatMonthSpan(first, last)}`}
-        className="relative min-h-[190px] flex-1 border-b border-border"
+        className="flex min-h-[190px] flex-1 flex-col"
       >
-        {/* Out of the flow, the bars take the height the panel gives them:
-            in the flow, their 1:100 SVG would set it (about 2 000 px). */}
-        <div className="group/bars absolute inset-0 flex items-end gap-1.5">
-          {months.map((month, index) => {
-            const name = formatMonthYear(month.month)
-            const revenue = money(month.revenueCents)
-            const netProfit = money(month.netProfitCents)
-            return (
-              <div
-                key={month.month}
-                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focus shows the month's tooltip, as hover does
-                tabIndex={0}
-                aria-label={`${name} : chiffre d’affaires ${revenue}, bénéfice net ${netProfit}`}
-                className="group/month relative flex h-full flex-1 items-end gap-0.5 outline-none group-focus-within/bars:opacity-45 group-hover/bars:opacity-45 hover:opacity-100! focus:opacity-100!"
-              >
-                <Bar share={month.revenueShare} className="fill-chart-5" />
-                <Bar share={month.netProfitShare} className="fill-chart-1" />
-                <span
-                  aria-hidden
-                  className={cn(
-                    "absolute top-0 z-10 hidden min-w-[190px] flex-col gap-1 rounded-lg border border-border bg-popover px-2.5 py-2 text-[13px] whitespace-nowrap text-popover-foreground shadow-lg group-hover/month:flex group-focus/month:flex",
-                    tooltipAlign(index, months.length)
+        <ChartContainer
+          config={chartConfig}
+          className="aspect-auto min-h-[190px] w-full flex-1"
+        >
+          <BarChart accessibilityLayer data={data} barGap={2}>
+            <XAxis
+              dataKey="month"
+              tickLine={false}
+              interval={0}
+              tick={<MonthTick />}
+            />
+            <ChartTooltip
+              cursor={false}
+              content={
+                <ChartTooltipContent
+                  labelFormatter={(_, payload) =>
+                    formatMonthYear(String(payload[0]?.payload?.month ?? first))
+                  }
+                  formatter={(value, name) => (
+                    <span className="flex w-full items-center gap-1.5">
+                      <i
+                        className={cn(
+                          "size-2 flex-none",
+                          name === "revenue" ? "bg-chart-5" : "bg-chart-1"
+                        )}
+                      />
+                      {chartConfig[name as keyof typeof chartConfig].label}
+                      <b className="ml-auto pl-3 tabular-nums">
+                        {money(Number(value))}
+                      </b>
+                    </span>
                   )}
-                >
-                  <b>{name}</b>
-                  <TooltipRow
-                    label="Chiffre d’affaires"
-                    value={revenue}
-                    swatch="bg-chart-5"
-                  />
-                  <TooltipRow
-                    label="Bénéfice net"
-                    value={netProfit}
-                    swatch="bg-chart-1"
-                  />
-                </span>
-              </div>
-            )
-          })}
-        </div>
+                />
+              }
+            />
+            {/* No growing animation: the figures show at once, calm. */}
+            <Bar
+              dataKey="revenue"
+              fill="var(--color-revenue)"
+              isAnimationActive={false}
+            />
+            <Bar
+              dataKey="netProfit"
+              fill="var(--color-netProfit)"
+              isAnimationActive={false}
+            />
+          </BarChart>
+        </ChartContainer>
+        {/* The figures of the chart, for screen readers. */}
+        <Table className="sr-only">
+          <TableCaption>12 derniers mois</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Mois</TableHead>
+              <TableHead>Chiffre d’affaires</TableHead>
+              <TableHead>Bénéfice net</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {months.map((month) => (
+              <TableRow key={month.month}>
+                <TableCell>{formatMonthYear(month.month)}</TableCell>
+                <TableCell>{money(month.revenueCents)}</TableCell>
+                <TableCell>{money(month.netProfitCents)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </figure>
-      <div className="flex gap-1.5 text-xs text-muted-foreground">
-        {months.map((month) => (
-          <span key={month.month} className="flex-1 text-center">
-            <span className="hidden md:inline">
-              {formatShortMonth(month.month)}
-            </span>
-            <span className="md:hidden">{formatMonthInitial(month.month)}</span>
-          </span>
-        ))}
-      </div>
     </div>
-  )
-}
-
-// A bar of the chart, as high as its share of the best month. Drawn in SVG:
-// its height is an attribute, where a computed class would not be generated
-// and inline styles are forbidden.
-function Bar({ share, className }: { share: number; className: string }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 1 100"
-      preserveAspectRatio="none"
-      className="h-full flex-1"
-    >
-      <rect y={100 - share} width="1" height={share} className={className} />
-    </svg>
-  )
-}
-
-function TooltipRow({
-  label,
-  value,
-  swatch
-}: {
-  label: string
-  value: string
-  swatch: string
-}) {
-  return (
-    <span className="flex items-center gap-1.5">
-      <i className={cn("size-2 flex-none", swatch)} />
-      {label}
-      <b className="ml-auto pl-3 tabular-nums">{value}</b>
-    </span>
   )
 }
 

@@ -24,14 +24,11 @@ import {
 import { getQuoteSettings } from "@/services/settings.service"
 import { listSpools, type SpoolView } from "@/services/spool.service"
 
-// A month of the chart: its revenue and net profit in cents, and the height
-// of each bar, in percent of the best revenue of the 12 months.
+// A month of the chart: its revenue and net profit in cents.
 export type DashboardMonth = {
   month: string
   revenueCents: number
   netProfitCents: number
-  revenueShare: number
-  netProfitShare: number
 }
 
 // A product or a client that brings in: its amount in cents, and the length
@@ -245,15 +242,10 @@ export const getDashboard = Effect.gen(function* () {
   const monthKeys = Array.from({ length: chartMonths }, (_, index) =>
     shiftMonth(month, index - chartMonths + 1)
   )
-  const figures = monthKeys.map((key) => ({ month: key, ...ofMonth(key) }))
-  const best = Math.max(...figures.map((each) => each.revenueCents))
-  const months = figures.map((each): DashboardMonth => ({
-    month: each.month,
-    revenueCents: each.revenueCents,
-    netProfitCents: each.netProfitCents,
-    revenueShare: share(each.revenueCents, best),
-    netProfitShare: share(each.netProfitCents, best)
-  }))
+  const months = monthKeys.map((key): DashboardMonth => {
+    const { revenueCents, netProfitCents } = ofMonth(key)
+    return { month: key, revenueCents, netProfitCents }
+  })
 
   // A product brings in its lines' part of each total: the rush surcharge,
   // the discount and the minimum price count as in the revenue.

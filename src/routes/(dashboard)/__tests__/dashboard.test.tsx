@@ -141,17 +141,13 @@ describe("DashboardScreen", () => {
         name: "Chiffre d’affaires et bénéfice net par mois, de janvier à décembre 2026"
       })
     )
-    expect(
-      chart.getByLabelText(
-        "Novembre 2026 : chiffre d’affaires 40,00 €, bénéfice net 10,00 €"
-      )
-    ).toBeTruthy()
-    expect(
-      chart.getByLabelText(
-        "Décembre 2026 : chiffre d’affaires 0,00 €, bénéfice net 0,00 €"
-      )
-    ).toBeTruthy()
-    expect(chart.getAllByRole("generic", { name: /2026 :/ })).toHaveLength(12)
+    // The figures of each month, in the table screen readers read.
+    const rows = chart
+      .getAllByRole("row")
+      .map((row) => normalized(row.textContent ?? ""))
+    expect(rows).toHaveLength(13)
+    expect(rows).toContain("Novembre 202640,00 €10,00 €")
+    expect(rows).toContain("Décembre 20260,00 €0,00 €")
   })
 
   it("ranks the products and the clients that brought in the most", async () => {
