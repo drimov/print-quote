@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs"
 
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage, summary, summaryRow } from "./helpers"
+import { expect, test } from "./test"
 
 // The quote is made of a printer, a spool and a client the other specs share:
 // these tests run one after the other, on names of their own for this run.

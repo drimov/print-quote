@@ -7,11 +7,22 @@ import {
   type Request
 } from "@playwright/test"
 
+import { atRest } from "./test"
+
 // Opens a page and waits until React has hydrated it: before that, a click or
 // a typed value is lost.
+// The page left first at rest: never in the middle of a reload.
 export async function openPage(page: Page, path: string) {
+  await atRest(page)
   await page.goto(path)
   await page.waitForLoadState("networkidle")
+}
+
+// Reloads the page, as a person checking what was saved, once at rest: the
+// screen may still be reading its data again after the save's toast.
+export async function reloadPage(page: Page) {
+  await atRest(page)
+  await page.reload()
 }
 
 // The summary column of a quote's page.
@@ -54,6 +65,10 @@ export async function addPrinter(page: Page, model: string) {
   await printerForm.getByLabel("Puissance moyenne").fill("200 W")
   await printerForm.getByRole("button", { name: "Enregistrer" }).click()
   await expect(page.getByText("Imprimante ajoutée.").last()).toBeVisible()
+  // The list read again shows it.
+  await expect(
+    page.getByRole("heading", { name: model, exact: true })
+  ).toBeVisible()
 }
 
 // On the new quote form: creates a client of this company and chooses it.
@@ -65,6 +80,14 @@ export async function addClientFromQuoteForm(page: Page, company: string) {
   await clientForm.getByLabel("Email").fill("contact@example.fr")
   await clientForm.getByRole("button", { name: "Enregistrer" }).click()
   await expect(clientForm).toBeHidden()
+}
+
+// The quote's page once its loader is done: the URL changes before, and a
+// navigation then would cut its loading.
+export async function expectQuoteLoaded(page: Page, quoteNumber: string) {
+  await expect(
+    page.getByRole("heading", { level: 1, name: quoteNumber })
+  ).toBeVisible()
 }
 
 // Creates a draft quote through the screens, with a printer, a spool, a part
@@ -100,6 +123,7 @@ export async function createQuote(page: Page, tag: string, subject: string) {
   await page.getByRole("button", { name: "Calculer le devis" }).click()
   await expect(page).toHaveURL(/\/quotes\/D-\d{8}-\d{2}$/)
   const quoteNumber = new URL(page.url()).pathname.split("/").pop() ?? ""
+  await expectQuoteLoaded(page, quoteNumber)
   return { quoteNumber, company }
 }
 

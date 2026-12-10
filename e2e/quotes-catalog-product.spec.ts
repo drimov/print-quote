@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { createQuote, openPage, summaryRow, taggedGcode } from "./helpers"
+import { expect, test } from "./test"
 
 // Story 23 · Chiffrer un produit du catalogue dans un devis. The product, its
 // printer, spool and client are names of this run; the tests run one after

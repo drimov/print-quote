@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs"
 
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage, summaryRow } from "./helpers"
+import { expect, test } from "./test"
 
 // The spools table is shared by the whole app: these tests run one after the
 // other, the first one before the G-code's spool exists.

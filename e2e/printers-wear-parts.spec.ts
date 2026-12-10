@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { openPage, reloadPage } from "./helpers"
+import { expect, test } from "./test"
 
 // The printers and wear parts tables are shared by the whole app: these tests
 // run one after the other, on the printer the first one adds.
@@ -29,7 +30,7 @@ test("a new printer comes with the usual wear parts, as corrected", async ({
   await form.getByRole("button", { name: "Enregistrer" }).click()
 
   await expect(page.getByText("Imprimante ajoutée.")).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   const printer = card(page)
   await expect(printer.getByRole("row")).toHaveCount(5)
   await expect(
@@ -53,7 +54,7 @@ test("a part with 444 h done out of 480 h shows its usage and an end-of-life ale
   await form.getByRole("button", { name: "Enregistrer" }).click()
 
   await expect(page.getByText("Pièce d’usure ajoutée.")).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(card(page).getByText("444 / 480 h")).toBeVisible()
   await expect(
     card(page).getByText(
@@ -78,7 +79,7 @@ test("a deleted part leaves the table and the hourly wear is computed again", as
       "Buse acier trempé supprimée de la liste des pièces d’usure."
     )
   ).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(card(page).getByText("Buse acier trempé")).toHaveCount(0)
   await expect(card(page).getByText(/\+ usure 0,09 €\/h$/)).toBeVisible()
 })

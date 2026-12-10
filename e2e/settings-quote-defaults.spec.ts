@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { openPage, reloadPage } from "./helpers"
+import { expect, test } from "./test"
 
 // One settings row for the whole app: these tests run one after the other.
 // The currency is left to the euro: the other specs, run in parallel, expect it.
@@ -35,7 +36,7 @@ test("the time zone chosen is kept once saved", async ({ page }) => {
   await expect(
     page.getByText("Devise et fuseau horaire enregistrés.")
   ).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(
     group(page, "Devise et fuseau horaire").getByLabel("Fuseau horaire")
   ).toContainText("America/Toronto")
@@ -58,7 +59,7 @@ test("the validity of a new quote is kept once saved, and refused beyond 365 day
   await panel.getByLabel("Validité").fill("45")
   await panel.getByRole("button", { name: "Enregistrer" }).click()
   await expect(page.getByText("Valeurs par défaut enregistrées.")).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(
     group(page, "Par défaut sur un nouveau devis").getByLabel("Validité")
   ).toHaveValue("45 jours")

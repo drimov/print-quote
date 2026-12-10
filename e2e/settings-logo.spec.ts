@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage, replayUpload } from "./helpers"
 import { createDraftQuote } from "./quotes"
+import { expect, test } from "./test"
 
 // One settings row for the whole app: the logo is uploaded, previewed, then
 // removed, one test after the other, so the other specs find no logo.

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { openPage, reloadPage } from "./helpers"
+import { expect, test } from "./test"
 
 // One settings row for the whole app: these tests run one after the other.
 test.describe.configure({ mode: "serial" })
@@ -37,7 +38,7 @@ test("saving the fixed costs shows the cost of a print hour", async ({
       "Soit 1,40 € ajoutés par heure d’impression (280,50 € ÷ 200 h)."
     )
   ).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(panel.getByLabel("Loyer, part de l’atelier")).toHaveValue(
     "150,00 €"
   )
@@ -53,6 +54,9 @@ test("a change left without saving is not kept", async ({ page }) => {
 
   await panel.getByLabel("Loyer, part de l’atelier").fill("999,00")
   await page.getByRole("link", { name: "Devis" }).first().click()
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Devis", exact: true })
+  ).toBeVisible()
   await openPage(page, "/settings")
 
   await expect(

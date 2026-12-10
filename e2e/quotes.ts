@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 
 import { expect, type Locator, type Page } from "@playwright/test"
 
-import { openPage, summaryRow } from "./helpers"
+import { expectQuoteLoaded, openPage, summaryRow } from "./helpers"
 
 // Creates a draft quote from the synthetic OrcaSlicer G-code, with a printer,
 // a spool, a client and a part named after `run`, so that specs running in
@@ -35,6 +35,10 @@ export async function createDraftQuote(
   await printerForm.getByLabel("Puissance moyenne").fill("200 W")
   await printerForm.getByRole("button", { name: "Enregistrer" }).click()
   await expect(page.getByText("Imprimante ajoutée.").last()).toBeVisible()
+  // The list read again shows it.
+  await expect(
+    page.getByRole("heading", { name: printerModel, exact: true })
+  ).toBeVisible()
 
   await openPage(page, "/quotes/new")
   await page.getByLabel("Fichier G-code").setInputFiles({
@@ -63,7 +67,9 @@ export async function createDraftQuote(
   await page.getByLabel("Quantité").fill(quantity)
   await page.getByRole("button", { name: "Calculer le devis" }).click()
   await expect(page).toHaveURL(/\/quotes\/D-\d{8}-\d{2}$/)
-  return new URL(page.url()).pathname.split("/").pop() ?? ""
+  const quoteNumber = new URL(page.url()).pathname.split("/").pop() ?? ""
+  await expectQuoteLoaded(page, quoteNumber)
+  return quoteNumber
 }
 
 // "1 234,56 €" → 123456 cents.
@@ -165,6 +171,10 @@ export async function recordQuotePrint(
   }
 ) {
   if (quoteNumber) await openPage(page, `/quotes/${quoteNumber}`)
+  const prints = page
+    .getByRole("region", { name: "Impressions enregistrées" })
+    .getByRole("listitem")
+  const before = await prints.count()
   await page
     .getByRole("complementary")
     .getByRole("button", { name: "Enregistrer une impression" })
@@ -176,4 +186,6 @@ export async function recordQuotePrint(
   if (failed) await dialog.getByRole("button", { name: "Ratée" }).click()
   await dialog.getByRole("button", { name: "Enregistrer et déduire" }).click()
   await expect(dialog).toBeHidden()
+  // The quote read again lists it.
+  await expect(prints).toHaveCount(before + 1)
 }

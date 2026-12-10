@@ -1,7 +1,6 @@
-import { expect, test } from "@playwright/test"
-
 import { openPage } from "./helpers"
 import { createDraftQuote, saveE2eSender, sendDraftQuote } from "./quotes"
+import { expect, test } from "./test"
 
 // The tests run one after the other, on a quote of this run: the second opens
 // the quote the first cancelled.

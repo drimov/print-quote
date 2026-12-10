@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs"
 
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { addClientFromQuoteForm, addPrinter, openPage } from "./helpers"
+import { expect, test } from "./test"
 
 // Story 34 · Choisir l'imprimante et la bobine d'un devis. The printers and
 // spools tables are shared by the whole app: these tests run one after the
@@ -34,8 +35,9 @@ async function importGcode(page: Page, model = printerModel) {
   await expect(page.getByText(`bracket-${tag}.gcode`)).toBeVisible()
 }
 
-// A spool of this run's reference, 1 000 g, at this purchase price.
-async function addSpool(page: Page, price: string) {
+// A spool of this run's reference, 1 000 g, at this purchase price: the
+// list read again then shows this many of them.
+async function addSpool(page: Page, price: string, count: number) {
   await openPage(page, "/spools")
   await page.getByRole("button", { name: "Ajouter une bobine" }).click()
   const dialog = page.getByRole("dialog")
@@ -46,6 +48,9 @@ async function addSpool(page: Page, price: string) {
   await dialog.getByLabel("Prix d’achat", { exact: true }).fill(price)
   await dialog.getByRole("button", { name: "Enregistrer" }).click()
   await expect(page.getByText("Bobine ajoutée.").last()).toBeVisible()
+  await expect(
+    page.locator("article").filter({ hasText: spoolName })
+  ).toHaveCount(count)
 }
 
 // Fills the quote form for this quantity and calculates the quote.
@@ -60,8 +65,8 @@ test("a spool short for the quantity shows a warning, and the quote stays usable
 }) => {
   // Two spools of the same reference: the stock is the sum of both.
   await addPrinter(page, printerModel)
-  await addSpool(page, "20")
-  await addSpool(page, "40")
+  await addSpool(page, "20", 1)
+  await addSpool(page, "40", 2)
 
   await importGcode(page)
   await calculate(page, "999")

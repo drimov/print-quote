@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test"
-
-import { openPage } from "./helpers"
+import { openPage, reloadPage } from "./helpers"
+import { expect, test } from "./test"
 
 // The clients table is shared by these tests (stories 11 and 12): they run one
 // after the other, from the table emptied by the global setup. A second spec
@@ -32,7 +31,7 @@ test("a saved client appears in the list", async ({ page }) => {
   await expect(form).toBeHidden()
   const row = page.getByRole("link", { name: /Garage Moreau/ })
   await expect(row).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(row).toContainText("0,00 €")
 })
 
@@ -66,7 +65,7 @@ test("a client's record shows its contact, then its edited email", async ({
   await edit.getByRole("button", { name: "Enregistrer" }).click()
 
   await expect(page.getByText("Client modifié.")).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(page.getByText("contact@atelier-durand.fr")).toBeVisible()
 })
 

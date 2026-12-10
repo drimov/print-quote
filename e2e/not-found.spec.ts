@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./test"
 
 test("an unknown URL shows the French not-found page", async ({ page }) => {
   await page.goto("/cette-page-n-existe-pas")

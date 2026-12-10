@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test"
-
-import { openPage } from "./helpers"
+import { openPage, reloadPage } from "./helpers"
+import { expect, test } from "./test"
 
 // The printers table is shared by the whole app: these tests run one after the other.
 test.describe.configure({ mode: "serial" })
@@ -21,7 +20,7 @@ test("an added printer shows in the list with its hourly depreciation", async ({
   await form.getByRole("button", { name: "Enregistrer" }).click()
 
   await expect(page.getByText("Imprimante ajoutée.")).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   const card = page.locator("article").filter({
     has: page.getByRole("heading", { name: "Voron 2.4 350 e2e" })
   })

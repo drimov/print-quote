@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
 import {
@@ -7,6 +7,7 @@ import {
   saveE2eSender,
   sendDraftQuote
 } from "./quotes"
+import { expect, test } from "./test"
 
 // The tests run one after the other, on the quote the first one creates.
 // Other specs create quotes, spools and prints: this one finds its own quote

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { createQuote, openPage } from "./helpers"
+import { expect, test } from "./test"
 
 // The quotes and clients tables are shared with the other specs: these tests
 // run one after the other and only look for the quote of this run, by its
