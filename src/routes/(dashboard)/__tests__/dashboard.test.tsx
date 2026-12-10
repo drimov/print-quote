@@ -108,7 +108,7 @@ describe("DashboardScreen", () => {
     expect(indicator("Bénéfice net")).toBe(
       "Bénéfice net20,00 €10,00 € en novembre"
     )
-    expect(indicator("Marge réelle")).toBe("Marge réelle50 %50 % en novembre")
+    expect(indicator("Marge nette")).toBe("Marge nette50 %50 % en novembre")
     expect(indicator("Gain horaire réel")).toBe(
       "Gain horaire réel10,00 €/h10,00 €/h en novembre"
     )
@@ -121,7 +121,7 @@ describe("DashboardScreen", () => {
     expect(indicator("Chiffre d’affaires accepté")).toBe(
       "Chiffre d’affaires accepté20,00 €0,00 € en novembre"
     )
-    expect(indicator("Marge réelle")).toBe("Marge réelle50 %— en novembre")
+    expect(indicator("Marge nette")).toBe("Marge nette50 %— en novembre")
     expect(indicator("Gain horaire réel")).toBe(
       "Gain horaire réel10,00 €/h— en novembre"
     )

@@ -79,7 +79,7 @@ test("a one-off part is calculated into a draft quote, for a client created from
     company
   )
 
-  await page.getByLabel("Marge réelle").fill("50 %")
+  await page.getByLabel("Marge nette").fill("50 %")
   await page.getByLabel("Quantité").fill("10")
   await page.getByRole("button", { name: "Calculer le devis" }).click()
 
@@ -115,7 +115,7 @@ test("a one-off part is calculated into a draft quote, for a client created from
     ).toBeVisible()
   for (const figure of [
     "Bénéfice net",
-    "Marge réelle",
+    "Marge nette",
     "Gain horaire",
     "Temps passé"
   ])
@@ -140,7 +140,7 @@ test("an empty subject, a quantity out of 1 to 999 or a margin above 95 % is ref
 
   await page.getByLabel("Objet").fill("")
   await page.getByLabel("Quantité").fill("1000")
-  await page.getByLabel("Marge réelle").fill("96 %")
+  await page.getByLabel("Marge nette").fill("96 %")
   await page.getByRole("button", { name: "Calculer le devis" }).click()
 
   await expect(
@@ -149,7 +149,7 @@ test("an empty subject, a quantity out of 1 to 999 or a margin above 95 % is ref
   await expect(
     page.getByText("La quantité va de 1 à 999, en nombre entier.")
   ).toBeVisible()
-  await expect(page.getByText("La marge réelle va de 0 à 95 %.")).toBeVisible()
+  await expect(page.getByText("La marge nette va de 0 à 95 %.")).toBeVisible()
   await expect(page).toHaveURL(/\/quotes\/new$/)
 })
 

@@ -118,7 +118,7 @@ export async function createQuote(page: Page, tag: string, subject: string) {
   await addClientFromQuoteForm(page, company)
 
   await page.getByLabel("Objet").fill(subject)
-  await page.getByLabel("Marge réelle").fill("50 %")
+  await page.getByLabel("Marge nette").fill("50 %")
   await page.getByLabel("Quantité").fill("2")
   await page.getByRole("button", { name: "Calculer le devis" }).click()
   await expect(page).toHaveURL(/\/quotes\/D-\d{8}-\d{2}$/)

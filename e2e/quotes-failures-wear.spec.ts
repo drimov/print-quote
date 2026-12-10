@@ -65,7 +65,7 @@ test("a calculated quote counts the failures in the cost price of its piece", as
   await clientForm.getByRole("button", { name: "Enregistrer" }).click()
   await expect(clientForm).toBeHidden()
 
-  await page.getByLabel("Marge réelle").fill("50 %")
+  await page.getByLabel("Marge nette").fill("50 %")
   await page.getByLabel("Quantité").fill("4")
   await page.getByRole("button", { name: "Calculer le devis" }).click()
   await expect(page).toHaveURL(/\/quotes\/D-\d{8}-\d{2}$/)

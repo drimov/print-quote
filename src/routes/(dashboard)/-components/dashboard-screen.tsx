@@ -124,7 +124,7 @@ function Overview({
           </p>
         </div>
         <IndicatorTile
-          label="Marge réelle"
+          label="Marge nette"
           value={percent(realMargin.percent)}
           previous={inPrevious(percent(realMargin.previousPercent))}
         />

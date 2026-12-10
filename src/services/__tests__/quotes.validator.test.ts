@@ -38,7 +38,7 @@ const errorsOf = (input: unknown) => {
 const subjectMessage = "L’objet est obligatoire, 80 caractères au plus."
 const nameMessage = "La désignation est obligatoire, 80 caractères au plus."
 const quantityMessage = "La quantité va de 1 à 999, en nombre entier."
-const marginMessage = "La marge réelle va de 0 à 95 %."
+const marginMessage = "La marge nette va de 0 à 95 %."
 
 describe("checkNewQuote", () => {
   it("accepts a quote for a client, with a subject and its one-off part", () => {

@@ -240,7 +240,7 @@ export function QuoteLinePanel({
                 <div className="grid content-start gap-1">
                   <QuoteField
                     id="l-margin"
-                    label="Marge réelle"
+                    label="Marge nette"
                     className="grid-cols-[minmax(0,1fr)_80px]"
                   >
                     {/* A product's real margin is the product's: shown, not typed. */}

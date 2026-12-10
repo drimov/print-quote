@@ -63,7 +63,7 @@ export async function createDraftQuote(
   await clientForm.getByRole("button", { name: "Enregistrer" }).click()
   await expect(clientForm).toBeHidden()
 
-  await page.getByLabel("Marge réelle").fill(margin)
+  await page.getByLabel("Marge nette").fill(margin)
   await page.getByLabel("Quantité").fill(quantity)
   await page.getByRole("button", { name: "Calculer le devis" }).click()
   await expect(page).toHaveURL(/\/quotes\/D-\d{8}-\d{2}$/)

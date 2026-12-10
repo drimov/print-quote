@@ -8,7 +8,7 @@ Son but est d'aider l'imprimeur à :
 
 - chiffrer une pièce depuis son G-code, sans refaire chaque poste à la main ;
 - n'oublier aucun coût : échecs, électricité, amortissement, usure, consommables, frais fixes de l'atelier, main-d'œuvre ;
-- voir ce que rapporte chaque devis : bénéfice net, marge réelle, gain horaire ;
+- voir ce que rapporte chaque devis : bénéfice net, marge nette, gain horaire ;
 - envoyer le devis en PDF par email et suivre son statut ;
 - gérer un catalogue de produits revendus régulièrement ;
 - suivre le stock de bobines, déduit à chaque impression ;
@@ -80,14 +80,14 @@ Chaque groupe s'enregistre avec son propre bouton ; rien n'est enregistré en qu
 
 ### Produit du catalogue
 
-- Un produit revendu régulièrement : nom (obligatoire, 80 caractères au plus), G-code du plateau (avec ses valeurs lues), minutes de main-d'œuvre par étape (préremplies, à la création, avec 0, 10, 5, 3, 5 et 2 minutes ; modifiables ensuite sur le produit), marge réelle.
+- Un produit revendu régulièrement : nom (obligatoire, 80 caractères au plus), G-code du plateau (avec ses valeurs lues), minutes de main-d'œuvre par étape (préremplies, à la création, avec 0, 10, 5, 3, 5 et 2 minutes ; modifiables ensuite sur le produit), marge nette.
 - Retirer un produit du catalogue l'archive ; il peut être restauré. Les devis qui l'utilisent déjà ne changent pas.
 
 ### Ligne de devis
 
 Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé pour ce devis). Une pièce utilise un seul filament.
 
-- Quantité : de 1 à 999, modifiable tant que le devis est un brouillon. Marge réelle : de 0 à 95 %, reprise du produit (elle se modifie sur le produit) ou saisie pour la pièce ponctuelle, modifiable tant que le devis est un brouillon.
+- Quantité : de 1 à 999, modifiable tant que le devis est un brouillon. Marge nette : de 0 à 95 %, reprise du produit (elle se modifie sur le produit) ou saisie pour la pièce ponctuelle, modifiable tant que le devis est un brouillon.
 - Bobine (référence de filament) et imprimante : préremplies depuis le G-code, modifiables.
 - Minutes de main-d'œuvre par étape : pour un produit, reprises du produit et affichées sans se saisir (elles se modifient sur le produit) ; pour une pièce ponctuelle, saisies sur la ligne tant que le devis est un brouillon, préremplies comme pour un nouveau produit. Regroupées par lot, plateau et pièce. Une durée de 60 minutes ou plus s'affiche en heures et minutes.
 - Autres coûts : un montant (0 ou plus), facultatif.
@@ -101,7 +101,7 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
   6. **Frais fixes** = temps d'impression × coût des frais fixes par heure ;
   7. **Main-d'œuvre** = somme, par étape, des minutes (nombre entier, 0 ou plus, sans maximum) / 60 × taux de l'étape. Étapes et unité : design et réparation du fichier (par lot), préparation dans le slicer (par lot), lancement (par plateau), retrait et supports (par pièce), finition (par pièce), contrôle qualité (par pièce) ;
   8. **Autres coûts** : le montant saisi sur la ligne.
-- **Prix de vente HT de la ligne** = coût de revient / (1 − marge réelle). Prix d'une pièce = prix de la ligne / quantité.
+- **Prix de vente HT de la ligne** = coût de revient / (1 − marge nette). Prix d'une pièce = prix de la ligne / quantité.
 
 ### Devis
 
@@ -110,11 +110,11 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
 - Ajustements : urgence (majoration), remise manuelle (sur le total, pas de remise dégressive), acompte, délai de réalisation (en jours ouvrés, de 0 à 365). Urgence, remise et acompte vont de 0 à 100 %.
 - **Total HT** = max((somme des prix des lignes) × (1 + urgence) × (1 − remise), prix minimum). Au centime, sans autre arrondi.
 - **Coût de revient du devis** = somme des coûts de revient des lignes.
-- **Bénéfice net** = total HT − coût de revient. **Marge réelle** = bénéfice net / total HT. **Temps passé** = temps d'impression + main-d'œuvre. **Gain horaire** = bénéfice net / temps passé.
+- **Bénéfice net** = total HT − coût de revient. **Marge nette** = bénéfice net / total HT. **Temps passé** = temps d'impression + main-d'œuvre. **Gain horaire** = bénéfice net / temps passé.
 - Acompte = total HT × acompte ; solde = total HT − acompte.
 - Un statut s'affiche toujours en badge.
 - Le client et l'objet se présentent ensemble, en tête des pièces.
-- Le total HT, le bénéfice net et la marge réelle, les avertissements du devis (stock insuffisant, réglages modifiés depuis le calcul) et son action principale restent visibles en permanence, y compris sur tablette et téléphone.
+- Le total HT, le bénéfice net et la marge nette, les avertissements du devis (stock insuffisant, réglages modifiés depuis le calcul) et son action principale restent visibles en permanence, y compris sur tablette et téléphone.
 
 ### Cycle de vie d'un devis
 
@@ -147,7 +147,7 @@ Brouillon → Envoyé → Accepté, Refusé ou Annulé.
 
 L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précédent, et les 12 derniers mois.
 
-- D'abord l'argent : chiffre d'affaires accepté, bénéfice net, marge réelle moyenne, gain horaire.
+- D'abord l'argent : chiffre d'affaires accepté, bénéfice net, marge nette moyenne, gain horaire.
 - Un graphique mois par mois du chiffre d'affaires et du bénéfice net ; au survol ou au toucher d'un mois, ses deux montants.
 - Les produits et les clients qui rapportent le plus.
 - Les devis à suivre : brouillons à envoyer, envoyés sans réponse ou proches de l'expiration, stock insuffisant. Les 5 premiers s'affichent ; au-delà, un lien « Voir les N devis à suivre » ouvre la liste des devis.
@@ -188,7 +188,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 | Coût de revient       | costPrice           |
 | Prix de vente HT      | salePrice           |
 | Bénéfice net          | netProfit           |
-| Marge réelle          | realMargin          |
+| Marge nette           | realMargin          |
 | Temps passé           | timeSpent           |
 | Gain horaire          | hourlyEarnings      |
 | Urgence               | rushSurcharge       |
@@ -296,25 +296,25 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 ### Produit du catalogue
 
 - Un produit sans nom est refusé.
-- Une ligne créée depuis un produit reprend son G-code, ses minutes de main-d'œuvre et sa marge réelle.
+- Une ligne créée depuis un produit reprend son G-code, ses minutes de main-d'œuvre et sa marge nette.
 - Un nouveau produit, comme une pièce ponctuelle, part des minutes préremplies, modifiables.
 - Retirer un produit du catalogue l'archive ; il peut être restauré, et les devis qui l'utilisent ne changent pas.
 
 ### Ligne et devis
 
-- Avec un coût de revient de 60 € et une marge réelle de 75 %, le prix de vente HT est 240 €.
+- Avec un coût de revient de 60 € et une marge nette de 75 %, le prix de vente HT est 240 €.
 - 10 pièces à 4 copies par plateau font 3 plateaux.
 - Avec 10 € de filament, électricité et usure, et 10 % d'échec, les échecs ajoutent 1,11 €.
 - Un total HT de 1 000 € avec 30 % d'acompte donne un acompte de 300 € et un solde de 700 €.
-- La bobine, l'imprimante, les autres coûts et la quantité d'une ligne se modifient sur un brouillon, ainsi que la marge réelle d'une pièce ponctuelle ; une autre bobine, imprimante ou quantité recalcule la ligne avec les réglages du moment, une autre marge ne change que son prix, et l'alerte de stock suit la nouvelle quantité ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre d'une pièce ponctuelle se saisissent sur un brouillon ; celles d'un produit s'affichent sans se saisir.
+- La bobine, l'imprimante, les autres coûts et la quantité d'une ligne se modifient sur un brouillon, ainsi que la marge nette d'une pièce ponctuelle ; une autre bobine, imprimante ou quantité recalcule la ligne avec les réglages du moment, une autre marge ne change que son prix, et l'alerte de stock suit la nouvelle quantité ; le client, l'objet et la validité du devis aussi. Les minutes de main-d'œuvre d'une pièce ponctuelle se saisissent sur un brouillon ; celles d'un produit s'affichent sans se saisir.
 - Sur tablette et téléphone, le total HT, le bénéfice net, les avertissements et l'action principale restent visibles pendant le défilement du devis.
 - Avec un poids de 20 g par pièce et 10 pièces, le filament compté est 200 g.
-- Une marge réelle au-dessus de 95 %, ou une quantité hors de 1 à 999, est refusée.
+- Une marge nette au-dessus de 95 %, ou une quantité hors de 1 à 999, est refusée.
 - Une urgence, une remise ou un acompte hors de 0 à 100 % est refusé ; un nombre de minutes négatif ou non entier aussi.
 - Un objet, un nom de produit, un modèle d'imprimante, ou un nom de pièce d'usure de plus de 80 caractères est refusé.
 - Le coût de revient d'une ligne détaille filament, électricité, usure machine, échecs, consommables, frais fixes, main-d'œuvre par étape et autres coûts, selon les formules du domaine.
 - L'urgence majore et la remise réduit le total ; sous le prix minimum, le total vaut le prix minimum.
-- Le bénéfice net, la marge réelle, le temps passé et le gain horaire s'affichent pour chaque devis.
+- Le bénéfice net, la marge nette, le temps passé et le gain horaire s'affichent pour chaque devis.
 - Le premier devis créé le 9 décembre 2026 porte le numéro D-20261209-01, le suivant D-20261209-02.
 - Un statut s'affiche en badge.
 

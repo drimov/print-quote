@@ -67,10 +67,10 @@ describe("checkProduct", () => {
     expect(checkProduct({ ...product, realMarginPercent: 0 }).ok).toBe(true)
     expect(checkProduct({ ...product, realMarginPercent: 95 }).ok).toBe(true)
     expect(errorsOf({ ...product, realMarginPercent: 96 })).toEqual({
-      realMarginPercent: "La marge réelle va de 0 à 95 %."
+      realMarginPercent: "La marge nette va de 0 à 95 %."
     })
     expect(errorsOf({ ...product, realMarginPercent: -1 })).toEqual({
-      realMarginPercent: "La marge réelle va de 0 à 95 %."
+      realMarginPercent: "La marge nette va de 0 à 95 %."
     })
     // The integer column refuses decimals; the form refuses them before.
     expect(checkProduct({ ...product, realMarginPercent: 50.5 }).ok).toBe(false)

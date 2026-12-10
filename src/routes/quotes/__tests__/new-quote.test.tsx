@@ -548,7 +548,7 @@ describe("NewQuoteScreen", () => {
       await screen.findByRole("option", { name: "Thomas Rey" }),
       { key: "Enter" }
     )
-    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+    fireEvent.change(screen.getByLabelText("Marge nette"), {
       target: { value: "50 %" }
     })
     fireEvent.change(screen.getByLabelText("Quantité"), {
@@ -723,7 +723,7 @@ describe("NewQuoteScreen", () => {
       screen.getByText("Repris du nom du fichier STL, à corriger au besoin.")
     ).toBeTruthy()
     expect(
-      (screen.getByLabelText("Marge réelle") as HTMLInputElement).value
+      (screen.getByLabelText("Marge nette") as HTMLInputElement).value
     ).toBe("")
     expect((screen.getByLabelText("Quantité") as HTMLInputElement).value).toBe(
       "1"
@@ -782,7 +782,7 @@ describe("NewQuoteScreen", () => {
       await screen.findByRole("option", { name: "Thomas Rey" }),
       { key: "Enter" }
     )
-    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+    fireEvent.change(screen.getByLabelText("Marge nette"), {
       target: { value: "50 %" }
     })
     fireEvent.change(screen.getByLabelText("Quantité"), {
@@ -822,7 +822,7 @@ describe("NewQuoteScreen", () => {
       await screen.findByRole("option", { name: "Thomas Rey" }),
       { key: "Enter" }
     )
-    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+    fireEvent.change(screen.getByLabelText("Marge nette"), {
       target: { value: "50 %" }
     })
     fireEvent.click(screen.getByRole("button", { name: "Calculer le devis" }))
@@ -842,7 +842,7 @@ describe("NewQuoteScreen", () => {
     fireEvent.change(screen.getByLabelText("Quantité"), {
       target: { value: "1000" }
     })
-    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+    fireEvent.change(screen.getByLabelText("Marge nette"), {
       target: { value: "96 %" }
     })
     fireEvent.click(screen.getByRole("button", { name: "Calculer le devis" }))
@@ -853,7 +853,7 @@ describe("NewQuoteScreen", () => {
     expect(
       screen.getByText("La quantité va de 1 à 999, en nombre entier.")
     ).toBeTruthy()
-    expect(screen.getByText("La marge réelle va de 0 à 95 %.")).toBeTruthy()
+    expect(screen.getByText("La marge nette va de 0 à 95 %.")).toBeTruthy()
     expect(screen.getByText("Choisissez le client.")).toBeTruthy()
     expect(createQuoteFn).not.toHaveBeenCalled()
   })
@@ -956,7 +956,7 @@ describe("NewQuoteScreen, a product of the catalog", () => {
     )
     // The designation and the real margin are the product's.
     expect(screen.queryByLabelText("Désignation")).toBeNull()
-    expect(screen.queryByLabelText("Marge réelle")).toBeNull()
+    expect(screen.queryByLabelText("Marge nette")).toBeNull()
   })
 
   it("calculates the quote of the product with its spool and printer, then opens it", async () => {
@@ -1135,7 +1135,7 @@ describe("NewQuoteScreen, a piece added to a draft", () => {
     fireEvent.change(screen.getByLabelText("Désignation"), {
       target: { value: "cable-clip" }
     })
-    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+    fireEvent.change(screen.getByLabelText("Marge nette"), {
       target: { value: "40 %" }
     })
     fireEvent.change(screen.getByLabelText("Quantité"), {
@@ -1213,7 +1213,7 @@ describe("NewQuoteScreen, a piece added to a draft", () => {
         "La désignation est obligatoire, 80 caractères au plus."
       )
     ).toBeTruthy()
-    expect(screen.getByText("La marge réelle va de 0 à 95 %.")).toBeTruthy()
+    expect(screen.getByText("La marge nette va de 0 à 95 %.")).toBeTruthy()
     expect(screen.queryByText("Choisissez le client.")).toBeNull()
     expect(addQuoteLineFn).not.toHaveBeenCalled()
   })
@@ -1225,7 +1225,7 @@ describe("NewQuoteScreen, a piece added to a draft", () => {
     chooseFile(gcodeFile())
     await screen.findByText("phone-stand.gcode")
 
-    fireEvent.change(screen.getByLabelText("Marge réelle"), {
+    fireEvent.change(screen.getByLabelText("Marge nette"), {
       target: { value: "40 %" }
     })
     fireEvent.click(screen.getByRole("button", { name: "Ajouter la pièce" }))

@@ -29,17 +29,17 @@ test("an edited product shows its new name, margin and minutes in the catalog", 
   await addForm.getByLabel("Nom", { exact: true }).fill(name)
   await addForm.getByLabel("G-code du plateau").setInputFiles(sample)
   await expect(addForm.getByText("sample.gcode")).toBeVisible()
-  await addForm.getByLabel("Marge réelle").fill("50 %")
+  await addForm.getByLabel("Marge nette").fill("50 %")
   await addForm.getByRole("button", { name: "Enregistrer" }).click()
   await expect(page.getByText("Produit ajouté.").last()).toBeVisible()
-  await expect(card(page, name)).toContainText("Marge réelle50 %")
+  await expect(card(page, name)).toContainText("Marge nette50 %")
 
   await card(page, name).getByRole("button", { name: "Modifier" }).click()
   const editForm = page.getByRole("dialog", { name: `Modifier : ${name}` })
   await expect(editForm.getByLabel("Nom", { exact: true })).toHaveValue(name)
   await expect(editForm.getByText("sample.gcode")).toBeVisible()
   await editForm.getByLabel("Nom", { exact: true }).fill(editedName)
-  await editForm.getByLabel("Marge réelle").fill("40 %")
+  await editForm.getByLabel("Marge nette").fill("40 %")
   await editForm.getByLabel("Finition (par pièce), minutes").fill("12 min")
   await editForm.getByRole("button", { name: "Enregistrer" }).click()
 
@@ -53,7 +53,7 @@ test("an edited product shows its new name, margin and minutes in the catalog", 
   await expect(editForm).toBeHidden()
   await openPage(page, "/products")
   await expect(card(page, name)).toHaveCount(0)
-  await expect(card(page, editedName)).toContainText("Marge réelle40 %")
+  await expect(card(page, editedName)).toContainText("Marge nette40 %")
   await card(page, editedName).getByRole("button", { name: "Modifier" }).click()
   const reopened = page.getByRole("dialog", {
     name: `Modifier : ${editedName}`
@@ -87,5 +87,5 @@ test("an archived product leaves the catalog for the archives, then comes back o
 
   await expect(page.getByText(`${editedName} restauré.`).last()).toBeVisible()
   await openPage(page, "/products")
-  await expect(card(page, editedName)).toContainText("Marge réelle40 %")
+  await expect(card(page, editedName)).toContainText("Marge nette40 %")
 })

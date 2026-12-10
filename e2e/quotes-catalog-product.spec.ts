@@ -55,7 +55,7 @@ async function addProduct(page: Page, name: string) {
     buffer: Buffer.from(taggedGcode(tag))
   })
   await expect(form.getByText(`piece-${tag}.gcode`)).toBeVisible()
-  await form.getByLabel("Marge réelle").fill("40 %")
+  await form.getByLabel("Marge nette").fill("40 %")
   await form.getByLabel("Finition (par pièce), minutes").fill("12 min")
   await form.getByRole("button", { name: "Enregistrer" }).click()
   await expect(page.getByText("Produit ajouté.").last()).toBeVisible()
@@ -104,7 +104,7 @@ test("a product of the catalog is quoted with its G-code, minutes and real margi
     page.getByText("Brouillon", { exact: true }).first()
   ).toBeVisible()
   await expect(piece(page)).toContainText("Produit du catalogue")
-  await expect(piece(page)).toContainText("Marge réelle 40 %")
+  await expect(piece(page)).toContainText("Marge nette 40 %")
   // 12 min on each of the 2 pieces.
   await expect(laborRegion(page)).toContainText("Finition")
   await expect(laborRegion(page)).toContainText("24 min à")
@@ -121,7 +121,7 @@ test("an edited product gives its new minutes to a new quote, the first one unch
   await openPage(page, "/products")
   await productCard(page).getByRole("button", { name: "Modifier" }).click()
   const form = page.getByRole("dialog", { name: `Modifier : ${productName}` })
-  await form.getByLabel("Marge réelle").fill("30 %")
+  await form.getByLabel("Marge nette").fill("30 %")
   await form.getByLabel("Finition (par pièce), minutes").fill("20 min")
   await form.getByRole("button", { name: "Enregistrer" }).click()
   await expect(
@@ -134,12 +134,12 @@ test("an edited product gives its new minutes to a new quote, the first one unch
 
   const nextQuote = await quoteProduct(page)
   expect(nextQuote).not.toBe(quoteNumber)
-  await expect(piece(page)).toContainText("Marge réelle 30 %")
+  await expect(piece(page)).toContainText("Marge nette 30 %")
   // 20 min on each of the 2 pieces.
   await expect(laborRegion(page)).toContainText("40 min à")
 
   await openPage(page, `/quotes/${quoteNumber}`)
-  await expect(piece(page)).toContainText("Marge réelle 40 %")
+  await expect(piece(page)).toContainText("Marge nette 40 %")
   expect(await shownLine(page)).toEqual(firstQuote)
 })
 
