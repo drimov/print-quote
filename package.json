@@ -10,7 +10,8 @@
     "db:up": "docker compose --env-file .env.local up -d --wait",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:reset": "vpx --env-file-if-exists=.env.local ./src/data/reset.ts"
+    "db:reset": "vpx --env-file-if-exists=.env.local ./src/data/reset.ts",
+    "db:empty": "vpx --env-file-if-exists=.env.local ./src/data/reset.ts --empty"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
