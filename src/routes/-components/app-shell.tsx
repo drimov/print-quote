@@ -16,6 +16,7 @@ import { useState } from "react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { ThemeChoice, ThemeIconToggle } from "@/routes/-components/theme-toggle"
 
 const nav = [
   { to: "/", label: "Tableau de bord", icon: LayoutDashboard, exact: true },
@@ -51,14 +52,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col bg-background text-foreground lg:flex-row">
       <header className="flex h-14 items-center justify-between border-b border-sidebar-border bg-sidebar px-3 lg:hidden">
         <Brand className="text-base" />
-        <Button
-          variant="outline"
-          className="h-9 bg-card px-3.5 font-semibold"
-          aria-expanded={drawerOpen}
-          onClick={() => setDrawerOpen(!drawerOpen)}
-        >
-          {drawerOpen ? "Fermer le menu" : "Menu"}
-        </Button>
+        <div className="flex items-center gap-2">
+          <ThemeIconToggle />
+          <Button
+            variant="outline"
+            className="h-9 bg-card px-3.5 font-semibold"
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen(!drawerOpen)}
+          >
+            {drawerOpen ? "Fermer le menu" : "Menu"}
+          </Button>
+        </div>
       </header>
 
       <nav
@@ -117,6 +121,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Plus aria-hidden />
           {!folded && "Nouveau devis"}
         </Link>
+        {/* The theme: in the top bar below lg, at the foot of the side menu. */}
+        {folded ? (
+          <div className="hidden justify-center pt-2 lg:flex">
+            <ThemeIconToggle />
+          </div>
+        ) : (
+          <div className="hidden flex-col gap-1.5 pt-3 lg:flex">
+            <span className="px-1 text-xs font-semibold text-muted-foreground">
+              Thème
+            </span>
+            <ThemeChoice />
+          </div>
+        )}
       </nav>
 
       <main className="flex min-w-0 flex-1 flex-col p-4 md:px-7 md:py-6">
