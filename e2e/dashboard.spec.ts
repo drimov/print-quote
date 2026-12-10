@@ -68,9 +68,18 @@ test("a quote accepted this month adds its total HT to the revenue of the month,
     centsOf((await thisMonth.getByRole("cell").nth(1).textContent()) ?? "")
   ).toBe(after)
 
-  // Hovering the month's bar shows its revenue and its net profit.
-  await chart.locator(".recharts-bar-rectangle").first().hover()
+  // Hovering the bar of the current month, the last of the revenue series,
+  // shows its revenue and its net profit.
+  await chart
+    .locator(".recharts-bar")
+    .first()
+    .locator(".recharts-bar-rectangle")
+    .last()
+    .hover()
   const tooltip = chart.locator(".recharts-tooltip-wrapper")
   await expect(tooltip).toContainText("Chiffre d’affaires")
   await expect(tooltip).toContainText("Bénéfice net")
+  expect(
+    centsOf((await tooltip.locator("b").first().textContent()) ?? "")
+  ).toBe(after)
 })
