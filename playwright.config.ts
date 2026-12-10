@@ -8,9 +8,11 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local")
 const testDatabaseUrl = process.env.TEST_DATABASE_URL
 if (!testDatabaseUrl) throw new Error("TEST_DATABASE_URL is required")
 // The emails leave through Mailpit (compose.yml), read back by its API: an
-// empty RESEND_API_KEY keeps a key of .env.local from sending real emails.
+// empty RESEND_API_KEY keeps a key of .env.local from sending real emails, and
+// EMAIL_ENABLED keeps its switch from turning them off.
 const testEnv = {
   DATABASE_URL: testDatabaseUrl,
+  EMAIL_ENABLED: "true",
   SMTP_URL: "smtp://localhost:1025",
   RESEND_API_KEY: ""
 }

@@ -110,10 +110,16 @@ const disabledMailer: MailerShape = {
 
 // Resend when RESEND_API_KEY is set, otherwise SMTP_URL. Without either the
 // email is disabled: the email configuration is a feature, not a protection
-// (issue #216), so the app still starts.
+// (issue #216), so the app still starts. EMAIL_ENABLED=false turns it off
+// whatever is set, in development too; a value that is not a boolean stops
+// the server.
 export const mailerLayer = Layer.effect(
   Mailer,
   Effect.gen(function* () {
+    const enabled = yield* Config.Boolean("EMAIL_ENABLED").pipe(
+      Config.withDefault(true)
+    )
+    if (!enabled) return disabledMailer
     const apiKey = yield* Config.option(Config.Redacted("RESEND_API_KEY"))
     if (Option.isSome(apiKey)) return resendMailer(apiKey.value)
     const smtpUrl = yield* Config.option(Config.Redacted("SMTP_URL"))
