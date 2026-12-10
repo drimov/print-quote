@@ -1,4 +1,4 @@
-import { ConfigProvider, Effect, Exit } from "effect"
+import { ConfigProvider, Effect, Exit, Logger } from "effect"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import {
@@ -44,6 +44,12 @@ const message: MailMessage = {
   ]
 }
 
+// The server log of the sends, kept here instead of being printed.
+let logs: unknown[][] = []
+const logCollector = Logger.make(({ message }) => {
+  logs.push([message].flat())
+})
+
 // Sends the message through the real layer, configured by the given variables.
 function sendWith(env: Record<string, string>, mail: MailMessage = message) {
   return Effect.runPromiseExit(
@@ -52,12 +58,14 @@ function sendWith(env: Record<string, string>, mail: MailMessage = message) {
       yield* mailer.send(mail)
     }).pipe(
       Effect.provide(mailerLayer),
+      Effect.provide(Logger.layer([logCollector])),
       Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env)))
     )
   )
 }
 
 beforeEach(() => {
+  logs = []
   fakes.resendKeys.length = 0
   fakes.smtpUrls.length = 0
   fakes.resendSend.mockReset()
@@ -133,6 +141,7 @@ describe("mailerLayer with RESEND_API_KEY", () => {
     const exit = await sendWith({ RESEND_API_KEY: "re_test_key" })
 
     expect(exit).toEqual(Exit.fail(new MailNotSent()))
+    expect(logs).toEqual([["Email not sent", expect.anything()]])
   })
 
   it("fails with MailNotSent when Resend cannot be reached", async () => {
@@ -141,6 +150,7 @@ describe("mailerLayer with RESEND_API_KEY", () => {
     const exit = await sendWith({ RESEND_API_KEY: "re_test_key" })
 
     expect(exit).toEqual(Exit.fail(new MailNotSent()))
+    expect(logs).toEqual([["Email not sent", expect.anything()]])
   })
 })
 
@@ -179,6 +189,7 @@ describe("mailerLayer without RESEND_API_KEY", () => {
     const exit = await sendWith({ SMTP_URL: "smtp://localhost:1025" })
 
     expect(exit).toEqual(Exit.fail(new MailNotSent()))
+    expect(logs).toEqual([["Email not sent", expect.anything()]])
   })
 })
 

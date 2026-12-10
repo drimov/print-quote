@@ -750,7 +750,8 @@ const config = defineConfig({
         test: {
           name: "dom",
           environment: "jsdom",
-          include: ["src/**/*.test.tsx"]
+          include: ["src/**/*.test.tsx"],
+          setupFiles: ["src/__tests__/dom-setup.ts"]
         }
       }
     ],

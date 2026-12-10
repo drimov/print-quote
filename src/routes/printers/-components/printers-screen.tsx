@@ -194,14 +194,14 @@ export function PrintersScreen({
         </EmptyPanel>
       )}
       <PrinterFormDialog
-        key={formKey}
+        key={`printer-${formKey}`}
         open={formOpen}
         onOpenChange={setFormOpen}
         printer={editing}
         save={save}
       />
       <WearPartDialog
-        key={partDialogKey}
+        key={`part-${partDialogKey}`}
         open={partDialog !== null}
         part={partDialog?.part ?? null}
         onOpenChange={(open) => {
