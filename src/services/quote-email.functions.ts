@@ -16,8 +16,8 @@ export const getEmailEnabledFn = createServerFn({ method: "GET" }).handler(() =>
 )
 
 // Sends a draft to its client with its PDF; gives back where the email went,
-// or the tag of an email that did not leave, of a missing sender address or
-// of a quote no longer a draft.
+// or the tag of an email that did not leave, of a missing sender address, of
+// a quote no longer a draft or of a draft past its end of validity.
 export const sendQuoteFn = createServerFn({ method: "POST" })
   .validator(sendQuoteValidator)
   .handler(({ data: { number, ...email } }) =>
@@ -26,7 +26,7 @@ export const sendQuoteFn = createServerFn({ method: "POST" })
 
 // Without any email configured: marks a draft sent, its PDF sent by the
 // printer himself; gives back nothing, or the tag of a quote no longer a
-// draft.
+// draft or of a draft past its end of validity.
 export const markQuoteSentFn = createServerFn({ method: "POST" })
   .validator(quoteNumberValidator)
   .handler(({ data }) => run(toResult(markQuoteSent(data.number))))

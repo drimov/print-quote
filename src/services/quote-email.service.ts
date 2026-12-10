@@ -13,7 +13,8 @@ import { pdfHeader, quotePdf } from "@/services/quote-pdf.service"
 import {
   getQuote,
   parseQuoteNumber,
-  QuoteNotDraft
+  QuoteNotDraft,
+  today
 } from "@/services/quotes.service"
 import {
   getCompanyLogoFile,
@@ -26,6 +27,11 @@ import {
 export class MissingSenderEmail extends Data.TaggedError(
   "MissingSenderEmail"
 )<{}> {}
+
+// The draft's end of validity is already past: sent, it would be cancelled at
+// once and could never be accepted (INTENT.md, Cycle de vie). The printer
+// lengthens its validity first.
+export class DraftExpired extends Data.TaggedError("DraftExpired")<{}> {}
 
 // Whether the quotes can be emailed: without any email configured, the screen
 // offers « Marquer envoyé » instead of « Envoyer au client ».
@@ -48,6 +54,8 @@ const draftToSend = (number: string, withEmail: boolean) =>
     if (!row || !quote)
       return yield* Effect.die(new Error(`No quote ${number}`))
     if (quote.status !== "draft") return yield* new QuoteNotDraft()
+    // Its last valid day is the end of validity.
+    if (quote.validUntil < (yield* today).day) return yield* new DraftExpired()
     const settings = yield* getQuoteSettings
     return { mailer, row, quote, settings }
   })

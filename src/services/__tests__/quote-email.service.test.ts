@@ -108,6 +108,23 @@ const markSent = (quoteNumber = number, mailer = disabledFakeMailerLayer) =>
     }).pipe(Effect.provide([mailer, TestClock.layer()]))
   )
 
+// Sends or marks sent the quote on a day past its end of validity.
+const afterValidity = Date.parse("2027-03-01T08:30:00Z")
+const sendLate = () =>
+  runResultOnFakes(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(afterValidity)
+      return yield* sendQuote(number, email)
+    }).pipe(Effect.provide([fakeMailerLayer, TestClock.layer()]))
+  )
+const markSentLate = () =>
+  runResultOnFakes(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(afterValidity)
+      return yield* markQuoteSent(number)
+    }).pipe(Effect.provide([disabledFakeMailerLayer, TestClock.layer()]))
+  )
+
 const status = async () => (await run(getQuote(number)))?.status
 
 const settings = (senderEmail: string | null) => ({
@@ -324,6 +341,12 @@ describe("sendQuote", () => {
     expect(fakeSentMails()).toEqual([])
   })
 
+  it("sends nothing for a draft past its end of validity: sent, it could never be accepted", async () => {
+    expect(await sendLate()).toEqual({ ok: false, error: "DraftExpired" })
+    expect(fakeSentMails()).toEqual([])
+    expect(await status()).toBe("draft")
+  })
+
   it("keeps a quote that left the drafts while its email was sent", async () => {
     afterFakeMailSent(() => setFakeQuoteStatus(1, "cancelled"))
 
@@ -406,6 +429,11 @@ describe("markQuoteSent", () => {
     expect(await markSent()).toEqual({ ok: false, error: "QuoteNotDraft" })
     expect(await status()).toBe("accepted")
     expect(fakeQuoteRows()[0]?.sentAt).toBeNull()
+  })
+
+  it("refuses a draft past its end of validity", async () => {
+    expect(await markSentLate()).toEqual({ ok: false, error: "DraftExpired" })
+    expect(await status()).toBe("draft")
   })
 
   it("stops when an email is configured: the quote is sent by email then", async () => {
