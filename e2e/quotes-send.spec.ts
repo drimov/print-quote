@@ -1,8 +1,7 @@
-import { expect, test } from "@playwright/test"
-
-import { openPage } from "./helpers"
+import { openPage, reloadPage } from "./helpers"
 import { attachmentOf, findMail } from "./mailpit"
 import { createDraftQuote, e2eSender, saveE2eSender } from "./quotes"
+import { expect, test } from "./test"
 
 // The tests run one after the other. Only the email of this run's subject is
 // read from Mailpit.
@@ -40,7 +39,7 @@ test("a draft's email, prefilled then edited, leaves from the sender address wit
   await expect(dialog).toBeHidden()
   const header = page.locator("header").filter({ hasText: quoteNumber })
   await expect(header.getByText("Envoyé", { exact: true })).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(header.getByText("Envoyé", { exact: true })).toBeVisible()
 
   const mail = await findMail(request, subject)

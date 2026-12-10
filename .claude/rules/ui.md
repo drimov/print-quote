@@ -28,7 +28,7 @@ paths:
   - A table wider than the screen scrolls in its own box, or becomes stacked rows on a phone.
   - The page layout follows the viewport breakpoints; a `@container` query is for a component in a column of variable width, and never styles its own container: the grid goes on an inner element.
 - One shared labels module holds the display label of each domain value (status, enum value, with its badge variant when it shows as a badge) and the label of each business error tag. Any other text is written in its component.
-- After a mutation: error → `toast.error` with the tag's label, or the generic message when the tag has none; success → `toast.success`; then `router.invalidate()`.
+- After a mutation: error → `toast.error` with the tag's label, or the generic message when the tag has none; success → `toast.success`; then `router.invalidate()`. A success that leaves the page navigates instead: the navigation already loads its target, and an invalidate behind it is a second load nobody waits for.
 
 ## How to check
 

@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test"
-
 import { openPage } from "./helpers"
+import { expect, test } from "./test"
 
 // The products table is shared by the whole app (story 22's spec adds products
 // too): the empty catalog is checked in the screen tests only. These tests run

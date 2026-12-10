@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
+import { expect, test } from "./test"
 
 // One spools table for the whole app: these tests run one after the other.
 test.describe.configure({ mode: "serial" })

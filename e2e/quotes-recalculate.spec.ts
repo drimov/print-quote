@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { openPage, reloadPage } from "./helpers"
 import { centsOf, createDraftQuote } from "./quotes"
+import { expect, test } from "./test"
 
 // One draft, recalculated step by step: these tests run one after the other.
 test.describe.configure({ mode: "serial" })
@@ -71,7 +72,7 @@ test("a draft warns once a setting changed, and keeps its prices", async ({
   await expect(notice(page)).toBeVisible()
   await expect(page.getByRole("button", { name: "Recalculer" })).toBeVisible()
   expect(await total(page)).toBe(totalBefore)
-  await page.reload()
+  await reloadPage(page)
   await expect(notice(page)).toBeVisible()
   expect(await total(page)).toBe(totalBefore)
 })

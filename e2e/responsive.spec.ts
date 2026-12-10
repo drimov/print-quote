@@ -1,7 +1,6 @@
-import { expect, test } from "@playwright/test"
-
 import { openPage } from "./helpers"
 import { createDraftQuote } from "./quotes"
+import { expect, test } from "./test"
 
 // The client sheet (/clients/$id) needs a real client, and the clients table is
 // shared with e2e/clients.spec.ts: its overflow is checked there. A quote

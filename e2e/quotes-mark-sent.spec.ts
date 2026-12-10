@@ -1,7 +1,6 @@
-import { expect, test } from "@playwright/test"
-
-import { openPage } from "./helpers"
+import { openPage, reloadPage } from "./helpers"
 import { createDraftQuote } from "./quotes"
+import { expect, test } from "./test"
 
 // Runs on the server started without any email configured (project
 // "without-email" of playwright.config.ts).
@@ -31,7 +30,7 @@ test("without any email configured, a draft is marked sent and its PDF stays dow
   await expect(page.getByRole("dialog")).toHaveCount(0)
   const header = page.locator("header").filter({ hasText: quoteNumber })
   await expect(header.getByText("Envoyé", { exact: true })).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(header.getByText("Envoyé", { exact: true })).toBeVisible()
   await expect(
     summary.getByRole("button", { name: "Marquer accepté" })

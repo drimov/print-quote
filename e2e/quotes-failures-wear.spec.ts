@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs"
 
-import { expect, test } from "@playwright/test"
-
 import { openPage, summaryRow } from "./helpers"
+import { expect, test } from "./test"
 
 // The quote is made of a printer, a spool and a client the other specs share:
 // names of their own for this run. The amounts depend on settings other specs

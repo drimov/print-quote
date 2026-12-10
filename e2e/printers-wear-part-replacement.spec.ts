@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
+import { expect, test } from "./test"
 
 // The printers, wear parts and replacements tables are shared by the whole
 // app: these tests run one after the other, on the printer the first one adds.

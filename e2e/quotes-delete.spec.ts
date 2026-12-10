@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
 import { createDraftQuote, saveE2eSender, sendDraftQuote } from "./quotes"
+import { expect, test } from "./test"
 
 // The quotes table is shared with the other specs: these tests run one after
 // the other and only look for the quotes of this run, by their subject, the

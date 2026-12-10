@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
 import { createDraftQuote, saveE2eSender, sendDraftQuote } from "./quotes"
+import { expect, test } from "./test"
 
 // The tests run one after the other, each on a quote of its own. Their tags
 // add a digit to the time of the run: another spec started a millisecond

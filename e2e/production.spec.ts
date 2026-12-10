@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test"
-
 import { createDraftQuote } from "./quotes"
+import { expect, test } from "./test"
 
 // The security headers every response must send (.claude/rules/security.md).
 function expectSecurityHeaders(headers: Record<string, string>) {
@@ -54,6 +53,8 @@ test("a page and its server functions send the security headers, and the page hy
     .click()
   await expect(page).toHaveURL(/\/clients$/)
   expectSecurityHeaders((await serverFn).headers())
+  // The page shows once all its loader's calls have answered.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Clients")
 
   expect(cspErrors).toEqual([])
 })

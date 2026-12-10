@@ -1,5 +1,6 @@
 // `vp run db:reset`: empties the development database (DATABASE_URL), then
-// seeds it again. Run by `vpx`, which resolves the `@/` paths.
+// seeds it again; `vp run db:empty` (`--empty`) only empties it. Run by `vpx`,
+// which resolves the `@/` paths.
 import { is, sql } from "drizzle-orm"
 import { PgTable } from "drizzle-orm/pg-core"
 
@@ -64,7 +65,8 @@ if (import.meta.main) {
   assertResettable(url, process.env.TEST_DATABASE_URL)
   const db = openDatabase(url)
   try {
-    await reseedDatabase(db)
+    if (process.argv.includes("--empty")) await resetDatabase(db)
+    else await reseedDatabase(db)
   } finally {
     await db.$client.end()
   }

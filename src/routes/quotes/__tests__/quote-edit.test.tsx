@@ -956,6 +956,20 @@ describe("QuoteDetailScreen, modifying a sent quote", () => {
     expect((await run(getQuote(copy)))?.status).toBe("draft")
   })
 
+  it("reads the copy once, by the navigation: never a second reload behind it", async () => {
+    setFakeQuoteStatus(1, "sent")
+    const { router } = await renderQuote()
+    const invalidate = vi.spyOn(router, "invalidate")
+
+    fireEvent.click(summary().getByRole("button", { name: "Modifier" }))
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).not.toBe(`/quotes/${number}`)
+    )
+    await waitFor(() => expect(router.state.status).toBe("idle"))
+    expect(invalidate).not.toHaveBeenCalled()
+  })
+
   it("shows the error of a quote that is no longer sent, and stays on it", async () => {
     setFakeQuoteStatus(1, "sent")
     const { router } = await renderQuote()

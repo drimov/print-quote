@@ -20,7 +20,7 @@ const testEnv = {
 const baseURL = "http://localhost:3000"
 const prodURL = "http://localhost:4173"
 // A second dev server without any email configured (issue #216).
-const withoutEmailURL = "http://localhost:3001"
+const withoutEmailURL = "http://localhost:3100"
 
 export default defineConfig({
   testDir: "./e2e",
@@ -83,7 +83,7 @@ export default defineConfig({
     },
     {
       // A second dev server of the same folder: its process lock bypassed.
-      command: "vp dev --port 3001 --strictPort --bypass-lock",
+      command: "vp dev --port 3100 --strictPort --bypass-lock",
       url: withoutEmailURL,
       env: { ...testEnv, SMTP_URL: "" },
       // Never another server of the port: it would have its email configured.

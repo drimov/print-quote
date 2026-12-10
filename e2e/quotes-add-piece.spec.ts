@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage, summaryRow, taggedGcode } from "./helpers"
 import { centsOf, createDraftQuote } from "./quotes"
+import { expect, test } from "./test"
 
 // The draft is created by the first test, its second piece added there, then
 // read by the next ones: they run one after the other. Its amounts depend on

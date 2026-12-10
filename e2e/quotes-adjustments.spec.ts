@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage, summary } from "./helpers"
 import { centsOf, createDraftQuote } from "./quotes"
+import { expect, test } from "./test"
 
 // The quote is created by the first test and adjusted by the next ones: they
 // run one after the other. Its amounts depend on the settings other specs

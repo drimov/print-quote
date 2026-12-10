@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
 import {
@@ -8,6 +8,7 @@ import {
   saveE2eSender,
   sendDraftQuote
 } from "./quotes"
+import { expect, test } from "./test"
 
 // The tests run one after the other, on the quote the first one accepts.
 // Their tag adds a digit to the time of the run: another spec started a

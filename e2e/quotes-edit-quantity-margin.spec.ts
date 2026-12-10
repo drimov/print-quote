@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { openPage, reloadPage } from "./helpers"
 import { costOf as cost, createDraftQuote, salePriceOf } from "./quotes"
+import { expect, test } from "./test"
 
 // The quote is created by the first test and edited by the next one: they
 // run one after the other. Its amounts depend on the settings other specs
@@ -26,7 +27,7 @@ test("a quantity outside 1 to 999 is refused, and nothing is saved", async ({
     piece(page).getByText("La quantité va de 1 à 999, en nombre entier.")
   ).toBeVisible()
 
-  await page.reload()
+  await reloadPage(page)
   await expect(piece(page).getByLabel("Quantité")).toHaveValue("10")
 })
 
@@ -44,7 +45,7 @@ test("another quantity and another real margin recalculate the line, kept after 
     page.getByText("Pièce enregistrée, recalculée avec les réglages actuels.")
   ).toBeVisible()
 
-  await page.reload()
+  await reloadPage(page)
   await expect(
     piece(page).getByRole("heading", { name: `20 × support-${run}` })
   ).toBeVisible()

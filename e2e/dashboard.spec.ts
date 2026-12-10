@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage } from "./helpers"
 import {
@@ -7,6 +7,7 @@ import {
   saveE2eSender,
   sendDraftQuote
 } from "./quotes"
+import { expect, test } from "./test"
 
 // Other specs create and accept quotes in parallel: only the change brought
 // by the quote of this run is compared, never an absolute value.

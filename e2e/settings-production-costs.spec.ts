@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
-import { openPage } from "./helpers"
+import { openPage, reloadPage } from "./helpers"
+import { expect, test } from "./test"
 
 // One settings row for the whole app: these tests run one after the other.
 test.describe.configure({ mode: "serial" })
@@ -20,7 +21,7 @@ test("the kWh price keeps its 4 decimals once saved", async ({ page }) => {
   await expect(
     page.getByText("Électricité et consommables enregistrés.")
   ).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(
     group(page, "Électricité et consommables").getByLabel("Prix du kWh")
   ).toHaveValue("0,1948 €")
@@ -35,7 +36,7 @@ test("the print time rounding chosen is kept once saved", async ({ page }) => {
   await panel.getByRole("button", { name: "Enregistrer" }).click()
 
   await expect(page.getByText("Temps d’impression enregistré.")).toBeVisible()
-  await page.reload()
+  await reloadPage(page)
   await expect(
     group(page, "Temps d’impression").getByRole("button", {
       name: "Arrondi à l’heure supérieure"

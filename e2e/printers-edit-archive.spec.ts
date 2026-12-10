@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { archives, openPage } from "./helpers"
+import { expect, test } from "./test"
 
 // Story 5 · Modifier ou archiver une imprimante. The printers table is shared
 // by the whole app: these tests run one after the other, on the printer the

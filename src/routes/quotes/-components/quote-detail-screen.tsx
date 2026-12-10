@@ -256,12 +256,15 @@ export function QuoteDetailScreen({
         toast.success(
           `${quote.quoteNumber} annulé. Brouillon ${revised.value} créé pour le modifier, à renvoyer.`
         )
+        // The navigation loads the copy: no second reload behind it.
         await router.navigate({
           to: "/quotes/$number",
           params: { number: revised.value }
         })
-      } else toast.error(labels.errors[revised.error])
-      await router.invalidate()
+      } else {
+        toast.error(labels.errors[revised.error])
+        await router.invalidate()
+      }
     } catch {
       toast.error(unexpectedError)
     } finally {
@@ -276,9 +279,12 @@ export function QuoteDetailScreen({
       const deleted = await deleteQuote(quote.quoteNumber)
       if (deleted.ok) {
         toast.success(`${quote.quoteNumber} supprimé.`)
+        // The navigation loads the list: no second reload behind it.
         await router.navigate({ to: "/quotes" })
-      } else toast.error(labels.errors[deleted.error])
-      await router.invalidate()
+      } else {
+        toast.error(labels.errors[deleted.error])
+        await router.invalidate()
+      }
     } catch {
       toast.error(unexpectedError)
     } finally {

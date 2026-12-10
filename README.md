@@ -19,7 +19,7 @@ vp build
 1. Copier `.env.example` en `.env.local` et y mettre les vraies valeurs (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL`).
 2. `vp run db:up` : démarre PostgreSQL et Mailpit (`compose.yml`).
 3. `vp run db:migrate` : applique les migrations.
-4. `vp run db:reset` : vide toutes les tables de la base `DATABASE_URL` (le schéma et les migrations restent), puis la remplit avec les données de dev : réglages, clients, imprimantes, bobines, produits, devis dans chaque statut sur les 12 derniers mois, impressions. Les dates suivent le jour du lancement. Refuse de tourner sur la base de test (`TEST_DATABASE_URL`).
+4. `vp run db:reset` : vide toutes les tables de la base `DATABASE_URL` (le schéma et les migrations restent), puis la remplit avec les données de dev : réglages, clients, imprimantes, bobines, produits, devis dans chaque statut sur les 12 derniers mois, impressions. Les dates suivent le jour du lancement. Refuse de tourner sur la base de test (`TEST_DATABASE_URL`). `vp run db:empty` la vide seulement, sans la remplir, avec la même protection.
 5. `vp dev` : l'application sur http://localhost:3000.
 
 Les emails envoyés en dev arrivent dans Mailpit : http://localhost:8025.
@@ -61,7 +61,7 @@ Les variables de dev (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `TEST_DATABASE_URL`)
 3. `node .output/server/index.mjs`, avec les variables ci-dessus.
 4. Ouvrir l'application, puis remplir les réglages : en-tête du PDF (nom, adresse, SIRET, adresse d'envoi, logo), coûts et valeurs par défaut des devis.
 
-`vp run db:reset` ne se lance jamais sur la base de production : il la vide.
+`vp run db:reset` et `vp run db:empty` ne se lancent jamais sur la base de production : ils la vident.
 
 ### Avant la première mise en production
 

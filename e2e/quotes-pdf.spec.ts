@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { openPage, summary } from "./helpers"
 import {
@@ -10,6 +10,7 @@ import {
   saveE2eSender,
   sendDraftQuote
 } from "./quotes"
+import { expect, test } from "./test"
 
 // The quote is created by the first test and previewed by the next ones: they
 // run one after the other. The header and the legal notices come from the
