@@ -28,7 +28,7 @@ L'envoi des devis par email est facultatif : `SMTP_URL` et `RESEND_API_KEY` sont
 
 ### Un G-code pour essayer
 
-`exemple.gcode`, à la racine, est un vrai plateau exporté d'OrcaSlicer 2.4.2 (9,7 Mo) : une pièce « 1-barrel-short » en ABS Artillery, 16,65 g, 1 h 13 min, sur une Voron 2.4 350. Déposez-le sur « Nouveau devis » (ou dans le formulaire d'un produit) pour voir ce que l'outil en lit : filament, temps, matériau, imprimante, réglages d'impression et miniature. Seuls ses commentaires sont envoyés au serveur (0,44 Mo).
+`exemple.gcode`, à la racine, est un vrai plateau exporté d'OrcaSlicer 2.4.2 (9,7 Mo) : une pièce « 1-barrel-short » en ABS Artillery, 16,65 g, 1 h 13 min, sur une Voron 2.4 350. Déposez-le dans la zone « Déposez le G-code exporté d’OrcaSlicer » de la page « Nouveau devis » (ou dans le formulaire d’un produit) pour voir ce que l'outil en lit : filament, temps, matériau, imprimante, réglages d'impression et miniature. Seuls ses commentaires sont envoyés au serveur (0,44 Mo).
 
 ## Déployer
 
