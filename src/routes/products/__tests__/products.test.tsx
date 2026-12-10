@@ -152,7 +152,7 @@ describe("ProductsScreen", () => {
     expect(
       screen.getByText("Réglages d’impression : 0,20 mm · 25 % · 4 parois")
     ).toBeTruthy()
-    expect(screen.getByText("Marge réelle")).toBeTruthy()
+    expect(screen.getByText("Marge nette")).toBeTruthy()
     expect(screen.getByText("50 %")).toBeTruthy()
     // The price of a piece needs a quote's computation (stories 15 and 16).
     expect(screen.queryByText("Prix d’une pièce")).toBeNull()
@@ -182,7 +182,7 @@ describe("ProductsScreen", () => {
 
     expect(
       screen.getByText(
-        "Aucun produit. Ajoutez-en un avec le G-code de son plateau et sa marge réelle."
+        "Aucun produit. Ajoutez-en un avec le G-code de son plateau et sa marge nette."
       )
     ).toBeTruthy()
     expect(
@@ -198,9 +198,9 @@ describe("ProductsScreen", () => {
     const input = form.getByLabelText("G-code du plateau") as HTMLInputElement
     expect(input.type).toBe("file")
     expect(input.accept).toBe(".gcode")
-    expect(
-      (form.getByLabelText("Marge réelle") as HTMLInputElement).value
-    ).toBe("")
+    expect((form.getByLabelText("Marge nette") as HTMLInputElement).value).toBe(
+      ""
+    )
     expect(
       minuteLabels.map(
         (label) => (form.getByLabelText(label) as HTMLInputElement).value
@@ -222,7 +222,7 @@ describe("ProductsScreen", () => {
     expect(form.getByText("0,20 mm · 25 % · 4 parois")).toBeTruthy()
     fill(form, [
       ["Nom", "Support de téléphone"],
-      ["Marge réelle", "50 %"],
+      ["Marge nette", "50 %"],
       ["Finition (par pièce), minutes", "12"]
     ])
     fireEvent.click(saveButton(form))
@@ -246,7 +246,7 @@ describe("ProductsScreen", () => {
     await renderProducts()
     const form = await openForm()
     await readGcodeIn(form)
-    fill(form, [["Marge réelle", "50 %"]])
+    fill(form, [["Marge nette", "50 %"]])
 
     fireEvent.click(saveButton(form))
     expect(
@@ -266,14 +266,12 @@ describe("ProductsScreen", () => {
     await readGcodeIn(form)
     fill(form, [
       ["Nom", "Support de téléphone"],
-      ["Marge réelle", "96 %"]
+      ["Marge nette", "96 %"]
     ])
 
     fireEvent.click(saveButton(form))
 
-    expect(
-      await form.findByText("La marge réelle va de 0 à 95 %.")
-    ).toBeTruthy()
+    expect(await form.findByText("La marge nette va de 0 à 95 %.")).toBeTruthy()
     expect(save).not.toHaveBeenCalled()
   })
 
@@ -282,7 +280,7 @@ describe("ProductsScreen", () => {
     const form = await openForm()
     fill(form, [
       ["Nom", "Support de téléphone"],
-      ["Marge réelle", "50"],
+      ["Marge nette", "50"],
       ["Lancement (par plateau), minutes", "2,5"]
     ])
 
@@ -300,7 +298,7 @@ describe("ProductsScreen", () => {
     const form = await openForm()
     fill(form, [
       ["Nom", "Support de téléphone"],
-      ["Marge réelle", "50 %"]
+      ["Marge nette", "50 %"]
     ])
     fireEvent.click(saveButton(form))
     expect(await form.findByText("Importez le G-code du plateau.")).toBeTruthy()
@@ -383,9 +381,9 @@ describe("editing a product", () => {
     )
     expect(form.getByText("phone-stand.gcode")).toBeTruthy()
     expect(form.getByText("0,20 mm · 25 % · 4 parois")).toBeTruthy()
-    expect(
-      (form.getByLabelText("Marge réelle") as HTMLInputElement).value
-    ).toBe("50 %")
+    expect((form.getByLabelText("Marge nette") as HTMLInputElement).value).toBe(
+      "50 %"
+    )
     expect(
       minuteLabels.map(
         (label) => (form.getByLabelText(label) as HTMLInputElement).value
@@ -400,7 +398,7 @@ describe("editing a product", () => {
 
     fill(form, [
       ["Nom", "Support de téléphone XL"],
-      ["Marge réelle", "40 %"],
+      ["Marge nette", "40 %"],
       ["Finition (par pièce), minutes", "12 min"]
     ])
     fireEvent.click(saveButton(form))
@@ -442,12 +440,10 @@ describe("editing a product", () => {
     await renderProducts()
     const form = await openEditForm()
 
-    fill(form, [["Marge réelle", "96 %"]])
+    fill(form, [["Marge nette", "96 %"]])
     fireEvent.click(saveButton(form))
 
-    expect(
-      await form.findByText("La marge réelle va de 0 à 95 %.")
-    ).toBeTruthy()
+    expect(await form.findByText("La marge nette va de 0 à 95 %.")).toBeTruthy()
     expect(edit).not.toHaveBeenCalled()
   })
 

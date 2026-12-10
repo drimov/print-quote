@@ -234,9 +234,9 @@ En tant qu'imprimeur, je veux créer un devis depuis le G-code d'une pièce ponc
 - [ ] Given aucun devis le 9 décembre 2026, when je crée deux devis ce jour-là, then ils portent les numéros D-20261209-01 et D-20261209-02.
 - [ ] Given un G-code, when je l'importe dans un nouveau devis, then la désignation et l'objet sont préremplis avec le nom de la pièce.
 - [ ] Given un nouveau devis, when je crée un client depuis le formulaire, then il est choisi et apparaît dans la liste des clients.
-- [ ] Given un coût de revient de 60 € et une marge réelle de 75 %, when je calcule le devis, then le prix de vente HT est 240 €.
+- [ ] Given un coût de revient de 60 € et une marge nette de 75 %, when je calcule le devis, then le prix de vente HT est 240 €.
 - [ ] Given 10 pièces de 20 g à 4 copies par plateau, when je calcule, then le filament compté est 200 g sur 3 plateaux.
-- [ ] Given un devis calculé, when il s'ouvre, then il est en brouillon (badge) et affiche le coût de revient détaillé (filament, électricité, usure de l'imprimante, consommables, frais fixes, main-d'œuvre par étape et autres coûts), le bénéfice net, la marge réelle, le temps passé et le gain horaire ; les minutes de main-d'œuvre sont préremplies.
+- [ ] Given un devis calculé, when il s'ouvre, then il est en brouillon (badge) et affiche le coût de revient détaillé (filament, électricité, usure de l'imprimante, consommables, frais fixes, main-d'œuvre par étape et autres coûts), le bénéfice net, la marge nette, le temps passé et le gain horaire ; les minutes de main-d'œuvre sont préremplies.
 - [ ] Given un objet vide ou de plus de 80 caractères, une quantité hors de 1 à 999, ou une marge au-dessus de 95 %, when je calcule, then c'est refusé.
 
 ## Story 16 · Compter les échecs, le préchauffage, l'usure et l'arrondi
@@ -281,7 +281,7 @@ En tant qu'imprimeur, je veux appliquer une urgence, une remise, un acompte et u
 - [ ] Given un total HT de 1 000 € et 30 % d'acompte, when j'enregistre, then l'acompte est 300 € et le solde 700 €.
 - [ ] Given une urgence, une remise ou un acompte hors de 0 à 100 %, when j'enregistre, then c'est refusé.
 - [ ] Given un délai de réalisation hors de 0 à 365 jours ouvrés, when j'enregistre, then il est refusé.
-- [ ] Given un devis, when il défile sur tablette ou téléphone, then le total HT, le bénéfice net, la marge réelle et les avertissements de stock restent visibles.
+- [ ] Given un devis, when il défile sur tablette ou téléphone, then le total HT, le bénéfice net, la marge nette et les avertissements de stock restent visibles.
 
 ## Story 19 · Ajouter une pièce à un devis
 
@@ -337,7 +337,7 @@ En tant qu'imprimeur, je veux enregistrer une pièce que je revends souvent, pou
 - [ ] Given un nom, un G-code et une marge, when j'enregistre, then le produit apparaît dans le catalogue avec ses réglages d'impression.
 - [ ] Given un nouveau produit, when j'ouvre le formulaire, then les minutes sont préremplies (0, 10, 5, 3, 5 et 2 min) et modifiables.
 - [ ] Given un produit sans nom, ou un nom de plus de 80 caractères, when j'enregistre, then il est refusé.
-- [ ] Given une marge réelle au-dessus de 95 %, when j'enregistre, then elle est refusée.
+- [ ] Given une marge nette au-dessus de 95 %, when j'enregistre, then elle est refusée.
 - [ ] Given aucun produit, when j'ouvre le catalogue, then l'état vide invite à en ajouter un.
 
 ## Story 22 · Modifier ou archiver un produit
@@ -362,7 +362,7 @@ En tant qu'imprimeur, je veux choisir un produit du catalogue dans un devis, pou
 - Écrans : `/quotes/new` (« Un produit du catalogue »), `/quotes/$number`.
 - Entités : —
 
-- [ ] Given un produit, when je l'ajoute à un devis, then la ligne reprend son G-code, ses minutes et sa marge réelle.
+- [ ] Given un produit, when je l'ajoute à un devis, then la ligne reprend son G-code, ses minutes et sa marge nette.
 - [ ] Given un produit dont j'ai modifié les minutes, when je l'ajoute à un nouveau devis, then la ligne reprend les nouvelles minutes.
 - [ ] Given une ligne de produit sur un brouillon, when je l'ouvre, then ses minutes s'affichent sans se saisir.
 - [ ] Given un produit utilisé dans un devis, when je le modifie ou l'archive, then ce devis ne change pas.
@@ -501,7 +501,7 @@ En tant qu'imprimeur, je veux voir mon activité du mois comparée au précéden
 
 - [ ] Given des devis acceptés, when j'ouvre le tableau de bord, then le chiffre d'affaires d'un mois = total HT des devis acceptés ce mois-là, sans les refusés ni les annulés.
 - [ ] Given le mois en cours, when j'ouvre le tableau de bord, then chaque indicateur affiche sa valeur du mois et celle du mois précédent.
-- [ ] Given des devis acceptés, when j'ouvre le tableau de bord, then le bénéfice net, la marge réelle moyenne et le gain horaire du mois s'affichent.
+- [ ] Given des devis acceptés, when j'ouvre le tableau de bord, then le bénéfice net, la marge nette moyenne et le gain horaire du mois s'affichent.
 - [ ] Given des devis acceptés, when j'ouvre le tableau de bord, then les meilleurs produits et les meilleurs clients s'affichent.
 - [ ] Given le graphique des 12 derniers mois, when je survole ou touche un mois, then son chiffre d'affaires et son bénéfice net s'affichent.
 - [ ] Given un devis accepté le dernier jour du mois, when le fuseau horaire des réglages le place le mois suivant, then il compte dans ce mois-là.

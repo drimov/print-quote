@@ -501,7 +501,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     await renderQuote(before)
 
     typeIn(piece(), "Quantité", "20")
-    typeIn(piece(), "Marge réelle", "60 %")
+    typeIn(piece(), "Marge nette", "60 %")
     save(piece())
 
     await waitFor(() =>
@@ -530,21 +530,21 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     await renderQuote()
 
     typeIn(piece(), "Quantité", "1000")
-    typeIn(piece(), "Marge réelle", "96 %")
+    typeIn(piece(), "Marge nette", "96 %")
     save(piece())
     expect(
       await piece().findByText("La quantité va de 1 à 999, en nombre entier.")
     ).toBeTruthy()
-    expect(piece().getByText("La marge réelle va de 0 à 95 %.")).toBeTruthy()
+    expect(piece().getByText("La marge nette va de 0 à 95 %.")).toBeTruthy()
 
     typeIn(piece(), "Quantité", "2,5")
-    typeIn(piece(), "Marge réelle", "beaucoup")
+    typeIn(piece(), "Marge nette", "beaucoup")
     save(piece())
     expect(
       await piece().findByText("La quantité va de 1 à 999, en nombre entier.")
     ).toBeTruthy()
-    expect(piece().getByText("La marge réelle va de 0 à 95 %.")).toBeTruthy()
-    for (const label of ["Quantité", "Marge réelle"])
+    expect(piece().getByText("La marge nette va de 0 à 95 %.")).toBeTruthy()
+    for (const label of ["Quantité", "Marge nette"])
       expect(
         piece().getByLabelText(label).getAttribute("aria-invalid"),
         label
@@ -562,7 +562,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
     })
 
     expect(
-      (piece().getByLabelText("Marge réelle") as HTMLInputElement).readOnly
+      (piece().getByLabelText("Marge nette") as HTMLInputElement).readOnly
     ).toBe(true)
     typeIn(piece(), "Quantité", "20")
     save(piece())
@@ -581,7 +581,7 @@ describe("QuoteDetailScreen, editing a line of a draft", () => {
   it("says when only the real margin or the other costs are saved, without a recalculation", async () => {
     await renderQuote()
 
-    typeIn(piece(), "Marge réelle", "60 %")
+    typeIn(piece(), "Marge nette", "60 %")
     typeIn(piece(), "Autres coûts", "5")
     save(piece())
 
@@ -733,7 +733,7 @@ describe("QuoteDetailScreen, editing the client, the subject and the validity of
     expect(
       (details().getByLabelText("Objet") as HTMLInputElement).disabled
     ).toBe(true)
-    for (const label of ["Quantité", "Marge réelle", "Autres coûts"])
+    for (const label of ["Quantité", "Marge nette", "Autres coûts"])
       expect(
         (piece().getByLabelText(label) as HTMLInputElement).disabled,
         label

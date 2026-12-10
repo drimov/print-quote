@@ -106,7 +106,7 @@ export function ProductsScreen({
       ) : (
         <EmptyPanel>
           Aucun produit. Ajoutez-en un avec le G-code de son plateau et sa marge
-          réelle.
+          nette.
         </EmptyPanel>
       )}
       <ProductFormDialog
@@ -172,7 +172,7 @@ function ProductCard({
         Réglages d’impression : {formatPrintSettings(product)}
       </p>
       <div className="flex justify-between gap-2 border-t pt-2 text-sm">
-        <span className="text-muted-foreground">Marge réelle</span>
+        <span className="text-muted-foreground">Marge nette</span>
         <span className="font-bold whitespace-nowrap tabular-nums">
           {formatPercent(product.realMarginPercent)}
         </span>

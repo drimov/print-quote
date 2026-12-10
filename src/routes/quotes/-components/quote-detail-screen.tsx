@@ -498,7 +498,7 @@ export function QuoteDetailScreen({
                     : "Pièce ponctuelle"}
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
-                  Marge réelle {formatPercent(piece.realMarginPercent)}
+                  Marge nette {formatPercent(piece.realMarginPercent)}
                 </span>
                 <span className="text-[13px] text-muted-foreground tabular-nums">
                   {piece.spoolName},{" "}
@@ -569,7 +569,7 @@ export function QuoteDetailScreen({
             <dl className="mt-1.5 mb-3.25 flex flex-col text-[13px]">
               {[
                 ["Coût de revient", money(quote.costPriceCents)],
-                ["Marge réelle", realMargin],
+                ["Marge nette", realMargin],
                 [
                   "Gain horaire",
                   orDash(

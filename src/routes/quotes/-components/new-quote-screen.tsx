@@ -291,7 +291,7 @@ export function NewQuoteScreen({
         ) : (
           <p className={cn(panel, "p-4 text-sm text-muted-foreground")}>
             Choisissez un produit du catalogue : son G-code, ses minutes de
-            main-d’œuvre et sa marge réelle sont repris.
+            main-d’œuvre et sa marge nette sont repris.
           </p>
         )}
         {kind === "product" || slicedFile ? (
@@ -1146,7 +1146,7 @@ function QuoteForm({
               </span>
               <FieldError id="n-name-error" error={errors.name} />
             </div>
-            {textField("n-margin", "realMarginPercent", "Marge réelle", field, {
+            {textField("n-margin", "realMarginPercent", "Marge nette", field, {
               placeholder: "55 %",
               numeric: true
             })}

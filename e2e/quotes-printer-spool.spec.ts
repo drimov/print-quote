@@ -56,7 +56,7 @@ async function addSpool(page: Page, price: string, count: number) {
 // Fills the quote form for this quantity and calculates the quote.
 async function calculate(page: Page, quantity: string) {
   await addClientFromQuoteForm(page, `Client ${tag}-${quantity}`)
-  await page.getByLabel("Marge réelle").fill("50 %")
+  await page.getByLabel("Marge nette").fill("50 %")
   await page.getByLabel("Quantité").fill(quantity)
 }
 

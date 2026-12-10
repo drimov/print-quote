@@ -265,7 +265,7 @@ describe("QuoteDetailScreen", () => {
 
     const piece = screen.getByRole("button", { name: /10 × phone-stand/ })
     expect(piece.textContent).toContain("Pièce ponctuelle")
-    expect(piece.textContent).toContain("Marge réelle 50 %")
+    expect(piece.textContent).toContain("Marge nette 50 %")
     expect(piece.textContent).toContain("PETG Prusament orange, 200 g")
     expect(piece.textContent).toContain("Voron 2.4 350, 3 plateaux de 2 h")
     expect(screen.getByRole("link", { name: "Ajouter une pièce" })).toBeTruthy()
@@ -518,7 +518,7 @@ describe("QuoteDetailScreen", () => {
       dialog.getByText(/Délai de réalisation : 5 jours ouvrés/)
     ).toBeTruthy()
     expect(dialog.queryByText(/Coût de revient/)).toBeNull()
-    expect(dialog.queryByText(/Marge réelle/)).toBeNull()
+    expect(dialog.queryByText(/Marge nette/)).toBeNull()
   })
 
   it("previews the PDF prepared by the server: header of the settings, client, totals, terms and approval box", async () => {
@@ -684,7 +684,7 @@ describe("QuoteDetailScreen", () => {
 
     const piece = screen.getByRole("button", { name: /10 × Silencieux/ })
     expect(piece.textContent).toContain("Produit du catalogue")
-    expect(piece.textContent).toContain("Marge réelle 40 %")
+    expect(piece.textContent).toContain("Marge nette 40 %")
     expect(screen.getByText("Brouillon")).toBeTruthy()
     const labor = within(
       screen.getByRole("region", { name: "Main-d’œuvre, par étape" })
@@ -738,7 +738,7 @@ describe("QuoteDetailScreen, several pieces", () => {
     ).toBeTruthy()
     expect(
       screen.getByRole("button", { name: /4 × cable-clip/ }).textContent
-    ).toContain("Marge réelle 40 %")
+    ).toContain("Marge nette 40 %")
     expect(
       screen
         .getByRole("link", { name: "Ajouter une pièce" })

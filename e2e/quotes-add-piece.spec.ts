@@ -65,7 +65,7 @@ test("a piece added to a draft from a G-code appears in its list of pieces", asy
   await expect(summaryRow(page, "Imprimante")).toContainText(`Core One ${run}`)
   await expect(page.getByRole("combobox", { name: "Client" })).toHaveCount(0)
   await expect(page.getByLabel("Désignation")).toHaveValue(`piece-${run}`)
-  await page.getByLabel("Marge réelle").fill("40 %")
+  await page.getByLabel("Marge nette").fill("40 %")
   await page.getByLabel("Quantité").fill("500")
   await page.getByRole("button", { name: "Ajouter la pièce" }).click()
 

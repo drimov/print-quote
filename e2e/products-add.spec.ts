@@ -38,7 +38,7 @@ test("a product saved with its G-code and margin appears in the catalog with its
   await form.getByLabel("G-code du plateau").setInputFiles(sample)
   await expect(form.getByText("sample.gcode")).toBeVisible()
   await expect(form.getByText("0,20 mm · 25 % · 4 parois")).toBeVisible()
-  await form.getByLabel("Marge réelle").fill("50 %")
+  await form.getByLabel("Marge nette").fill("50 %")
   await form.getByLabel("Finition (par pièce), minutes").fill("12 min")
   await form.getByRole("button", { name: "Enregistrer" }).click()
 
@@ -55,7 +55,7 @@ test("a product saved with its G-code and margin appears in the catalog with its
   await expect(card).toContainText(
     "Réglages d’impression : 0,20 mm · 25 % · 4 parois"
   )
-  await expect(card).toContainText("Marge réelle50 %")
+  await expect(card).toContainText("Marge nette50 %")
 })
 
 test("a product without a name, or with a margin above 95 %, is refused", async ({
@@ -66,13 +66,13 @@ test("a product without a name, or with a margin above 95 %, is refused", async 
   const form = page.getByRole("dialog", { name: "Nouveau produit" })
   await form.getByLabel("G-code du plateau").setInputFiles(sample)
   await expect(form.getByText("sample.gcode")).toBeVisible()
-  await form.getByLabel("Marge réelle").fill("96 %")
+  await form.getByLabel("Marge nette").fill("96 %")
   await form.getByRole("button", { name: "Enregistrer" }).click()
 
   await expect(
     form.getByText("Le nom est obligatoire, 80 caractères au plus.")
   ).toBeVisible()
-  await expect(form.getByText("La marge réelle va de 0 à 95 %.")).toBeVisible()
+  await expect(form.getByText("La marge nette va de 0 à 95 %.")).toBeVisible()
   await form.getByRole("button", { name: "Annuler" }).click()
   await expect(form).toBeHidden()
   await expect(page.getByText("Produit ajouté.")).toHaveCount(0)

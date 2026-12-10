@@ -223,7 +223,7 @@ export function ProductFormDialog({
               />
             )}
           </form.Subscribe>
-          {textField("f-pmargin", "realMarginPercent", "Marge réelle", {
+          {textField("f-pmargin", "realMarginPercent", "Marge nette", {
             placeholder: "50 %"
           })}
           {laborSteps.map((step) => textField(step.id, step.name, step.label))}
