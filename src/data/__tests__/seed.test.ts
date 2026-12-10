@@ -154,6 +154,26 @@ describe("reset guard", () => {
       assertResettable("postgres://u:p@db.example.com:5432/print_dev", test)
     ).toThrow("not a local database")
   })
+
+  const neon = "postgres://u:p@ep-cool-1.eu-central-1.aws.neon.tech/neondb"
+
+  it("accepts the remote database whose host is the one allowed", () => {
+    expect(() =>
+      assertResettable(neon, test, "ep-cool-1.eu-central-1.aws.neon.tech")
+    ).not.toThrow()
+  })
+
+  it("refuses a remote database when another host is allowed", () => {
+    expect(() =>
+      assertResettable(neon, test, "ep-other-2.eu-central-1.aws.neon.tech")
+    ).toThrow("not a local database")
+  })
+
+  it("refuses a remote database when the allowed host is empty", () => {
+    expect(() => assertResettable(neon, test, "")).toThrow(
+      "not a local database"
+    )
+  })
 })
 
 describe("seed moments", () => {

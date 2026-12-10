@@ -61,7 +61,24 @@ Les variables de dev (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `TEST_DATABASE_URL`)
 3. `node .output/server/index.mjs`, avec les variables ci-dessus.
 4. Ouvrir l'application, puis remplir les réglages : en-tête du PDF (nom, adresse, SIRET, adresse d'envoi, logo), coûts et valeurs par défaut des devis.
 
-`vp run db:reset` et `vp run db:empty` ne se lancent jamais sur la base de production : ils la vident.
+### Base en ligne de la vitrine (Neon)
+
+`vp run db:reset` et `vp run db:empty` refusent toute base qui n'est pas locale. Pour la base en ligne, les commandes `:online` lisent `.env` (jamais versionné ; modèle en bas de `.env.example`) :
+
+```
+DATABASE_URL=postgres://…@ep-….neon.tech/neondb?sslmode=require
+ALLOW_REMOTE_RESET=ep-….neon.tech
+```
+
+- `DATABASE_URL` : l'URL directe de la base Neon (pas celle qui contient `-pooler`), avec `sslmode=require`.
+- `ALLOW_REMOTE_RESET` : l'hôte de cette même URL, recopié tel quel. Sans lui, ou avec un autre hôte, le reset et le vidage refusent : aucune base en ligne n'est vidée par erreur.
+
+Puis :
+
+1. `vp run db:migrate:online` : applique les migrations.
+2. `vp run db:reset:online` : vide la base et la remplit avec les données de démo ; `vp run db:empty:online` la vide seulement.
+
+En dev, `.env` est lu aussi, mais `.env.local` l'emporte pour chaque variable qu'il définit : `vp dev` reste sur la base locale.
 
 ### Avant la première mise en production
 

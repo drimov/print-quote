@@ -11,7 +11,10 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:reset": "vpx --env-file-if-exists=.env.local ./src/data/reset.ts",
-    "db:empty": "vpx --env-file-if-exists=.env.local ./src/data/reset.ts --empty"
+    "db:empty": "vpx --env-file-if-exists=.env.local ./src/data/reset.ts --empty",
+    "db:migrate:online": "vpx --env-file=.env ./src/data/migrate.ts",
+    "db:reset:online": "vpx --env-file=.env ./src/data/reset.ts",
+    "db:empty:online": "vpx --env-file=.env ./src/data/reset.ts --empty"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

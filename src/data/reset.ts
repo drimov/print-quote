@@ -1,5 +1,5 @@
-// `vp run db:reset`: empties the development database (DATABASE_URL), then
-// seeds it again; `vp run db:empty` (`--empty`) only empties it. Run by `vpx`,
+// `vp run db:reset`: empties the database of DATABASE_URL, then seeds it
+// again; `vp run db:empty` (`--empty`) only empties it. Run by `vpx`,
 // which resolves the `@/` paths.
 import { is, sql } from "drizzle-orm"
 import { PgTable } from "drizzle-orm/pg-core"
@@ -44,10 +44,16 @@ function target(url: string) {
   return { host, port: port || "5432", database: pathname }
 }
 
-// The reset only runs on a local database that is not the tests' one.
-export function assertResettable(url: string, testUrl?: string) {
+// The reset only runs on a local database that is not the tests' one, or on
+// the one remote host allowed by name (ALLOW_REMOTE_RESET): the showcase's
+// online database, never another by mistake.
+export function assertResettable(
+  url: string,
+  testUrl?: string,
+  allowedRemoteHost?: string
+) {
   const { host, port, database } = target(url)
-  if (host !== local)
+  if (host !== local && (!allowedRemoteHost || host !== allowedRemoteHost))
     throw new Error(
       `DATABASE_URL is not a local database (${host}): reset refused`
     )
@@ -62,7 +68,11 @@ if (import.meta.main) {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error("DATABASE_URL is required")
   // The tests empty their own database: the reset never targets it.
-  assertResettable(url, process.env.TEST_DATABASE_URL)
+  assertResettable(
+    url,
+    process.env.TEST_DATABASE_URL,
+    process.env.ALLOW_REMOTE_RESET
+  )
   const db = openDatabase(url)
   try {
     if (process.argv.includes("--empty")) await resetDatabase(db)
