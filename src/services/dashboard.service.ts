@@ -172,10 +172,6 @@ function monthFigures(quotes: readonly AcceptedQuote[]) {
   }
 }
 
-// Part of a whole, in whole percent; 0 for nothing or less.
-const share = (part: number, whole: number) =>
-  whole <= 0 || part <= 0 ? 0 : Math.round((part * 100) / whole)
-
 // The change from the previous revenue to the current one, ready to show.
 function revenueChange(current: number, previous: number) {
   if (previous === 0) return null
@@ -199,10 +195,11 @@ function ranking(
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b, "fr"))
     .slice(0, rankedItems)
   const best = sorted[0]?.[1] ?? 0
+  // Every amount kept is above 0: the first one too.
   return sorted.map(([name, amountCents]) => ({
     name,
     amountCents,
-    share: share(amountCents, best)
+    share: Math.round((amountCents * 100) / best)
   }))
 }
 
