@@ -1,7 +1,11 @@
+import { Effect } from "effect"
 import { describe, expect, it } from "vite-plus/test"
 
+import { sampleGcode } from "@/services/__tests__/gcode-fixtures"
+import { readGcode } from "@/services/sliced-file.service"
 import {
   decodeGcodeUpload as decode,
+  gcodeComments,
   gcodeMaxBytes,
   isGcodeTooLarge,
   spoolFromSlicedFileValidator,
@@ -14,6 +18,42 @@ describe("isGcodeTooLarge", () => {
     expect(isGcodeTooLarge(1200)).toBe(false)
     expect(isGcodeTooLarge(gcodeMaxBytes)).toBe(false)
     expect(isGcodeTooLarge(gcodeMaxBytes + 1)).toBe(true)
+  })
+})
+
+describe("gcodeComments", () => {
+  // The sample with 100 000 moves of the printer between its comments, as a
+  // real plate: the bulk of a G-code.
+  const moves = Array.from(
+    { length: 100_000 },
+    (_, index) => `G1 X${index % 200} Y${index % 180} E0.0421`
+  ).join("\n")
+  const [head, ...rest] = sampleGcode.split("\n")
+  const plate = [head, moves, ...rest, "M84"].join("\n")
+
+  it("keeps only the comment lines, a fraction of the plate", () => {
+    const comments = gcodeComments(plate)
+
+    expect(comments.split("\n").every((line) => line.startsWith(";"))).toBe(
+      true
+    )
+    expect(comments.length).toBeLessThan(plate.length / 100)
+  })
+
+  it("reads the same values as the whole G-code", () => {
+    const whole = Effect.runSync(readGcode("plate.gcode", plate))
+
+    expect(
+      Effect.runSync(readGcode("plate.gcode", gcodeComments(plate)))
+    ).toEqual(whole)
+  })
+
+  it("reads the same values from a plate with \\r\\n line endings", () => {
+    const crlf = plate.replaceAll("\n", "\r\n")
+
+    expect(
+      Effect.runSync(readGcode("plate.gcode", gcodeComments(crlf)))
+    ).toEqual(Effect.runSync(readGcode("plate.gcode", plate)))
   })
 })
 
