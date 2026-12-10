@@ -169,6 +169,21 @@ describe("reset guard", () => {
     ).toThrow("not a local database")
   })
 
+  it("refuses a host or hostaddr parameter that overrides the URL's host", () => {
+    expect(() =>
+      assertResettable(
+        "postgres://u:p@localhost/print_dev?host=db.example.com",
+        test
+      )
+    ).toThrow("reset refused")
+    expect(() =>
+      assertResettable(
+        "postgres://u:p@localhost/print_dev?hostaddr=10.0.0.1",
+        test
+      )
+    ).toThrow("reset refused")
+  })
+
   it("refuses a remote database when the allowed host is empty", () => {
     expect(() => assertResettable(neon, test, "")).toThrow(
       "not a local database"

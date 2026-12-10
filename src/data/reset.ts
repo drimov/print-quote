@@ -39,7 +39,11 @@ const local = "localhost"
 // Host, port and database of a connection string; every spelling of this
 // machine becomes "localhost", so they compare equal.
 function target(url: string) {
-  const { hostname, port, pathname } = new URL(url)
+  const { hostname, port, pathname, searchParams } = new URL(url)
+  // pg lets these parameters override the URL's host: the guard would check
+  // one machine and the reset would hit another.
+  if (searchParams.has("host") || searchParams.has("hostaddr"))
+    throw new Error("DATABASE_URL must not set host or hostaddr: reset refused")
   const host = localHosts.has(hostname) ? local : hostname
   return { host, port: port || "5432", database: pathname }
 }
