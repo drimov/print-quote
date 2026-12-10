@@ -21,6 +21,7 @@ import {
   type WearPartFields,
   type WearPartReplacement
 } from "@/data/printers.repository"
+import { shownDay } from "@/services/settings.service"
 
 export type PrinterInput = NewPrinter
 // An existing printer, with its new values.
@@ -47,7 +48,7 @@ export type ReplacementInput = ReplacementFields & { wearPartId: number }
 // ok; endOfLife: 10 % of its lifetime left or less; toChange: lifetime reached or passed.
 export type WearPartStatus = "ok" | "endOfLife" | "toChange"
 
-export type WearPartView = WearPart & {
+export type WearPartView = Omit<WearPart, "addedAt"> & {
   // The real average lifetime after several replacements, the lifetime
   // entered otherwise: the usage, the state and the hourly wear count on it.
   shownLifetimeMinutes: number
@@ -158,8 +159,10 @@ function toPartView(
       replacements.filter(({ wearPartId }) => wearPartId === part.id)
     ) ?? part.lifetimeMinutes
   const shown = { ...part, lifetimeMinutes: shownLifetimeMinutes }
+  // When it was added only matters to a deleted print.
+  const { addedAt: _addedAt, ...fields } = part
   return {
-    ...part,
+    ...fields,
     shownLifetimeMinutes,
     remainingMinutes: shownLifetimeMinutes - part.usedMinutes,
     status: wearPartStatus(shown)
@@ -212,7 +215,12 @@ export const listPrinters = Effect.gen(function* () {
 export const addPrinter = ({ wearParts, ...printer }: NewPrinterInput) =>
   insertPrinter(printer, wearParts)
 
-export const addWearPart = (input: WearPartInput) => insertWearPart(input)
+// Adds a wear part now, on the application's clock as a print: deleting a
+// print recorded before it leaves its counter alone.
+export const addWearPart = (input: WearPartInput) =>
+  Effect.flatMap(DateTime.now, (now) =>
+    insertWearPart(input, DateTime.toDateUtc(now))
+  )
 
 export const updateWearPart = ({ id, ...fields }: WearPartUpdate) =>
   writeWearPart(id, fields)
@@ -239,22 +247,15 @@ export const archivePrinter = ({ id }: { id: number }) =>
 
 export const restorePrinter = ({ id }: { id: number }) => restorePrinterRow(id)
 
-// Dates are shown in the workshop's time zone: Europe/Paris, the default of
-// INTENT.md, until the time zone setting exists.
-const archivingDay = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  timeZone: "Europe/Paris"
-})
-
 // The archives, the latest archived printer first.
-export const listArchivedPrinters = Effect.map(readArchivedPrinters, (rows) =>
-  rows.map((printer): ArchivedPrinterRow => ({
+export const listArchivedPrinters = Effect.gen(function* () {
+  const day = yield* shownDay
+  return (yield* readArchivedPrinters).map((printer): ArchivedPrinterRow => ({
     id: printer.id,
     model: printer.model,
-    archivedOn: archivingDay.format(printer.archivedAt)
+    archivedOn: day(printer.archivedAt)
   }))
-)
+})
 
 // The printers a new quote can use: the active ones, never an archived one.
 export const listQuotablePrinters = Effect.map(readPrinters, (rows) =>

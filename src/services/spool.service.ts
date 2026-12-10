@@ -16,6 +16,7 @@ import {
   type Spool,
   type Weighing
 } from "@/data/spool.repository"
+import { shownDay } from "@/services/settings.service"
 import {
   defaultAlertThresholdGrams,
   defaultNetWeightGrams,
@@ -201,14 +202,6 @@ export type ArchivedSpoolView = {
   empty: boolean
 }
 
-// Dates are shown in the workshop's time zone: Europe/Paris, the default of
-// INTENT.md, until the time zone setting exists.
-const archivingDay = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  timeZone: "Europe/Paris"
-})
-
 // The archives, the latest archived spool first.
 export const listArchivedSpools = Effect.gen(function* () {
   const spools = yield* readArchivedSpools
@@ -216,10 +209,11 @@ export const listArchivedSpools = Effect.gen(function* () {
     (yield* listLastWeighings).map((weighing) => [weighing.spoolId, weighing])
   )
   const printed = yield* listPrintedWeights
+  const day = yield* shownDay
   return spools.map((spool): ArchivedSpoolView => ({
     id: spool.id,
     name: spoolName(spool),
-    archivedOn: archivingDay.format(spool.archivedAt),
+    archivedOn: day(spool.archivedAt),
     empty: remainingGrams(spool, lastWeighings.get(spool.id), printed) <= 0
   }))
 })
@@ -237,13 +231,19 @@ export const restoreSpool = (id: number) =>
 
 export type WeighingInput = NewWeighing
 
-// Records a weighing: it sets the remaining weight, and its empty spool weight
-// is offered again at the next weighing of the spool.
+// Records a weighing at this moment: it sets the remaining weight, and its
+// empty spool weight is offered again at the next weighing of the spool. The
+// moment comes from the application's clock, as a print's: the prints after
+// it are the ones it does not count yet.
 export const weighSpool = (input: WeighingInput) =>
-  Effect.asVoid(
-    insertWeighing({
-      spoolId: input.spoolId,
-      weighedGrams: input.weighedGrams,
-      emptySpoolGrams: input.emptySpoolGrams
-    })
-  )
+  Effect.gen(function* () {
+    const weighedAt = DateTime.toDateUtc(yield* DateTime.now)
+    yield* insertWeighing(
+      {
+        spoolId: input.spoolId,
+        weighedGrams: input.weighedGrams,
+        emptySpoolGrams: input.emptySpoolGrams
+      },
+      weighedAt
+    )
+  })

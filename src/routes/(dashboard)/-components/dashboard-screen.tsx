@@ -89,7 +89,7 @@ function Overview({
   const { change } = revenue
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <IndicatorTile
           label="Chiffre d’affaires accepté"
           value={money(revenue.cents)}
@@ -137,8 +137,14 @@ function Overview({
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <QuotesToFollow quotes={dashboard.quotesToFollow} money={money} />
+      {/* Each panel keeps its own height: the workshop never stretches to
+          the list of quotes. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <QuotesToFollow
+          quotes={dashboard.quotesToFollow}
+          count={dashboard.quotesToFollowCount}
+          money={money}
+        />
         <WorkshopPanel workshop={dashboard.workshop} money={money} />
       </div>
     </>
@@ -210,44 +216,48 @@ function MonthsChart({
       </div>
       <figure
         aria-label={`Chiffre d’affaires et bénéfice net par mois, de ${formatMonthSpan(first, last)}`}
-        className="group/bars flex min-h-[190px] flex-1 items-end gap-1.5 border-b border-border"
+        className="relative min-h-[190px] flex-1 border-b border-border"
       >
-        {months.map((month, index) => {
-          const name = formatMonthYear(month.month)
-          const revenue = money(month.revenueCents)
-          const netProfit = money(month.netProfitCents)
-          return (
-            <div
-              key={month.month}
-              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focus shows the month's tooltip, as hover does
-              tabIndex={0}
-              aria-label={`${name} : chiffre d’affaires ${revenue}, bénéfice net ${netProfit}`}
-              className="group/month relative flex h-full flex-1 items-end gap-0.5 outline-none group-focus-within/bars:opacity-45 group-hover/bars:opacity-45 hover:opacity-100! focus:opacity-100!"
-            >
-              <Bar share={month.revenueShare} className="fill-chart-5" />
-              <Bar share={month.netProfitShare} className="fill-chart-1" />
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute top-0 z-10 hidden min-w-[190px] flex-col gap-1 rounded-lg border border-border bg-popover px-2.5 py-2 text-[13px] whitespace-nowrap text-popover-foreground shadow-lg group-hover/month:flex group-focus/month:flex",
-                  tooltipAlign(index, months.length)
-                )}
+        {/* Out of the flow, the bars take the height the panel gives them:
+            in the flow, their 1:100 SVG would set it (about 2 000 px). */}
+        <div className="group/bars absolute inset-0 flex items-end gap-1.5">
+          {months.map((month, index) => {
+            const name = formatMonthYear(month.month)
+            const revenue = money(month.revenueCents)
+            const netProfit = money(month.netProfitCents)
+            return (
+              <div
+                key={month.month}
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focus shows the month's tooltip, as hover does
+                tabIndex={0}
+                aria-label={`${name} : chiffre d’affaires ${revenue}, bénéfice net ${netProfit}`}
+                className="group/month relative flex h-full flex-1 items-end gap-0.5 outline-none group-focus-within/bars:opacity-45 group-hover/bars:opacity-45 hover:opacity-100! focus:opacity-100!"
               >
-                <b>{name}</b>
-                <TooltipRow
-                  label="Chiffre d’affaires"
-                  value={revenue}
-                  swatch="bg-chart-5"
-                />
-                <TooltipRow
-                  label="Bénéfice net"
-                  value={netProfit}
-                  swatch="bg-chart-1"
-                />
-              </span>
-            </div>
-          )
-        })}
+                <Bar share={month.revenueShare} className="fill-chart-5" />
+                <Bar share={month.netProfitShare} className="fill-chart-1" />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute top-0 z-10 hidden min-w-[190px] flex-col gap-1 rounded-lg border border-border bg-popover px-2.5 py-2 text-[13px] whitespace-nowrap text-popover-foreground shadow-lg group-hover/month:flex group-focus/month:flex",
+                    tooltipAlign(index, months.length)
+                  )}
+                >
+                  <b>{name}</b>
+                  <TooltipRow
+                    label="Chiffre d’affaires"
+                    value={revenue}
+                    swatch="bg-chart-5"
+                  />
+                  <TooltipRow
+                    label="Bénéfice net"
+                    value={netProfit}
+                    swatch="bg-chart-1"
+                  />
+                </span>
+              </div>
+            )
+          })}
+        </div>
       </figure>
       <div className="flex gap-1.5 text-xs text-muted-foreground">
         {months.map((month) => (
@@ -363,9 +373,11 @@ function followNote(quote: QuoteToFollow) {
 
 function QuotesToFollow({
   quotes,
+  count,
   money
 }: {
   quotes: QuoteToFollow[]
+  count: number
   money: (cents: number) => string
 }) {
   return (
@@ -403,6 +415,14 @@ function QuotesToFollow({
           </Link>
         )
       })}
+      {count > quotes.length && (
+        <Link
+          to="/quotes"
+          className="border-t border-border p-3.5 text-sm font-semibold underline hover:bg-muted/50"
+        >
+          Voir les {count} devis à suivre
+        </Link>
+      )}
     </div>
   )
 }

@@ -89,19 +89,16 @@ describe.each(implementations)(
       expect(await run(repository.listLastWeighings)).toEqual([])
     })
 
-    it("returns the added weighing with its id and time", async () => {
+    it("returns the added weighing with its id and the time it was given", async () => {
       const spool = await run(repository.insertSpool(petg))
       const weighing = {
         spoolId: spool.id,
         weighedGrams: 620,
         emptySpoolGrams: 210
       }
-      const added = await run(repository.insertWeighing(weighing))
-      expect(added).toEqual({
-        id: expect.any(Number),
-        ...weighing,
-        weighedAt: expect.any(Date)
-      })
+      const weighedAt = new Date("2026-12-10T08:30:00Z")
+      const added = await run(repository.insertWeighing(weighing, weighedAt))
+      expect(added).toEqual({ id: expect.any(Number), ...weighing, weighedAt })
     })
 
     it("lists the last weighing of each weighed spool, by spool", async () => {
@@ -109,25 +106,34 @@ describe.each(implementations)(
       const b = await run(repository.insertSpool(pla))
       await run(repository.insertSpool({ ...pla, colorName: "noir" }))
       await run(
-        repository.insertWeighing({
-          spoolId: a.id,
-          weighedGrams: 900,
-          emptySpoolGrams: 210
-        })
+        repository.insertWeighing(
+          {
+            spoolId: a.id,
+            weighedGrams: 900,
+            emptySpoolGrams: 210
+          },
+          new Date()
+        )
       )
       const lastOfB = await run(
-        repository.insertWeighing({
-          spoolId: b.id,
-          weighedGrams: 700,
-          emptySpoolGrams: 180
-        })
+        repository.insertWeighing(
+          {
+            spoolId: b.id,
+            weighedGrams: 700,
+            emptySpoolGrams: 180
+          },
+          new Date()
+        )
       )
       const lastOfA = await run(
-        repository.insertWeighing({
-          spoolId: a.id,
-          weighedGrams: 620,
-          emptySpoolGrams: 200
-        })
+        repository.insertWeighing(
+          {
+            spoolId: a.id,
+            weighedGrams: 620,
+            emptySpoolGrams: 200
+          },
+          new Date()
+        )
       )
       expect(await run(repository.listLastWeighings)).toEqual([
         lastOfA,

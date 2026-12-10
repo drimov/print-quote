@@ -21,6 +21,10 @@ import {
   weighSpool
 } from "@/services/spool.service"
 
+vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
 vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
 
 import {
@@ -161,6 +165,23 @@ describe("weighSpool", () => {
         weighedAt: expect.any(Date)
       }
     ])
+  })
+
+  it("dates the weighing by the application's clock, as a print", async () => {
+    await run(addSpool(petg))
+    await run(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse("2026-12-02T10:00:00Z"))
+        yield* weighSpool({
+          spoolId: 1,
+          weighedGrams: 620,
+          emptySpoolGrams: 210
+        })
+      }).pipe(Effect.provide(TestClock.layer()))
+    )
+    expect(fakeWeighingRows()[0]?.weighedAt).toEqual(
+      new Date("2026-12-02T10:00:00Z")
+    )
   })
 })
 

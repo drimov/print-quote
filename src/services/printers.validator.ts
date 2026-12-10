@@ -67,7 +67,8 @@ export const wearPartSchema = createInsertSchema(wearParts, {
   priceCents: atLeastZero("Le prix vaut 0 ou plus."),
   lifetimeMinutes: greaterThanZero("La durée de vie doit être supérieure à 0."),
   usedMinutes: atLeastZero("Les heures déjà faites valent 0 ou plus.")
-})
+  // The moment it was added comes from the clock, never from a form.
+}).mapFields(Struct.omit(["addedAt"]))
 
 export const wearPartValidator = Schema.toStandardSchemaV1(wearPartSchema)
 

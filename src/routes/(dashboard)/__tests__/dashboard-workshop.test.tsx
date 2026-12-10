@@ -141,6 +141,17 @@ describe("DashboardScreen, workshop and quotes to follow", () => {
     expect(links[0]?.getAttribute("href")).toBe("/quotes/D-20261128-01")
   })
 
+  it("links to the quotes when more are to follow than shown", async () => {
+    for (const day of ["01", "02", "03", "04", "05", "06"])
+      await draftQuote(garage, `2026-11-${day}`)
+    await renderScreen(<DashboardScreen {...await dashboardAt(now)} />)
+
+    const more = panel("Devis à suivre").getByRole("link", {
+      name: "Voir les 6 devis à suivre"
+    })
+    expect(more.getAttribute("href")).toBe("/quotes")
+  })
+
   it("says when no quote is to follow", async () => {
     await decidedQuote(garage, "2026-12-01T10:00:00Z")
     await renderScreen(<DashboardScreen {...await dashboardAt(now)} />)

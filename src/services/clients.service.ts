@@ -10,6 +10,7 @@ import {
   updateClient as updateClientRow
 } from "@/data/clients.repository"
 import type { NewClientFields } from "@/services/clients.validator"
+import { shownDay } from "@/services/settings.service"
 
 // A client as the form and its server functions check it.
 export type NewClient = NewClientFields
@@ -60,14 +61,6 @@ function contactName(
     .join(" ")
 }
 
-// Dates are shown in the workshop's time zone: Europe/Paris, the default of
-// INTENT.md, until the time zone setting exists.
-const archivingDay = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  timeZone: "Europe/Paris"
-})
-
 // The active clients, in the order they were added. Their revenue comes from
 // their quotes: listClientsWithRevenue in the quotes service.
 export const listClients = Effect.map(readClients, (clients) =>
@@ -79,22 +72,21 @@ export const listClients = Effect.map(readClients, (clients) =>
 )
 
 // The archives, the latest archived client first.
-export const listArchivedClients = Effect.map(readArchivedClients, (clients) =>
-  clients.map((client): ArchivedClientRow => ({
+export const listArchivedClients = Effect.gen(function* () {
+  const day = yield* shownDay
+  return (yield* readArchivedClients).map((client): ArchivedClientRow => ({
     id: client.id,
     name: clientName(client),
-    archivedOn: archivingDay.format(client.archivedAt)
+    archivedOn: day(client.archivedAt)
   }))
-)
-
-function archivedOn(client: { archivedAt: Date | null }) {
-  return client.archivedAt ? archivingDay.format(client.archivedAt) : null
-}
+})
 
 // A client's record, active or archived; undefined when there is none.
 export const getClient = (id: number) =>
-  Effect.map(readClient(id), (client): ClientRecord | undefined => {
+  Effect.gen(function* () {
+    const client = yield* readClient(id)
     if (!client) return undefined
+    const day = yield* shownDay
     const fields: NewClient = {
       company: client.company,
       contactLastName: client.contactLastName,
@@ -102,15 +94,16 @@ export const getClient = (id: number) =>
       email: client.email,
       address: client.address
     }
-    return {
+    const record: ClientRecord = {
       id: client.id,
       name: clientName(client),
       contact: contactName(client) || null,
       email: client.email,
       address: client.address,
-      archivedOn: archivedOn(client),
+      archivedOn: client.archivedAt ? day(client.archivedAt) : null,
       fields
     }
+    return record
   })
 
 export const addClient = (input: NewClient) => insertClient(input)

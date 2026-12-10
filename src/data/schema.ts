@@ -111,7 +111,11 @@ export const wearParts = pgTable("wear_parts", {
   name: text().notNull(),
   priceCents: integer().notNull(),
   lifetimeMinutes: integer().notNull(),
-  usedMinutes: integer().notNull()
+  usedMinutes: integer().notNull(),
+  // When the part was added to a printer in service, on the application's
+  // clock as a print: a print recorded before never counted on it. Null for a
+  // part added with its printer.
+  addedAt: timestamp({ withTimezone: true })
 })
 
 // Each replacement of a wear part: the day and the price paid, in cents, and

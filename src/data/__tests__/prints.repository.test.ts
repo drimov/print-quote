@@ -179,6 +179,10 @@ const implementations = [
       await db.execute(
         sql`truncate table prints, wear_part_replacements restart identity`
       )
+      // A part a test added is removed: the printers keep their usual parts.
+      await db.execute(
+        sql`delete from wear_parts where name not in (${nozzle.name}, ${bed.name})`
+      )
       await db
         .update(wearParts)
         .set({ usedMinutes: nozzle.usedMinutes })
@@ -419,6 +423,30 @@ describe.each(implementations)(
         expect(await usedMinutes(ids.printers[0])).toEqual([
           ["Buse", 100 * 60],
           ["Plateau PEI", 0]
+        ])
+      })
+
+      it("leaves alone a wear part added after the print: it never counted its minutes", async () => {
+        const added = await run(repository.addPrint(print(), ids.printers[0]))
+        await run(
+          printerRepository.addWearPart(
+            {
+              printerId: ids.printers[0],
+              name: "Courroies",
+              priceCents: 3000,
+              lifetimeMinutes: 480 * 60,
+              usedMinutes: 444 * 60
+            },
+            new Date("2026-12-10T10:00:00Z")
+          )
+        )
+
+        await run(repository.deletePrint(added.id, ids.printers[0]))
+
+        expect(await usedMinutes(ids.printers[0])).toEqual([
+          ["Buse", 100 * 60],
+          ["Plateau PEI", 0],
+          ["Courroies", 444 * 60]
         ])
       })
 

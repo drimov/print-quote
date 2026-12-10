@@ -1061,12 +1061,10 @@ function QuoteForm({
               className="col-start-2"
             />
           </div>
-          {textField("n-title", "subject", "Objet", stackedField, {
-            maxLength: 80
-          })}
         </>
       )}
-      {product ? (
+      {/* The product first: the subject takes its name. */}
+      {product && (
         <div className={stackedField}>
           <Label htmlFor="n-prod" className={fieldLabel}>
             Produit
@@ -1095,7 +1093,13 @@ function QuoteForm({
           </Select>
           <FieldError id="n-prod-error" error={errors.productId} />
         </div>
-      ) : (
+      )}
+      {addTo
+        ? null
+        : textField("n-title", "subject", "Objet", stackedField, {
+            maxLength: 80
+          })}
+      {product ? null : (
         <>
           <div className={stackedField}>
             <Label htmlFor="n-name" className={fieldLabel}>

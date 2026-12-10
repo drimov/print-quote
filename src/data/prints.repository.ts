@@ -67,8 +67,9 @@ export const listMonthPrints = (
 // parts of the printer it ran on, in one transaction, never below 0: off the
 // counter addPrint added them to. A part replaced after the print was
 // recorded had them counted on the part it replaced: they come off the
-// counter its first such replacement kept, and its current counter stays. Gives back the deleted print; nothing
-// for a print that no longer exists.
+// counter its first such replacement kept, and its current counter stays. A
+// part added after the print never had them. Gives back the deleted print;
+// nothing for a print that no longer exists.
 export const deletePrint = (
   id: number,
   printerId: number
@@ -83,10 +84,12 @@ export const deletePrint = (
           .returning()
         if (!deleted) return undefined
         const parts = await tx
-          .select({ id: wearParts.id })
+          .select({ id: wearParts.id, addedAt: wearParts.addedAt })
           .from(wearParts)
           .where(eq(wearParts.printerId, printerId))
         for (const part of parts) {
+          // Added after the print: it never counted its minutes.
+          if (part.addedAt && part.addedAt > deleted.recordedAt) continue
           const [replacement] = await tx
             .select({ id: wearPartReplacements.id })
             .from(wearPartReplacements)

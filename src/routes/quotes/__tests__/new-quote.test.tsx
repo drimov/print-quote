@@ -921,6 +921,20 @@ describe("NewQuoteScreen, a product of the catalog", () => {
     ).toBeNull()
   })
 
+  it("asks for the product before the subject, which takes its name", async () => {
+    await addProducts()
+    await renderNewQuote()
+
+    await chooseProductKind()
+
+    const product = screen.getByRole("combobox", { name: "Produit" })
+    const subject = screen.getByLabelText("Objet")
+    expect(
+      product.compareDocumentPosition(subject) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
   it("shows the product's G-code with its spool and printer, the subject filled with its name", async () => {
     await addProducts()
     await renderNewQuote()

@@ -10,7 +10,7 @@ export type NewPrinter = Omit<Printer, "id" | "archivedAt">
 export type ArchivedPrinter = Printer & { archivedAt: Date }
 
 export type WearPart = typeof wearParts.$inferSelect
-export type NewWearPart = Omit<WearPart, "id">
+export type NewWearPart = Omit<WearPart, "id" | "addedAt">
 // A wear part's own values, without the printer it belongs to.
 export type WearPartFields = Omit<NewWearPart, "printerId">
 
@@ -134,12 +134,16 @@ export const listWearParts: Effect.Effect<WearPart[], never, Database> =
     )
   })
 
+// Adds a wear part to a printer in service at this moment.
 export const addWearPart = (
-  part: NewWearPart
+  part: NewWearPart,
+  addedAt: Date
 ): Effect.Effect<void, never, Database> =>
   Effect.gen(function* () {
     const db = yield* Database
-    yield* Effect.promise(() => db.insert(wearParts).values(part))
+    yield* Effect.promise(() =>
+      db.insert(wearParts).values({ ...part, addedAt })
+    )
   })
 
 export const updateWearPart = (

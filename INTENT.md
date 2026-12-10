@@ -121,7 +121,7 @@ Une ligne est un produit du catalogue ou une pièce ponctuelle (G-code importé 
 Brouillon → Envoyé → Accepté, Refusé ou Annulé.
 
 - **Brouillon** : modifiable, supprimable. Calculé avec les réglages du moment ; si un réglage change ensuite, le brouillon le signale et propose de recalculer, rien ne change sans ce clic.
-- **Envoyé** : le PDF est parti par email. Sans email configuré, l'imprimeur télécharge le PDF, l'envoie lui-même, puis marque le devis envoyé (« Marquer envoyé ») : il passe en envoyé avec sa date d'envoi, comme après un email. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer. L'en-tête de l'entreprise, son logo et les mentions légales du PDF sont figés à l'envoi : un devis envoyé, accepté, refusé ou annulé les garde, quand un brouillon suit les réglages. Un devis envoyé avant ce gel n'a pas d'instantané et suit les réglages actuels.
+- **Envoyé** : le PDF est parti par email. Sans email configuré, l'imprimeur télécharge le PDF, l'envoie lui-même, puis marque le devis envoyé (« Marquer envoyé ») : il passe en envoyé avec sa date d'envoi, comme après un email. Un brouillon dont la date de validité est passée ne part pas : l'imprimeur allonge d'abord sa validité. Modifier un devis envoyé le passe en **Annulé** et crée une copie en brouillon, avec un nouveau numéro, à renvoyer. L'en-tête de l'entreprise, son logo et les mentions légales du PDF sont figés à l'envoi : un devis envoyé, accepté, refusé ou annulé les garde, quand un brouillon suit les réglages. Un devis envoyé avant ce gel n'a pas d'instantané et suit les réglages actuels.
 - **Accepté** : l'imprimeur le marque accepté à la signature du client. Ses prix sont figés.
 - **Refusé** : l'imprimeur le marque refusé. Ses prix sont figés.
 - **Annulé** : remplacé par une nouvelle version, ou expiré. Un devis envoyé dont la date de validité passe sans acceptation devient annulé ; il ne peut plus être accepté. Ses prix sont figés.
@@ -150,7 +150,7 @@ L'outil s'ouvre sur le tableau de bord : le mois en cours comparé au précéden
 - D'abord l'argent : chiffre d'affaires accepté, bénéfice net, marge réelle moyenne, gain horaire.
 - Un graphique mois par mois du chiffre d'affaires et du bénéfice net ; au survol ou au toucher d'un mois, ses deux montants.
 - Les produits et les clients qui rapportent le plus.
-- Les devis à suivre : brouillons à envoyer, envoyés sans réponse ou proches de l'expiration, stock insuffisant.
+- Les devis à suivre : brouillons à envoyer, envoyés sans réponse ou proches de l'expiration, stock insuffisant. Les 5 premiers s'affichent ; au-delà, un lien « Voir les N devis à suivre » ouvre la liste des devis.
 - L'atelier, en lignes : heures d'impression, filament consommé, nombre d'impressions ratées, nombre de bobines à racheter ; puis les pièces d'usure à changer.
 
 ## Vocabulaire

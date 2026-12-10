@@ -74,10 +74,13 @@ export const archiveSpool: typeof Real.archiveSpool = (id, at) =>
 export const restoreSpool: typeof Real.restoreSpool = (id) =>
   Effect.sync(() => change(id, { archivedAt: null }))
 
-export const insertWeighing: typeof Real.insertWeighing = (weighing) =>
+export const insertWeighing: typeof Real.insertWeighing = (
+  weighing,
+  weighedAt
+) =>
   Effect.sync(() => {
     const id = Math.max(0, ...weighingRows.map((row) => row.id)) + 1
-    const added = { id, ...weighing, weighedAt: new Date() }
+    const added = { id, ...weighing, weighedAt }
     weighingRows.push(added)
     return { ...added }
   })

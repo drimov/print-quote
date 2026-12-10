@@ -53,7 +53,9 @@ export type Dashboard = {
   months: DashboardMonth[]
   topProducts: RankedItem[]
   topClients: RankedItem[]
+  // The first quotes to follow, and how many there are in all.
   quotesToFollow: QuoteToFollow[]
+  quotesToFollowCount: number
   workshop: Workshop
 }
 
@@ -101,6 +103,7 @@ export type DashboardView = {
 
 const chartMonths = 12
 const rankedItems = 5
+const shownQuotesToFollow = 5
 
 // "2026-12", -1 → "2026-11"; "2026-01", -1 → "2025-12".
 function shiftMonth(month: string, by: number) {
@@ -274,6 +277,12 @@ export const getDashboard = Effect.gen(function* () {
     }
   }
 
+  const followed = yield* quotesToFollow(
+    quotes,
+    dayIn(moment, timeZone),
+    timeZone
+  )
+
   const view: DashboardView = {
     month,
     previousMonth,
@@ -298,11 +307,8 @@ export const getDashboard = Effect.gen(function* () {
       months,
       topProducts: ranking([...products, ...archivedProducts], productAmounts),
       topClients: ranking([...clients, ...archivedClients], clientAmounts),
-      quotesToFollow: yield* quotesToFollow(
-        quotes,
-        dayIn(moment, timeZone),
-        timeZone
-      ),
+      quotesToFollow: followed.slice(0, shownQuotesToFollow),
+      quotesToFollowCount: followed.length,
       workshop: yield* workshop(month)
     }
   }

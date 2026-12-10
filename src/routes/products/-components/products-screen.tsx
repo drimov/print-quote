@@ -93,7 +93,7 @@ export function ProductsScreen({
         onAdd={() => openForm(null)}
       />
       {products.length > 0 ? (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
           {products.map((product) => (
             <ProductCard
               key={product.id}
