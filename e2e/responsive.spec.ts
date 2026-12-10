@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test"
 
+import { openPage } from "./helpers"
+import { createDraftQuote } from "./quotes"
+
 // The client sheet (/clients/$id) needs a real client, and the clients table is
 // shared with e2e/clients.spec.ts: its overflow is checked there. A quote
 // (/quotes/$number) needs a real quote: its overflow is checked in
@@ -32,3 +35,48 @@ for (const route of routes) {
     })
   }
 }
+
+// On a desktop, the chart keeps the height of its panel, and a card of a list
+// keeps the width of its column, even alone in the list.
+test.describe("desktop layout", () => {
+  test.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage()
+    // A quote, with its printer and spool: the dashboard and both lists show.
+    await createDraftQuote(page, Date.now() * 10 + 7)
+    await page.close()
+  })
+
+  for (const width of [1024, 1280, 1920]) {
+    test(`the 12-month chart stays under 600px high at ${width}px`, async ({
+      page
+    }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await openPage(page, "/")
+      const chart = page.getByRole("figure", {
+        name: /^Chiffre d’affaires et bénéfice net par mois/
+      })
+      const box = await chart.boundingBox()
+      expect(box?.height).toBeLessThan(600)
+    })
+
+    // A printer card needs 400px for its wear parts table: one column at 1024.
+    const lists = width === 1024 ? ["/spools"] : ["/spools", "/printers"]
+    for (const route of lists)
+      test(`a card of ${route} is one column of several at ${width}px`, async ({
+        page
+      }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await openPage(page, route)
+        const card = page.locator("article").first()
+        await expect(card).toBeVisible()
+        // Its grid keeps empty columns: the card never takes the whole row.
+        const columns = await card.evaluate(
+          (element) =>
+            getComputedStyle(
+              element.parentElement as HTMLElement
+            ).gridTemplateColumns.split(" ").length
+        )
+        expect(columns).toBeGreaterThan(1)
+      })
+  }
+})
