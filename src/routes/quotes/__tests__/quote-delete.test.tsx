@@ -196,14 +196,15 @@ describe("QuoteDetailScreen, deleting a draft", () => {
     expect((await run(listQuotes)).quotesByTab.all).toEqual([])
   })
 
-  it("invalidates the router after a successful deletion, as every mutation does", async () => {
+  it("reads the list once, by the navigation: never a second reload behind it", async () => {
     const { router } = await renderQuote(await readQuote())
     const invalidate = vi.spyOn(router, "invalidate")
 
     fireEvent.click(summary().getByRole("button", { name: deleteAction }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/quotes"))
-    await waitFor(() => expect(invalidate).toHaveBeenCalled())
+    await waitFor(() => expect(router.state.status).toBe("idle"))
+    expect(invalidate).not.toHaveBeenCalled()
   })
 
   it("offers it on a draft only: a sent, accepted, declined or cancelled quote cannot be deleted", async () => {
@@ -225,8 +226,9 @@ describe("QuoteDetailScreen, deleting a draft", () => {
     }
   })
 
-  it("shows the error of a draft sent in between, and keeps it", async () => {
-    await renderQuote(await readQuote())
+  it("shows the error of a draft sent in between, keeps it and reads it again", async () => {
+    const { router } = await renderQuote(await readQuote())
+    const invalidate = vi.spyOn(router, "invalidate")
     setFakeQuoteStatus(1, "sent")
 
     fireEvent.click(summary().getByRole("button", { name: deleteAction }))
@@ -234,6 +236,7 @@ describe("QuoteDetailScreen, deleting a draft", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(labels.errors.QuoteNotDraft)
     )
+    await waitFor(() => expect(invalidate).toHaveBeenCalled())
     expect(toast.success).not.toHaveBeenCalled()
     expect((await readQuote()).status).toBe("sent")
   })
