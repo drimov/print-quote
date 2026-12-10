@@ -10,7 +10,8 @@ import { quoteNumberValidator } from "@/services/quotes.validator"
 import { toResult } from "@/services/result"
 import { run } from "@/services/runtime"
 
-// Whether the quotes can be emailed (RESEND_API_KEY or SMTP_URL set).
+// Whether the quotes can be emailed (RESEND_API_KEY or SMTP_URL set, and
+// EMAIL_ENABLED not false).
 export const getEmailEnabledFn = createServerFn({ method: "GET" }).handler(() =>
   run(emailEnabled)
 )

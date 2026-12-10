@@ -24,7 +24,7 @@ vp build
 
 Les emails envoyés en dev arrivent dans Mailpit : http://localhost:8025.
 
-L'envoi des devis par email est facultatif : `SMTP_URL` et `RESEND_API_KEY` sont toutes deux facultatives. `RESEND_API_KEY` sert en production, `SMTP_URL` en dev, en e2e et en CI (Mailpit de `compose.yml`) ; Resend l'emporte quand les deux sont définies. Sans aucune des deux, l'application démarre sans email, et « Envoyer au client » devient « Marquer envoyé » : l'imprimeur télécharge le PDF et l'envoie lui-même.
+L'envoi des devis par email est facultatif : `SMTP_URL` et `RESEND_API_KEY` sont toutes deux facultatives. `RESEND_API_KEY` sert en production, `SMTP_URL` en dev, en e2e et en CI (Mailpit de `compose.yml`) ; Resend l'emporte quand les deux sont définies. Sans aucune des deux, l'application démarre sans email, et « Envoyer au client » devient « Marquer envoyé » : l'imprimeur télécharge le PDF et l'envoie lui-même. `EMAIL_ENABLED=false` coupe l'envoi même quand l'une des deux est définie, en dev aussi.
 
 ## Déployer
 
@@ -48,6 +48,7 @@ Elle n'a pas d'authentification : voir la dernière case de « Avant la premièr
 | `DATABASE_URL`   | connexion PostgreSQL, `postgres://utilisateur:mot-de-passe@hôte:5432/base`                                                 | oui : sans elle, le serveur démarre mais toute page qui lit la base échoue |
 | `RESEND_API_KEY` | clé API Resend : les devis partent par email depuis l'adresse d'envoi des réglages, qui doit appartenir au domaine vérifié | non                                                                        |
 | `SMTP_URL`       | serveur SMTP, pour le dev, l'e2e et la CI (Mailpit) ; Resend l'emporte quand les deux sont définies                        | non, à ne pas définir en production                                        |
+| `EMAIL_ENABLED`  | `false` coupe l'envoi par email même avec `RESEND_API_KEY` ou `SMTP_URL` : « Marquer envoyé »                              | non, `true` par défaut ; une autre valeur qu'un booléen arrête le serveur  |
 | `PORT`           | port d'écoute du serveur (`NITRO_PORT` aussi accepté)                                                                      | non, 3000 par défaut                                                       |
 | `HOST`           | adresse d'écoute (`NITRO_HOST` aussi accepté)                                                                              | non                                                                        |
 

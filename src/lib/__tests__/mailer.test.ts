@@ -207,6 +207,38 @@ describe("mailerLayer enabled", () => {
   })
 })
 
+describe("mailerLayer with EMAIL_ENABLED", () => {
+  it("turns the email off despite RESEND_API_KEY or SMTP_URL", async () => {
+    const exit = await mailerWith({
+      EMAIL_ENABLED: "false",
+      RESEND_API_KEY: "re_test_key",
+      SMTP_URL: "smtp://localhost:1025"
+    })
+
+    expect(Exit.isSuccess(exit) && exit.value.enabled).toBe(false)
+    expect(fakes.resendKeys).toEqual([])
+    expect(fakes.smtpUrls).toEqual([])
+  })
+
+  it("keeps the email on when true", async () => {
+    const exit = await mailerWith({
+      EMAIL_ENABLED: "true",
+      SMTP_URL: "smtp://localhost:1025"
+    })
+
+    expect(Exit.isSuccess(exit) && exit.value.enabled).toBe(true)
+  })
+
+  it("stops the server on a value that is not a boolean", async () => {
+    const exit = await mailerWith({
+      EMAIL_ENABLED: "maybe",
+      SMTP_URL: "smtp://localhost:1025"
+    })
+
+    expect(Exit.isFailure(exit)).toBe(true)
+  })
+})
+
 describe("mailerLayer without any email configuration", () => {
   it("starts with the email disabled, and sends nothing", async () => {
     const exit = await mailerWith({})
