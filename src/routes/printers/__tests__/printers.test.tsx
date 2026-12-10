@@ -473,6 +473,25 @@ describe("PrintersScreen", () => {
       ).toBeTruthy()
       expect(edit).not.toHaveBeenCalled()
     })
+
+    it("saves once the refused field is corrected, its message gone", async () => {
+      await renderPrinters()
+      const form = await openEditForm()
+      const message = "Le modèle est obligatoire, 80 caractères au plus."
+      fill(form, { Modèle: "" })
+      fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+      expect(await form.findByText(message)).toBeTruthy()
+
+      fill(form, { Modèle: "Voron 2.4 350 R2" })
+      await vi.waitFor(() => expect(form.queryByText(message)).toBeNull())
+      fireEvent.click(form.getByRole("button", { name: "Enregistrer" }))
+
+      await vi.waitFor(() =>
+        expect(edit).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 1, model: "Voron 2.4 350 R2" })
+        )
+      )
+    })
   })
 
   describe("new printer form", () => {

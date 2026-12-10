@@ -15,36 +15,37 @@ import {
 } from "@/services/printers.validator"
 
 // A usual wear part as typed in the new printer form.
-export type UsualPartTexts = {
-  name: string
-  price: string
-  lifetime: string
-  errors: { price?: string; lifetime?: string }
-}
+export type UsualPartTexts = { name: string; price: string; lifetime: string }
+
+// The messages of a row of the usual wear parts.
+export type UsualPartErrors = { price?: string; lifetime?: string }
+
+// The form's name of a row's price or lifetime, for its message.
+export const usualPartName = (index: number, field: "price" | "lifetime") =>
+  `usualParts[${index}].${field}`
 
 export function initialUsualParts(currency: string): UsualPartTexts[] {
   return usualWearParts.map((part) => ({
     name: part.name,
     price: formatCents(part.priceCents, currency),
-    lifetime: formatMinutes(part.lifetimeMinutes),
-    errors: {}
+    lifetime: formatMinutes(part.lifetimeMinutes)
   }))
 }
 
-// Reads the kept usual parts, new (0 h done): their values, or each row with
-// its errors.
+// Reads the kept usual parts, new (0 h done): their values, or the message of
+// each refused price or lifetime, by its form name.
 export function readUsualParts(
   rows: UsualPartTexts[],
   currency: string
 ):
   | { ok: true; parts: WearPartFields[] }
-  | { ok: false; rows: UsualPartTexts[] } {
-  let ok = true
+  | { ok: false; errors: Record<string, string> } {
   const parts: WearPartFields[] = []
-  const checked = rows.map((row) => {
+  const messages: Record<string, string> = {}
+  rows.forEach((row, index) => {
     const priceCents = parseCents(row.price, currency)
     const lifetimeMinutes = parseMinutes(row.lifetime)
-    const errors: UsualPartTexts["errors"] = {}
+    const errors: UsualPartErrors = {}
     if (priceCents === undefined)
       errors.price = `Montant invalide, par exemple ${formatCents(2500, currency)}.`
     if (lifetimeMinutes === undefined)
@@ -62,20 +63,25 @@ export function readUsualParts(
         errors.lifetime = result.errors.lifetimeMinutes
       }
     }
-    if (errors.price || errors.lifetime) ok = false
-    return { ...row, errors }
+    if (errors.price) messages[usualPartName(index, "price")] = errors.price
+    if (errors.lifetime)
+      messages[usualPartName(index, "lifetime")] = errors.lifetime
   })
-  return ok ? { ok, parts } : { ok, rows: checked }
+  return Object.keys(messages).length === 0
+    ? { ok: true, parts }
+    : { ok: false, errors: messages }
 }
 
 // The usual wear parts proposed with a new printer: price and lifetime
 // editable, each part can be left out.
 export function UsualWearParts({
   rows,
-  onChange
+  onChange,
+  errorsOf
 }: {
   rows: UsualPartTexts[]
   onChange: (rows: UsualPartTexts[]) => void
+  errorsOf: (index: number) => UsualPartErrors
 }) {
   const update = (index: number, change: Partial<UsualPartTexts>) =>
     onChange(rows.map((row, i) => (i === index ? { ...row, ...change } : row)))
@@ -87,7 +93,8 @@ export function UsualWearParts({
       </legend>
       {rows.map((row, index) => {
         const errorId = `f-usual-${index}-error`
-        const error = row.errors.price ?? row.errors.lifetime
+        const errors = errorsOf(index)
+        const error = errors.price ?? errors.lifetime
         return (
           <div
             key={row.name}
@@ -100,7 +107,7 @@ export function UsualWearParts({
               aria-label={`Prix : ${row.name}`}
               value={row.price}
               onChange={(event) => update(index, { price: event.target.value })}
-              aria-invalid={row.errors.price ? true : undefined}
+              aria-invalid={errors.price ? true : undefined}
               aria-describedby={error ? errorId : undefined}
               className="tabular-nums"
             />
@@ -110,7 +117,7 @@ export function UsualWearParts({
               onChange={(event) =>
                 update(index, { lifetime: event.target.value })
               }
-              aria-invalid={row.errors.lifetime ? true : undefined}
+              aria-invalid={errors.lifetime ? true : undefined}
               aria-describedby={error ? errorId : undefined}
               className="tabular-nums"
             />
@@ -128,9 +135,7 @@ export function UsualWearParts({
                 id={errorId}
                 className="col-span-full text-[13px] text-destructive"
               >
-                {[row.errors.price, row.errors.lifetime]
-                  .filter(Boolean)
-                  .join(" ")}
+                {[errors.price, errors.lifetime].filter(Boolean).join(" ")}
               </p>
             )}
           </div>

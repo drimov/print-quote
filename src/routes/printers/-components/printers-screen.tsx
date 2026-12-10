@@ -2,26 +2,16 @@ import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { toast } from "sonner"
 
-import { useCurrency } from "@/routes/-components/currency"
-import { FormDialog } from "@/routes/-components/form-dialog"
 import {
   EmptyPanel,
   ListPageHeader
 } from "@/routes/-components/list-page-header"
 import { PrinterCard } from "@/routes/printers/-components/printer-card"
 import {
-  emptyPrinterTexts,
-  PrinterFormFields,
-  printerTexts,
-  readPrinterForm,
-  type PrinterErrors
-} from "@/routes/printers/-components/printer-form-fields"
+  PrinterFormDialog,
+  type PrinterSaved
+} from "@/routes/printers/-components/printer-form-dialog"
 import { ReplacementDialog } from "@/routes/printers/-components/replacement-dialog"
-import {
-  initialUsualParts,
-  readUsualParts,
-  UsualWearParts
-} from "@/routes/printers/-components/usual-wear-parts"
 import { WearPartDialog } from "@/routes/printers/-components/wear-part-dialog"
 import type {
   ArchivedPrinterRow,
@@ -67,16 +57,11 @@ export function PrintersScreen({
   replaceWearPart: (input: ReplacementInput) => Promise<void>
 }) {
   const router = useRouter()
-  const currency = useCurrency()
   const [formOpen, setFormOpen] = useState(false)
+  // A new key at each opening starts the form from its values.
+  const [formKey, setFormKey] = useState(0)
   // The printer being edited; null for a new printer.
   const [editing, setEditing] = useState<PrinterView | null>(null)
-  const [texts, setTexts] = useState(emptyPrinterTexts)
-  const [errors, setErrors] = useState<PrinterErrors>({})
-  const [usualParts, setUsualParts] = useState(() =>
-    initialUsualParts(currency)
-  )
-  const [saving, setSaving] = useState(false)
   const [partDialog, setPartDialog] = useState<PartDialog | null>(null)
   // Remounts the wear part form each time it opens, with its own values.
   const [partDialogKey, setPartDialogKey] = useState(0)
@@ -99,35 +84,21 @@ export function PrintersScreen({
 
   function openForm(printer: PrinterView | null) {
     setEditing(printer)
-    setTexts(printer ? printerTexts(printer, currency) : emptyPrinterTexts)
-    setErrors({})
-    setUsualParts(initialUsualParts(currency))
+    setFormKey((key) => key + 1)
     setFormOpen(true)
   }
 
   // Saves the edited printer, or the new one with its usual wear parts.
-  async function save() {
-    const result = readPrinterForm(texts, currency)
-    const parts = editing ? null : readUsualParts(usualParts, currency)
-    setErrors(result.ok ? {} : result.errors)
-    if (parts && !parts.ok) setUsualParts(parts.rows)
-    if (!result.ok || (parts && !parts.ok)) return
-    setSaving(true)
-    try {
-      const saved = editing
-        ? await mutate(
-            () => updatePrinter({ id: editing.id, ...result.value }),
-            "Imprimante modifiée."
-          )
-        : await mutate(
-            () =>
-              addPrinter({ ...result.value, wearParts: parts?.parts ?? [] }),
-            "Imprimante ajoutée."
-          )
-      if (saved) setFormOpen(false)
-    } finally {
-      setSaving(false)
-    }
+  function save({ printer, wearParts }: PrinterSaved) {
+    return editing
+      ? mutate(
+          () => updatePrinter({ id: editing.id, ...printer }),
+          "Imprimante modifiée."
+        )
+      : mutate(
+          () => addPrinter({ ...printer, wearParts: wearParts ?? [] }),
+          "Imprimante ajoutée."
+        )
   }
 
   function archive(printer: PrinterView) {
@@ -222,19 +193,13 @@ export function PrintersScreen({
           pièces d’usure donnent le coût machine par heure.
         </EmptyPanel>
       )}
-      <FormDialog
+      <PrinterFormDialog
+        key={formKey}
         open={formOpen}
         onOpenChange={setFormOpen}
-        title={editing ? `Modifier : ${editing.model}` : "Nouvelle imprimante"}
-        onSave={() => void save()}
-        saving={saving}
-      >
-        <PrinterFormFields texts={texts} errors={errors} onChange={setTexts} />
-        {/* The wear parts of a saved printer are edited on its card. */}
-        {!editing && (
-          <UsualWearParts rows={usualParts} onChange={setUsualParts} />
-        )}
-      </FormDialog>
+        printer={editing}
+        save={save}
+      />
       <WearPartDialog
         key={partDialogKey}
         open={partDialog !== null}

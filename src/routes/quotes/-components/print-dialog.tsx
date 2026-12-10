@@ -19,6 +19,12 @@ import {
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
+import {
+  checkedOnSubmit,
+  messageOf,
+  saveForm,
+  useAppForm
+} from "@/routes/-components/app-form"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   ChoiceSelect,
@@ -67,10 +73,42 @@ function recordedText(
   return `Impression ratée enregistrée : ${deducted} Impressions ratées ${of(month)}${month} : ${formatCents(recorded.failedCostCents, currency)}.`
 }
 
-type Texts = { printedOn: string; grams: string }
+// The form of a print: its typed day and weight, its chosen piece, spool and
+// outcome.
+type Values = {
+  printedOn: string
+  grams: string
+  quoteLineId: number
+  spoolId: number
+  failed: boolean
+}
 type Errors = Partial<Record<keyof PrintFields, string>>
 
 const field = "grid-cols-[minmax(0,1fr)_minmax(0,210px)]"
+
+// Reads the typed weight: empty or unreadable, it is refused here; the values
+// are then checked against the schema shared with the server.
+function readForm(values: Values) {
+  const text = values.grams.trim()
+  if (text === "")
+    return {
+      ok: false as const,
+      errors: { grams: "Poids obligatoire, par exemple 95 g." } as Errors
+    }
+  const grams = parseGrams(text)
+  if (grams === undefined)
+    return {
+      ok: false as const,
+      errors: { grams: "Poids invalide, par exemple 95 g." } as Errors
+    }
+  return checkPrint({
+    quoteLineId: values.quoteLineId,
+    spoolId: values.spoolId,
+    printedOn: values.printedOn,
+    grams,
+    failed: values.failed
+  })
+}
 
 // The print dialog of an accepted quote (prototype): the day (today), the
 // piece (the first line), the spool used (the line's while it is in stock),
@@ -100,73 +138,44 @@ export function PrintDialog({
     return line ? formatGrams(line.plateGrams) : ""
   }
   const firstLine = prints.lines[0]?.id ?? 0
-  const [lineId, setLineId] = useState(firstLine)
-  const [spoolId, setSpoolId] = useState(() => spoolOf(firstLine))
-  const [texts, setTexts] = useState<Texts>(() => ({
+  const defaultValues: Values = {
     printedOn: prints.today,
-    grams: gramsOf(firstLine)
-  }))
-  const [failed, setFailed] = useState(false)
-  const [errors, setErrors] = useState<Errors>({})
-  const [saving, setSaving] = useState(false)
-
-  function choosePiece(id: number) {
-    setLineId(id)
-    setSpoolId(spoolOf(id))
-    setTexts({ ...texts, grams: gramsOf(id) })
+    grams: gramsOf(firstLine),
+    quoteLineId: firstLine,
+    spoolId: spoolOf(firstLine),
+    failed: false
   }
-
-  // Reads the typed weight: empty or unreadable, it is refused here; the
-  // values are then checked against the schema shared with the server.
-  function readForm() {
-    const text = texts.grams.trim()
-    if (text === "")
-      return {
-        ok: false as const,
-        errors: { grams: "Poids obligatoire, par exemple 95 g." }
-      }
-    const grams = parseGrams(text)
-    if (grams === undefined)
-      return {
-        ok: false as const,
-        errors: { grams: "Poids invalide, par exemple 95 g." }
-      }
-    return checkPrint({
-      quoteLineId: lineId,
-      spoolId,
-      printedOn: texts.printedOn,
-      grams,
-      failed
-    })
-  }
-
-  async function save() {
-    const result = readForm()
-    if (!result.ok) {
-      setErrors(result.errors)
-      return
-    }
-    setErrors({})
-    setSaving(true)
-    try {
-      const recorded = await recordPrint(quoteNumber, result.value)
-      if (recorded.ok) {
-        toast.success(
-          recordedText(
-            result.value.grams,
-            result.value.failed,
-            recorded.value,
-            currency
+  const form = useAppForm({
+    defaultValues,
+    ...checkedOnSubmit((value: typeof defaultValues) => readForm(value)),
+    onSubmit: async ({ value }) => {
+      const result = readForm(value)
+      if (!result.ok) return
+      try {
+        const recorded = await recordPrint(quoteNumber, result.value)
+        if (recorded.ok) {
+          toast.success(
+            recordedText(
+              result.value.grams,
+              result.value.failed,
+              recorded.value,
+              currency
+            )
           )
-        )
-        onClose()
-      } else toast.error(labels.errors[recorded.error])
-      await router.invalidate()
-    } catch {
-      toast.error(unexpectedError)
-    } finally {
-      setSaving(false)
+          onClose()
+        } else toast.error(labels.errors[recorded.error])
+        await router.invalidate()
+      } catch {
+        toast.error(unexpectedError)
+      }
     }
+  })
+
+  // Another piece proposes its spool and the weight of one plate.
+  function choosePiece(id: number) {
+    form.setFieldValue("quoteLineId", id)
+    form.setFieldValue("spoolId", spoolOf(id))
+    form.setFieldValue("grams", gramsOf(id))
   }
 
   const outcomes = [
@@ -180,83 +189,117 @@ export function PrintDialog({
         <DialogTitle className="font-heading text-xl leading-tight font-bold">
           Enregistrer une impression
         </DialogTitle>
-        <QuoteField id="pr-date" label="Date" className={field}>
-          <FieldInput
-            id="pr-date"
-            type="date"
-            value={texts.printedOn}
-            onChange={(event) =>
-              setTexts({ ...texts, printedOn: event.target.value })
-            }
-            aria-invalid={errors.printedOn ? true : undefined}
-            aria-describedby={errors.printedOn ? "pr-date-error" : undefined}
-          />
-        </QuoteField>
-        <FieldError id="pr-date" error={errors.printedOn} />
-        <QuoteField id="pr-piece" label="Pièce" className={field}>
-          <ChoiceSelect
-            id="pr-piece"
-            choices={prints.lines.map((line) => ({
-              id: line.id,
-              label: line.name
-            }))}
-            value={lineId}
-            onChange={choosePiece}
-            disabled={saving}
-            error={errors.quoteLineId}
-          />
-        </QuoteField>
-        <QuoteField id="pr-spool" label="Bobine utilisée" className={field}>
-          <ChoiceSelect
-            id="pr-spool"
-            choices={prints.spools.map((spool) => ({
-              id: spool.id,
-              label: `${spool.name}, ${formatGrams(spool.remainingGrams)}`
-            }))}
-            value={spoolId}
-            onChange={setSpoolId}
-            disabled={saving}
-            error={errors.spoolId}
-          />
-        </QuoteField>
-        <FieldError id="pr-spool" error={errors.spoolId} />
-        <QuoteField id="pr-g" label="Filament utilisé" className={field}>
-          <FieldInput
-            id="pr-g"
-            inputMode="numeric"
-            value={texts.grams}
-            onChange={(event) =>
-              setTexts({ ...texts, grams: event.target.value })
-            }
-            aria-invalid={errors.grams ? true : undefined}
-            aria-describedby={errors.grams ? "pr-g-error" : undefined}
-          />
-        </QuoteField>
-        <FieldError id="pr-g" error={errors.grams} />
-        <div className="flex gap-1.5">
-          {outcomes.map((outcome) => (
-            <Button
-              key={outcome.label}
-              variant={outcome.failed === failed ? "default" : "outline"}
-              aria-pressed={outcome.failed === failed}
-              className={cn(
-                "font-semibold",
-                outcome.failed !== failed && "bg-card"
-              )}
-              onClick={() => setFailed(outcome.failed)}
-            >
-              {outcome.label}
-            </Button>
-          ))}
-        </div>
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose render={<Button variant="ghost" size="lg" />}>
-            Annuler
-          </DialogClose>
-          <Button size="lg" disabled={saving} onClick={() => void save()}>
-            Enregistrer et déduire
-          </Button>
-        </div>
+        <form.Subscribe
+          selector={(state) => ({
+            saving: state.isSubmitting,
+            values: state.values,
+            fieldMeta: state.fieldMeta
+          })}
+        >
+          {({ saving, values, fieldMeta }) => {
+            const error = (name: keyof PrintFields) =>
+              messageOf(fieldMeta, name)
+            return (
+              <>
+                <QuoteField id="pr-date" label="Date" className={field}>
+                  <FieldInput
+                    id="pr-date"
+                    type="date"
+                    value={values.printedOn}
+                    onChange={(event) =>
+                      form.setFieldValue("printedOn", event.target.value)
+                    }
+                    aria-invalid={error("printedOn") ? true : undefined}
+                    aria-describedby={
+                      error("printedOn") ? "pr-date-error" : undefined
+                    }
+                  />
+                </QuoteField>
+                <FieldError id="pr-date" error={error("printedOn")} />
+                <QuoteField id="pr-piece" label="Pièce" className={field}>
+                  <ChoiceSelect
+                    id="pr-piece"
+                    choices={prints.lines.map((line) => ({
+                      id: line.id,
+                      label: line.name
+                    }))}
+                    value={values.quoteLineId}
+                    onChange={choosePiece}
+                    disabled={saving}
+                    error={error("quoteLineId")}
+                  />
+                </QuoteField>
+                <QuoteField
+                  id="pr-spool"
+                  label="Bobine utilisée"
+                  className={field}
+                >
+                  <ChoiceSelect
+                    id="pr-spool"
+                    choices={prints.spools.map((spool) => ({
+                      id: spool.id,
+                      label: `${spool.name}, ${formatGrams(spool.remainingGrams)}`
+                    }))}
+                    value={values.spoolId}
+                    onChange={(id) => form.setFieldValue("spoolId", id)}
+                    disabled={saving}
+                    error={error("spoolId")}
+                  />
+                </QuoteField>
+                <FieldError id="pr-spool" error={error("spoolId")} />
+                <QuoteField
+                  id="pr-g"
+                  label="Filament utilisé"
+                  className={field}
+                >
+                  <FieldInput
+                    id="pr-g"
+                    inputMode="numeric"
+                    value={values.grams}
+                    onChange={(event) =>
+                      form.setFieldValue("grams", event.target.value)
+                    }
+                    aria-invalid={error("grams") ? true : undefined}
+                    aria-describedby={error("grams") ? "pr-g-error" : undefined}
+                  />
+                </QuoteField>
+                <FieldError id="pr-g" error={error("grams")} />
+                <div className="flex gap-1.5">
+                  {outcomes.map((outcome) => (
+                    <Button
+                      key={outcome.label}
+                      variant={
+                        outcome.failed === values.failed ? "default" : "outline"
+                      }
+                      aria-pressed={outcome.failed === values.failed}
+                      className={cn(
+                        "font-semibold",
+                        outcome.failed !== values.failed && "bg-card"
+                      )}
+                      onClick={() =>
+                        form.setFieldValue("failed", outcome.failed)
+                      }
+                    >
+                      {outcome.label}
+                    </Button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <DialogClose render={<Button variant="ghost" size="lg" />}>
+                    Annuler
+                  </DialogClose>
+                  <Button
+                    size="lg"
+                    disabled={saving}
+                    onClick={() => void saveForm(form)}
+                  >
+                    Enregistrer et déduire
+                  </Button>
+                </div>
+              </>
+            )
+          }}
+        </form.Subscribe>
       </DialogContent>
     </Dialog>
   )

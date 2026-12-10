@@ -1,13 +1,13 @@
 import { useRouter } from "@tanstack/react-router"
-import { useState } from "react"
 import { toast } from "sonner"
 
 import { unexpectedError } from "@/lib/messages"
 import {
-  DialogNote,
-  FormDialog,
-  FormField
-} from "@/routes/-components/form-dialog"
+  checkedOnSubmit,
+  saveForm,
+  useAppForm
+} from "@/routes/-components/app-form"
+import { DialogNote, FormDialog } from "@/routes/-components/form-dialog"
 import type { NewClient } from "@/services/clients.service"
 import { checkClient } from "@/services/clients.validator"
 
@@ -106,52 +106,45 @@ export function ClientFormDialog({
   done: string
 }) {
   const router = useRouter()
-  const [texts, setTexts] = useState(() => textsOf(client))
-  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
-  const [saving, setSaving] = useState(false)
-
-  async function submit() {
-    const result = readForm(texts)
-    if (!result.ok) {
-      setErrors(result.errors)
-      return
+  const form = useAppForm({
+    defaultValues: textsOf(client),
+    ...checkedOnSubmit((value: Texts) => readForm(value)),
+    onSubmit: async ({ value }) => {
+      const result = readForm(value)
+      if (!result.ok) return
+      try {
+        await save(result.value)
+        onOpenChange(false)
+        toast.success(done)
+        await router.invalidate()
+      } catch {
+        toast.error(unexpectedError)
+      }
     }
-    setErrors({})
-    setSaving(true)
-    try {
-      await save(result.value)
-      onOpenChange(false)
-      toast.success(done)
-      await router.invalidate()
-    } catch {
-      toast.error(unexpectedError)
-    } finally {
-      setSaving(false)
-    }
-  }
+  })
 
   return (
-    <FormDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!saving) onOpenChange(next)
-      }}
-      title={title}
-      onSave={() => void submit()}
-      saving={saving}
-    >
-      {fields.map((field) => (
-        <FormField
-          key={field.id}
-          field={{ ...field, value: texts[field.name] }}
-          type={field.type}
-          error={errors[field.name]}
-          onChange={(value) => setTexts({ ...texts, [field.name]: value })}
-        />
-      ))}
-      <DialogNote>
-        Société ou nom du contact : au moins l’un des deux.
-      </DialogNote>
-    </FormDialog>
+    <form.Subscribe selector={(state) => state.isSubmitting}>
+      {(saving) => (
+        <FormDialog
+          open={open}
+          onOpenChange={(next) => {
+            if (!saving) onOpenChange(next)
+          }}
+          title={title}
+          onSave={() => void saveForm(form)}
+          saving={saving}
+        >
+          {fields.map((field) => (
+            <form.AppField key={field.id} name={field.name}>
+              {(input) => <input.TextField data={field} type={field.type} />}
+            </form.AppField>
+          ))}
+          <DialogNote>
+            Société ou nom du contact : au moins l’un des deux.
+          </DialogNote>
+        </FormDialog>
+      )}
+    </form.Subscribe>
   )
 }

@@ -255,7 +255,7 @@ describe("ProductsScreen", () => {
     fill(form, [["Nom", "a".repeat(81)]])
     fireEvent.click(saveButton(form))
     expect(
-      form.getByText("Le nom est obligatoire, 80 caractères au plus.")
+      await form.findByText("Le nom est obligatoire, 80 caractères au plus.")
     ).toBeTruthy()
     expect(save).not.toHaveBeenCalled()
   })
@@ -293,6 +293,22 @@ describe("ProductsScreen", () => {
       form.getByText("Les minutes valent 0 ou plus, en nombre entier.")
     ).toBeTruthy()
     expect(save).not.toHaveBeenCalled()
+  })
+
+  it("saves once the G-code is read after a refusal for its lack", async () => {
+    await renderProducts()
+    const form = await openForm()
+    fill(form, [
+      ["Nom", "Support de téléphone"],
+      ["Marge réelle", "50 %"]
+    ])
+    fireEvent.click(saveButton(form))
+    expect(await form.findByText("Importez le G-code du plateau.")).toBeTruthy()
+
+    await readGcodeIn(form)
+    fireEvent.click(saveButton(form))
+
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1))
   })
 
   it("refuses a G-code it cannot read", async () => {

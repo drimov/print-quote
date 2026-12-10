@@ -1,5 +1,4 @@
 import { useRouter } from "@tanstack/react-router"
-import { useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -13,6 +12,12 @@ import {
 } from "@/lib/format"
 import { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
+import {
+  checkedOnSubmit,
+  firstError,
+  saveForm,
+  useAppForm
+} from "@/routes/-components/app-form"
 import { FieldInput, QuoteField } from "@/routes/quotes/-components/quote-field"
 import type { QuoteView } from "@/services/quotes.service"
 import {
@@ -93,17 +98,15 @@ export function QuoteAdjustmentsPanel({
 }) {
   const router = useRouter()
   const editable = quote.status === "draft"
-  const [texts, setTexts] = useState<Record<Field, string>>(() => ({
+  const defaultValues: Record<Field, string> = {
     rushSurchargePercent: formatPercent(quote.rushSurchargePercent),
     discountPercent: formatPercent(quote.discountPercent),
     depositPercent: formatPercent(quote.depositPercent),
     validityDays: formatDays(quote.validityDays),
     leadTimeBusinessDays: formatBusinessDays(quote.leadTimeBusinessDays)
-  }))
-  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
-  const [saving, setSaving] = useState(false)
+  }
 
-  function readForm() {
+  function readForm(texts: Record<Field, string>) {
     const typed: Partial<Record<Field, number>> = {}
     const invalid: Partial<Record<Field, string>> = {}
     for (const field of fields) {
@@ -116,25 +119,22 @@ export function QuoteAdjustmentsPanel({
     return checkQuoteAdjustments(typed)
   }
 
-  async function onSave() {
-    const result = readForm()
-    if (!result.ok) {
-      setErrors(result.errors)
-      return
+  const form = useAppForm({
+    defaultValues,
+    ...checkedOnSubmit(readForm),
+    onSubmit: async ({ value }) => {
+      const result = readForm(value)
+      if (!result.ok) return
+      try {
+        const saved = await adjustQuote(quote.quoteNumber, result.value)
+        if (saved.ok) toast.success("Ajustements enregistrés.")
+        else toast.error(labels.errors[saved.error])
+        await router.invalidate()
+      } catch {
+        toast.error(unexpectedError)
+      }
     }
-    setErrors({})
-    setSaving(true)
-    try {
-      const saved = await adjustQuote(quote.quoteNumber, result.value)
-      if (saved.ok) toast.success("Ajustements enregistrés.")
-      else toast.error(labels.errors[saved.error])
-      await router.invalidate()
-    } catch {
-      toast.error(unexpectedError)
-    } finally {
-      setSaving(false)
-    }
-  }
+  })
 
   return (
     <section
@@ -145,25 +145,32 @@ export function QuoteAdjustmentsPanel({
         Ajustements du devis
       </h2>
       {fields.map((field) => (
-        <AdjustmentField
-          key={field.id}
-          id={field.id}
-          label={field.label}
-          text={texts[field.name]}
-          error={errors[field.name]}
-          disabled={!editable}
-          onChange={(text) => setTexts({ ...texts, [field.name]: text })}
-        />
+        <form.Field key={field.id} name={field.name}>
+          {(input) => (
+            <AdjustmentField
+              id={field.id}
+              label={field.label}
+              text={input.state.value}
+              error={firstError(input.state.meta.errors)}
+              disabled={!editable}
+              onChange={input.handleChange}
+            />
+          )}
+        </form.Field>
       ))}
       {editable && (
-        <Button
-          variant="outline"
-          className="mt-1 h-9 self-end bg-card px-3.5 font-semibold"
-          disabled={saving}
-          onClick={() => void onSave()}
-        >
-          Enregistrer
-        </Button>
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(saving) => (
+            <Button
+              variant="outline"
+              className="mt-1 h-9 self-end bg-card px-3.5 font-semibold"
+              disabled={saving}
+              onClick={() => void saveForm(form)}
+            >
+              Enregistrer
+            </Button>
+          )}
+        </form.Subscribe>
       )}
     </section>
   )

@@ -1,16 +1,18 @@
-import { useState } from "react"
-
 import {
   formatCents,
   formatMinutes,
   parseCents,
   parseMinutes
 } from "@/lib/format"
+import {
+  checkedOnSubmit,
+  saveForm,
+  useAppForm
+} from "@/routes/-components/app-form"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   DialogNote,
   FormDialog,
-  FormField,
   type FormFieldData
 } from "@/routes/-components/form-dialog"
 import type { WearPartView } from "@/services/printers.service"
@@ -103,46 +105,37 @@ export function WearPartDialog({
   save: (fields: WearPartFields) => Promise<boolean>
 }) {
   const currency = useCurrency()
-  const [texts, setTexts] = useState(() => textsOf(part, currency))
-  const [errors, setErrors] = useState<Errors>({})
-  const [saving, setSaving] = useState(false)
-
-  async function submit() {
-    const result = readForm(texts, currency)
-    if (!result.ok) {
-      setErrors(result.errors)
-      return
+  const form = useAppForm({
+    defaultValues: textsOf(part, currency),
+    ...checkedOnSubmit((value: Texts) => readForm(value, currency)),
+    onSubmit: async ({ value }) => {
+      const result = readForm(value, currency)
+      if (result.ok && (await save(result.value))) onOpenChange(false)
     }
-    setErrors({})
-    setSaving(true)
-    try {
-      if (await save(result.value)) onOpenChange(false)
-    } finally {
-      setSaving(false)
-    }
-  }
+  })
 
   return (
-    <FormDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={part ? `Modifier : ${part.name}` : "Nouvelle pièce d’usure"}
-      onSave={() => void submit()}
-      saving={saving}
-    >
-      {formFields.map((field) => (
-        <FormField
-          key={field.id}
-          field={field}
-          text={texts[field.name]}
-          onChange={(text) => setTexts({ ...texts, [field.name]: text })}
-          error={errors[field.name]}
-        />
-      ))}
-      <DialogNote>
-        Pour une pièce déjà usée : saisissez les heures qu’elle a déjà faites
-        (par exemple 444 h sur 480 h). L’alerte de remplacement part de là.
-      </DialogNote>
-    </FormDialog>
+    <form.Subscribe selector={(state) => state.isSubmitting}>
+      {(saving) => (
+        <FormDialog
+          open={open}
+          onOpenChange={onOpenChange}
+          title={part ? `Modifier : ${part.name}` : "Nouvelle pièce d’usure"}
+          onSave={() => void saveForm(form)}
+          saving={saving}
+        >
+          {formFields.map((field) => (
+            <form.AppField key={field.id} name={field.name}>
+              {(input) => <input.TextField data={field} />}
+            </form.AppField>
+          ))}
+          <DialogNote>
+            Pour une pièce déjà usée : saisissez les heures qu’elle a déjà
+            faites (par exemple 444 h sur 480 h). L’alerte de remplacement part
+            de là.
+          </DialogNote>
+        </FormDialog>
+      )}
+    </form.Subscribe>
   )
 }

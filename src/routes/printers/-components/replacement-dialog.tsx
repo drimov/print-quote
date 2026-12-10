@@ -1,11 +1,15 @@
 import { useState } from "react"
 
 import { formatCents, parseCents } from "@/lib/format"
+import {
+  checkedOnSubmit,
+  saveForm,
+  useAppForm
+} from "@/routes/-components/app-form"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   DialogNote,
   FormDialog,
-  FormField,
   type FormFieldData
 } from "@/routes/-components/form-dialog"
 import type { WearPartView } from "@/services/printers.service"
@@ -57,53 +61,46 @@ export function ReplacementDialog({
   save: (fields: ReplacementFields) => Promise<boolean>
 }) {
   const currency = useCurrency()
-  const [texts, setTexts] = useState<Texts>(() => ({
-    replacedOn: isoDay.format(new Date()),
+  // Today, read once when the dialog opens.
+  const [today] = useState(() => isoDay.format(new Date()))
+  const defaultValues: Texts = {
+    replacedOn: today,
     priceCents: part ? formatCents(part.priceCents, currency) : ""
-  }))
-  const [errors, setErrors] = useState<Errors>({})
-  const [saving, setSaving] = useState(false)
-
-  async function submit() {
-    const result = readForm(texts, currency)
-    if (!result.ok) {
-      setErrors(result.errors)
-      return
-    }
-    setErrors({})
-    setSaving(true)
-    try {
-      if (await save(result.value)) onOpenChange(false)
-    } finally {
-      setSaving(false)
-    }
   }
+  const form = useAppForm({
+    defaultValues,
+    ...checkedOnSubmit((value: typeof defaultValues) =>
+      readForm(value, currency)
+    ),
+    onSubmit: async ({ value }) => {
+      const result = readForm(value, currency)
+      if (result.ok && (await save(result.value))) onOpenChange(false)
+    }
+  })
 
   return (
-    <FormDialog
-      open={part !== null}
-      onOpenChange={onOpenChange}
-      title={`Remplacement : ${part?.name ?? "pièce"}`}
-      onSave={() => void submit()}
-      saving={saving}
-    >
-      <FormField
-        field={dateField}
-        type="date"
-        text={texts.replacedOn}
-        onChange={(text) => setTexts({ ...texts, replacedOn: text })}
-        error={errors.replacedOn}
-      />
-      <FormField
-        field={priceField}
-        text={texts.priceCents}
-        onChange={(text) => setTexts({ ...texts, priceCents: text })}
-        error={errors.priceCents}
-      />
-      <DialogNote>
-        Le compteur de la pièce repart de 0 h. Sa durée de vie réelle est
-        recalculée avec les heures imprimées depuis le remplacement précédent.
-      </DialogNote>
-    </FormDialog>
+    <form.Subscribe selector={(state) => state.isSubmitting}>
+      {(saving) => (
+        <FormDialog
+          open={part !== null}
+          onOpenChange={onOpenChange}
+          title={`Remplacement : ${part?.name ?? "pièce"}`}
+          onSave={() => void saveForm(form)}
+          saving={saving}
+        >
+          <form.AppField name="replacedOn">
+            {(input) => <input.TextField data={dateField} type="date" />}
+          </form.AppField>
+          <form.AppField name="priceCents">
+            {(input) => <input.TextField data={priceField} />}
+          </form.AppField>
+          <DialogNote>
+            Le compteur de la pièce repart de 0 h. Sa durée de vie réelle est
+            recalculée avec les heures imprimées depuis le remplacement
+            précédent.
+          </DialogNote>
+        </FormDialog>
+      )}
+    </form.Subscribe>
   )
 }

@@ -20,15 +20,12 @@ export type FormFieldData = {
   readOnly?: boolean
 }
 
-// Record form in a dialog. With `onSubmit`, "Enregistrer" submits the fields as
-// FormData; with `onSave`, it calls it (controlled fields). Either way the caller
-// closes the dialog once saved. Without both (screens still on fixtures), both
-// buttons close it.
+// Record form in a dialog: "Enregistrer" calls `onSave`, and the caller closes
+// the dialog once saved. Without it, both buttons close it.
 export function FormDialog({
   open,
   onOpenChange,
   title,
-  onSubmit,
   onSave,
   saving = false,
   children
@@ -36,7 +33,6 @@ export function FormDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  onSubmit?: (form: FormData) => void
   onSave?: () => void
   saving?: boolean
   children: React.ReactNode
@@ -63,59 +59,32 @@ export function FormDialog({
         <DialogTitle className="text-xl leading-tight font-bold">
           {title}
         </DialogTitle>
-        {onSubmit ? (
-          // The form only groups the fields: it lays nothing out itself.
-          <form
-            className="contents"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault()
-              onSubmit(new FormData(event.currentTarget))
-            }}
-          >
-            {children}
-            <div className="flex justify-end gap-2 pt-1.5">
-              {cancel}
-              <Button
-                type="submit"
-                disabled={saving}
-                className="h-9 px-3.5 font-semibold"
-              >
-                Enregistrer
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <>
-            {children}
-            <div className="flex justify-end gap-2 pt-1.5">
-              {cancel}
-              {onSave ? (
-                <Button
-                  className="h-9 px-3.5 font-semibold"
-                  disabled={saving}
-                  onClick={onSave}
-                >
-                  Enregistrer
-                </Button>
-              ) : (
-                <DialogClose
-                  render={<Button className="h-9 px-3.5 font-semibold" />}
-                >
-                  Enregistrer
-                </DialogClose>
-              )}
-            </div>
-          </>
-        )}
+        {children}
+        <div className="flex justify-end gap-2 pt-1.5">
+          {cancel}
+          {onSave ? (
+            <Button
+              className="h-9 px-3.5 font-semibold"
+              disabled={saving}
+              onClick={onSave}
+            >
+              Enregistrer
+            </Button>
+          ) : (
+            <DialogClose
+              render={<Button className="h-9 px-3.5 font-semibold" />}
+            >
+              Enregistrer
+            </DialogClose>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   )
 }
 
-// Label on the left, input on the right; stacked on a phone. The input is
-// named after its id (for a FormData submit). With `onChange`, it is controlled
-// by `text` (or `field.value`); `error` shows under it.
+// Label on the left, input on the right; stacked on a phone. The input shows
+// `text` and reports each change; `error` shows under it.
 export function FormField({
   field,
   type,
@@ -125,8 +94,8 @@ export function FormField({
 }: {
   field: FormFieldData
   type?: React.HTMLInputTypeAttribute
-  text?: string
-  onChange?: (value: string) => void
+  text: string
+  onChange: (value: string) => void
   error?: string
 }) {
   const errorId = `${field.id}-error`
@@ -144,13 +113,8 @@ export function FormField({
         type={type}
         placeholder={field.placeholder}
         maxLength={field.maxLength}
-        {...(onChange
-          ? {
-              value: text ?? field.value ?? "",
-              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                onChange(event.target.value)
-            }
-          : { defaultValue: field.value })}
+        value={text}
+        onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
       />

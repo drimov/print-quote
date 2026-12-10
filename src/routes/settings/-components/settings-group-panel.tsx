@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from "react"
+import { Fragment, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,6 +27,12 @@ import {
   parsePercent,
   parseRate
 } from "@/lib/format"
+import {
+  checkedOnSubmit,
+  firstError,
+  saveForm,
+  useAppForm
+} from "@/routes/-components/app-form"
 import { useCurrency } from "@/routes/-components/currency"
 import {
   panel,
@@ -136,23 +142,20 @@ export function SettingsGroupPanel<V extends Record<string, unknown>>({
 }) {
   const currency = useCurrency()
   const fields = sections.flatMap((section) => section.fields)
-  const [texts, setTexts] = useState(() =>
-    Object.fromEntries(
-      fields.map((field) => {
-        const value = values?.[field.name]
-        return [
-          field.name,
-          value === null || value === undefined
-            ? ""
-            : kinds[field.kind].format(value as never, currency)
-        ]
-      })
-    )
-  )
-  const [errors, setErrors] = useState<Partial<Record<keyof V, string>>>({})
   const { saving, run } = useSavePanel(savedMessage)
+  const defaultValues: Record<string, string> = Object.fromEntries(
+    fields.map((field) => {
+      const value = values?.[field.name]
+      return [
+        field.name,
+        value === null || value === undefined
+          ? ""
+          : kinds[field.kind].format(value as never, currency)
+      ]
+    })
+  )
 
-  function readForm(): CheckResult<V> {
+  function readForm(texts: Record<string, string>): CheckResult<V> {
     const typed: Record<string, unknown> = {}
     const invalid: Partial<Record<keyof V, string>> = {}
     for (const field of fields) {
@@ -167,18 +170,14 @@ export function SettingsGroupPanel<V extends Record<string, unknown>>({
     return check(typed)
   }
 
-  async function onSave() {
-    const result = readForm()
-    if (!result.ok) {
-      setErrors(result.errors)
-      return
+  const form = useAppForm({
+    defaultValues,
+    ...checkedOnSubmit(readForm),
+    onSubmit: async ({ value }) => {
+      const result = readForm(value)
+      if (result.ok) await run(() => save(result.value))
     }
-    setErrors({})
-    await run(() => save(result.value))
-  }
-
-  const setText = (name: string, text: string) =>
-    setTexts({ ...texts, [name]: text })
+  })
 
   return (
     <section className={panel}>
@@ -190,91 +189,103 @@ export function SettingsGroupPanel<V extends Record<string, unknown>>({
               {section.title}
             </h3>
           )}
-          {section.fields.map((field) => {
-            const error = errors[field.name]
-            const described = {
-              "aria-invalid": error ? true : undefined,
-              "aria-describedby": error ? `${field.id}-error` : undefined
-            }
-            const label = (
-              <Label
-                htmlFor={field.id}
-                className="leading-snug font-normal text-muted-foreground"
-              >
-                {field.label}
-              </Label>
-            )
-            const text = texts[field.name] ?? ""
-            let control
-            if (field.kind === "select")
-              control = (
-                <Select
-                  items={field.options}
-                  value={text}
-                  onValueChange={(value) => setText(field.name, String(value))}
-                >
-                  <SelectTrigger
-                    id={field.id}
-                    className="w-full min-w-0 font-medium"
-                    {...described}
+          {section.fields.map((field) => (
+            <form.Field key={field.id} name={field.name as string}>
+              {(input) => {
+                const error = firstError(input.state.meta.errors)
+                const described = {
+                  "aria-invalid": error ? true : undefined,
+                  "aria-describedby": error ? `${field.id}-error` : undefined
+                }
+                const label = (
+                  <Label
+                    htmlFor={field.id}
+                    className="leading-snug font-normal text-muted-foreground"
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {field.options?.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )
-            else if (field.kind === "longText")
-              control = (
-                <Textarea
-                  id={field.id}
-                  value={text}
-                  maxLength={field.maxLength}
-                  onChange={(event) => setText(field.name, event.target.value)}
-                  className="field-sizing-fixed h-27.5 resize-y leading-normal"
-                  {...described}
-                />
-              )
-            else
-              control = (
-                <Input
-                  id={field.id}
-                  value={text}
-                  maxLength={field.maxLength}
-                  onChange={(event) => setText(field.name, event.target.value)}
-                  className={field.kind === "text" ? undefined : "tabular-nums"}
-                  {...described}
-                />
-              )
-            return (
-              <div key={field.id} className="grid gap-1">
-                {stacked || field.kind === "longText" ? (
-                  <div className="grid gap-1 text-sm">
-                    {label}
-                    {control}
+                    {field.label}
+                  </Label>
+                )
+                const text = input.state.value
+                let control
+                if (field.kind === "select")
+                  control = (
+                    <Select
+                      items={field.options}
+                      value={text}
+                      onValueChange={(value) =>
+                        input.handleChange(String(value))
+                      }
+                    >
+                      <SelectTrigger
+                        id={field.id}
+                        className="w-full min-w-0 font-medium"
+                        {...described}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {field.options?.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )
+                else if (field.kind === "longText")
+                  control = (
+                    <Textarea
+                      id={field.id}
+                      value={text}
+                      maxLength={field.maxLength}
+                      onChange={(event) =>
+                        input.handleChange(event.target.value)
+                      }
+                      className="field-sizing-fixed h-27.5 resize-y leading-normal"
+                      {...described}
+                    />
+                  )
+                else
+                  control = (
+                    <Input
+                      id={field.id}
+                      value={text}
+                      maxLength={field.maxLength}
+                      onChange={(event) =>
+                        input.handleChange(event.target.value)
+                      }
+                      className={
+                        field.kind === "text" ? undefined : "tabular-nums"
+                      }
+                      {...described}
+                    />
+                  )
+                return (
+                  <div key={field.id} className="grid gap-1">
+                    {stacked || field.kind === "longText" ? (
+                      <div className="grid gap-1 text-sm">
+                        {label}
+                        {control}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2 text-sm sm:grid-cols-[minmax(0,1fr)_128px]">
+                        {label}
+                        {control}
+                      </div>
+                    )}
+                    {error && (
+                      <p
+                        id={`${field.id}-error`}
+                        className="text-[13px] text-destructive"
+                      >
+                        {error}
+                      </p>
+                    )}
                   </div>
-                ) : (
-                  <div className="grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2 text-sm sm:grid-cols-[minmax(0,1fr)_128px]">
-                    {label}
-                    {control}
-                  </div>
-                )}
-                {error && (
-                  <p
-                    id={`${field.id}-error`}
-                    className="text-[13px] text-destructive"
-                  >
-                    {error}
-                  </p>
-                )}
-              </div>
-            )
-          })}
+                )
+              }}
+            </form.Field>
+          ))}
         </Fragment>
       ))}
       {children}
@@ -283,7 +294,7 @@ export function SettingsGroupPanel<V extends Record<string, unknown>>({
         variant="outline"
         className="mt-1 h-9 self-end bg-card px-3.5 font-semibold"
         disabled={saving}
-        onClick={() => void onSave()}
+        onClick={() => void saveForm(form)}
       >
         Enregistrer
       </Button>
