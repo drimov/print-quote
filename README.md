@@ -16,7 +16,7 @@ vp build
 
 ## Lancer en dev
 
-1. Copier `.env.example` en `.env.local` et y mettre les vraies valeurs (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL`).
+1. Copier `.env.example` en `.env.local` et y mettre les vraies valeurs (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL`) ; pour envoyer les emails en dev, `SMTP_URL=smtp://localhost:1025` (Mailpit).
 2. `vp run db:up` : démarre PostgreSQL et Mailpit (`compose.yml`).
 3. `vp run db:migrate` : applique les migrations.
 4. `vp run db:reset` : vide toutes les tables de la base `DATABASE_URL` (le schéma et les migrations restent), puis la remplit avec les données de dev : réglages, clients, imprimantes, bobines, produits, devis dans chaque statut sur les 12 derniers mois, impressions. Les dates suivent le jour du lancement. Refuse de tourner sur la base de test (`TEST_DATABASE_URL`). `vp run db:empty` la vide seulement, sans la remplir, avec la même protection.
