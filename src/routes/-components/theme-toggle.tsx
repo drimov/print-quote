@@ -37,7 +37,7 @@ export function ThemeChoice() {
         <ToggleGroupItem
           key={value}
           value={value}
-          className="h-8 flex-1 px-2 aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground"
+          className="h-8 flex-1 px-2 aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground dark:aria-pressed:bg-primary/15 dark:aria-pressed:text-primary"
         >
           {label}
         </ToggleGroupItem>
