@@ -33,6 +33,10 @@ import {
 import { usualWearParts } from "@/services/printers.validator"
 
 vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
+vi.mock(
   "@/data/printers.repository",
   () => import("@/data/printers.repository.fake")
 )

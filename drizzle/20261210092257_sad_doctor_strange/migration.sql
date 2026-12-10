@@ -1,0 +1,1 @@
+ALTER TABLE "wear_parts" ADD COLUMN "addedAt" timestamp with time zone;

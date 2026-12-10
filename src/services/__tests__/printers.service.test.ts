@@ -29,6 +29,10 @@ import {
 } from "@/services/printers.service"
 
 vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
+vi.mock(
   "@/data/printers.repository",
   () => import("@/data/printers.repository.fake")
 )
@@ -336,8 +340,8 @@ describe("printers service", () => {
     await run(addPrinter({ ...voron, wearParts: voronParts.slice(0, 2) }))
 
     expect(fakeWearPartRows()).toEqual([
-      { id: 1, printerId: 1, ...voronParts[0] },
-      { id: 2, printerId: 1, ...voronParts[1] }
+      { id: 1, printerId: 1, ...voronParts[0], addedAt: null },
+      { id: 2, printerId: 1, ...voronParts[1], addedAt: null }
     ])
   })
 
@@ -407,6 +411,21 @@ describe("printers service", () => {
     ])
   })
 
+  it("dates a wear part added to a printer in service by the application's clock, as a print", async () => {
+    resetPrintersFake([voron])
+
+    await run(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse("2026-12-10T10:00:00Z"))
+        yield* addWearPart({ printerId: 1, ...part("Buse", 12, 480, 444) })
+      }).pipe(Effect.provide(TestClock.layer()))
+    )
+
+    expect(fakeWearPartRows()[0]?.addedAt).toEqual(
+      new Date("2026-12-10T10:00:00Z")
+    )
+  })
+
   it("updates a wear part", async () => {
     resetPrintersFake(
       [voron],
@@ -418,7 +437,8 @@ describe("printers service", () => {
     expect(fakeWearPartRows()[0]).toEqual({
       id: 1,
       printerId: 1,
-      ...part("Buse", 24, 480, 0)
+      ...part("Buse", 24, 480, 0),
+      addedAt: null
     })
   })
 

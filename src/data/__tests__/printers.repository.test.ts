@@ -105,22 +105,27 @@ describe.each(implementations)(
       const [printer] = await run(repository.listPrinters)
       const parts = await run(repository.listWearParts)
       expect(parts.map(({ id: _id, ...part }) => part)).toEqual([
-        { printerId: printer?.id, ...nozzle },
-        { printerId: printer?.id, ...bed }
+        { printerId: printer?.id, ...nozzle, addedAt: null },
+        { printerId: printer?.id, ...bed, addedAt: null }
       ])
     })
 
-    it("adds a wear part to a printer, after the others", async () => {
+    it("adds a wear part to a printer, after the others, at the moment given", async () => {
       await run(repository.addPrinter(voron, [nozzle]))
       await run(repository.addPrinter(prusa, []))
       const printerId = (await run(repository.listPrinters))[1]!.id
+      const addedAt = new Date("2026-12-10T10:00:00Z")
 
-      await run(repository.addWearPart({ printerId, ...bed }))
+      await run(repository.addWearPart({ printerId, ...bed }, addedAt))
 
       const parts = await run(repository.listWearParts)
       expect(parts.map(({ id: _id, ...part }) => part)).toEqual([
-        { printerId: (await run(repository.listPrinters))[0]!.id, ...nozzle },
-        { printerId, ...bed }
+        {
+          printerId: (await run(repository.listPrinters))[0]!.id,
+          ...nozzle,
+          addedAt: null
+        },
+        { printerId, ...bed, addedAt }
       ])
     })
 

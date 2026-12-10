@@ -9,6 +9,7 @@ import {
   updateProduct as writeProduct
 } from "@/data/products.repository"
 import type { NewProductFields } from "@/services/products.validator"
+import { shownDay } from "@/services/settings.service"
 import { slicedFileView } from "@/services/sliced-file.service"
 
 // A product as the form and its server function check it.
@@ -98,22 +99,15 @@ export const archiveProduct = ({ id }: { id: number }) =>
 
 export const restoreProduct = ({ id }: { id: number }) => restoreProductRow(id)
 
-// Dates are shown in the workshop's time zone: Europe/Paris, the default of
-// INTENT.md, until the time zone setting exists.
-const archivingDay = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  timeZone: "Europe/Paris"
-})
-
 // The archives, the latest archived product first.
-export const listArchivedProducts = Effect.map(readArchivedProducts, (rows) =>
-  rows.map((product): ArchivedProductRow => ({
+export const listArchivedProducts = Effect.gen(function* () {
+  const day = yield* shownDay
+  return (yield* readArchivedProducts).map((product): ArchivedProductRow => ({
     id: product.id,
     name: product.name,
-    archivedOn: archivingDay.format(product.archivedAt)
+    archivedOn: day(product.archivedAt)
   }))
-)
+})
 
 // The G-code of a product of the catalog, ready for a new quote: its spool
 // and printer recognized as for an imported G-code. Only a product of the

@@ -20,7 +20,11 @@ export function resetPrintersFake(
     ...printer,
     archivedAt: null
   }))
-  partRows = initialParts.map((part, index) => ({ id: index + 1, ...part }))
+  partRows = initialParts.map((part, index) => ({
+    id: index + 1,
+    ...part,
+    addedAt: null
+  }))
   nextPartId = partRows.length + 1
   replacementRows = initialReplacements.map((replacement, index) => ({
     id: index + 1,
@@ -38,8 +42,8 @@ export function fakeWearPartRows() {
   return partRows.map((row) => ({ ...row }))
 }
 
-function insertPart(part: Real.NewWearPart) {
-  partRows.push({ id: nextPartId++, ...part })
+function insertPart(part: Real.NewWearPart, addedAt: Date | null = null) {
+  partRows.push({ id: nextPartId++, ...part, addedAt })
 }
 
 export const listPrinters: typeof Real.listPrinters = Effect.sync(() =>
@@ -81,8 +85,8 @@ export const listWearParts: typeof Real.listWearParts = Effect.sync(() =>
   fakeWearPartRows()
 )
 
-export const addWearPart: typeof Real.addWearPart = (part) =>
-  Effect.sync(() => insertPart(part))
+export const addWearPart: typeof Real.addWearPart = (part, addedAt) =>
+  Effect.sync(() => insertPart(part, addedAt))
 
 export const updateWearPart: typeof Real.updateWearPart = (id, fields) =>
   Effect.sync(() => {
@@ -147,6 +151,8 @@ export function takeFakeWearMinutes(
 ) {
   const less = (used: number) => Math.max(used - minutes, 0)
   for (const part of partRows.filter((row) => row.printerId === printerId)) {
+    // Added after the print: it never counted its minutes.
+    if (part.addedAt && part.addedAt > recordedAt) continue
     const [replacement] = replacementRows
       .filter(
         (row) => row.wearPartId === part.id && row.recordedAt > recordedAt

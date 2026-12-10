@@ -29,6 +29,10 @@ import { importSlicedFile } from "@/services/sliced-file.service"
 import { decodeGcodeUpload } from "@/services/sliced-file.validator"
 
 vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
+vi.mock(
   "@/data/printers.repository",
   () => import("@/data/printers.repository.fake")
 )

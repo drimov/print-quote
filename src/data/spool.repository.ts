@@ -104,13 +104,19 @@ export const restoreSpool = (
     )
   })
 
+// Records a weighing at this moment, from the application's clock as a
+// print's: the two are compared to know which prints came after it.
 export const insertWeighing = (
-  weighing: NewWeighing
+  weighing: NewWeighing,
+  weighedAt: Date
 ): Effect.Effect<Weighing, never, Database> =>
   Effect.gen(function* () {
     const db = yield* Database
     const rows = yield* Effect.promise(() =>
-      db.insert(weighings).values(weighing).returning()
+      db
+        .insert(weighings)
+        .values({ ...weighing, weighedAt })
+        .returning()
     )
     const added = rows[0]
     if (!added) return yield* Effect.die("The new weighing was not returned")

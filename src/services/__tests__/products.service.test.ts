@@ -22,6 +22,10 @@ import {
 import { defaultMinutes } from "@/services/products.validator"
 
 vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
+vi.mock(
   "@/data/products.repository",
   () => import("@/data/products.repository.fake")
 )

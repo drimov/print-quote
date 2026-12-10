@@ -1,4 +1,4 @@
-import { Data, Effect, Option } from "effect"
+import { Data, DateTime, Effect, Option } from "effect"
 
 import {
   getCompanyLogo as readCompanyLogo,
@@ -29,6 +29,7 @@ import {
   type QuoteSettings,
   type WearFactors
 } from "@/data/settings.repository"
+import { formatShortDay } from "@/lib/format"
 import { isReadableImage } from "@/lib/logo-image"
 import { isLogoTooLarge, logoMimeType } from "@/services/settings.validator"
 
@@ -246,6 +247,19 @@ export function quoteSettingsView(
 }
 
 export const getQuoteSettings = Effect.map(readQuoteSettings, quoteSettingsView)
+
+// Shows the day of a moment in the time zone of the settings (INTENT.md):
+// an archiving date, "10 déc.".
+export const shownDay = Effect.map(
+  getQuoteSettings,
+  ({ currencyAndTimeZone: { timeZone } }) =>
+    (moment: Date) =>
+      formatShortDay(
+        DateTime.formatIsoDate(
+          DateTime.setZoneNamedUnsafe(DateTime.fromDateUnsafe(moment), timeZone)
+        )
+      )
+)
 
 // The currency of every amount shown.
 export const getCurrency = Effect.map(

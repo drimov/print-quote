@@ -20,6 +20,10 @@ import {
   type WeighingInput
 } from "@/services/spool.service"
 
+vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
 vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
 
 import {

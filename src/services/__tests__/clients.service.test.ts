@@ -2,10 +2,12 @@ import { Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
+import { currencyAndTimeZoneExample } from "@/data/__tests__/settings-fixtures"
 import {
   fakeClientRows,
   resetClientsFake
 } from "@/data/clients.repository.fake"
+import { resetSettingsFake } from "@/data/settings.repository.fake"
 import {
   addClient,
   archiveClient,
@@ -17,6 +19,10 @@ import {
   updateClient
 } from "@/services/clients.service"
 
+vi.mock(
+  "@/data/settings.repository",
+  () => import("@/data/settings.repository.fake")
+)
 vi.mock(
   "@/data/clients.repository",
   () => import("@/data/clients.repository.fake")
@@ -40,7 +46,10 @@ const person = {
   address: null
 }
 
-beforeEach(() => resetClientsFake())
+beforeEach(() => {
+  resetClientsFake()
+  resetSettingsFake()
+})
 
 describe("clientName", () => {
   it("is the company when there is one", () => {
@@ -153,6 +162,22 @@ describe("archiving a client", () => {
     expect(await run(listArchivedClients)).toEqual([
       { id, name: "Thomas Rey", archivedOn: "15 oct." }
     ])
+  })
+
+  it("shows the day of archiving in the time zone of the settings", async () => {
+    resetSettingsFake({
+      ...currencyAndTimeZoneExample,
+      timeZone: "America/New_York"
+    })
+    const id = await run(addClient(person))
+
+    // 00:30 on October 15 in Paris, still October 14 in New York.
+    await archiveAt(id, "2026-10-14T22:30:00Z")
+
+    expect(await run(listArchivedClients)).toEqual([
+      { id, name: "Thomas Rey", archivedOn: "14 oct." }
+    ])
+    expect((await run(getClient(id)))?.archivedOn).toBe("14 oct.")
   })
 
   it("keeps the archived client readable, for its quotes", async () => {
