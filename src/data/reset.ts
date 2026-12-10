@@ -57,7 +57,9 @@ export function assertResettable(
   allowedRemoteHost?: string
 ) {
   const { host, port, database } = target(url)
-  if (host !== local && (!allowedRemoteHost || host !== allowedRemoteHost))
+  // The URL parser lowercases the host: the allowed one is compared the same.
+  const allowed = allowedRemoteHost?.trim().toLowerCase()
+  if (host !== local && (!allowed || host !== allowed))
     throw new Error(
       `DATABASE_URL is not a local database (${host}): reset refused`
     )

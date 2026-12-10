@@ -184,6 +184,22 @@ describe("reset guard", () => {
     ).toThrow("reset refused")
   })
 
+  it("normalizes the allowed host: case and surrounding spaces", () => {
+    expect(() =>
+      assertResettable(neon, test, " EP-Cool-1.EU-central-1.aws.neon.tech ")
+    ).not.toThrow()
+  })
+
+  it("refuses the allowed remote host when it is also the test database", () => {
+    expect(() =>
+      assertResettable(
+        neon,
+        "postgres://u:p@ep-cool-1.eu-central-1.aws.neon.tech/neondb",
+        "ep-cool-1.eu-central-1.aws.neon.tech"
+      )
+    ).toThrow("test database")
+  })
+
   it("refuses a remote database when the allowed host is empty", () => {
     expect(() => assertResettable(neon, test, "")).toThrow(
       "not a local database"
