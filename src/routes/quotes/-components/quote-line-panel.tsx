@@ -85,10 +85,6 @@ const minutesText = (minutes: number) =>
 const wideField =
   "grid-cols-1 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] md:gap-2"
 
-// Middle column: the picked piece, its cost breakdown and its labor steps. On
-// a draft, its quantity, real margin (a product's stays the product's), spool,
-// printer and other costs are saved with their button, its minutes with
-// theirs.
 // The line's form: its typed texts, its chosen spool and printer.
 type LineValues = {
   spoolId: number
@@ -98,6 +94,10 @@ type LineValues = {
   margin: string
 }
 
+// Middle column: the picked piece, its cost breakdown and its labor steps. On
+// a draft, its quantity, real margin (a product's stays the product's), spool,
+// printer and other costs are saved with their button, its minutes with
+// theirs.
 export function QuoteLinePanel({
   quoteNumber,
   line,
