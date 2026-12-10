@@ -6,7 +6,11 @@ import { labels } from "@/lib/labels"
 import { unexpectedError } from "@/lib/messages"
 import type { Result } from "@/services/result"
 import type { SlicedFileView } from "@/services/sliced-file.service"
-import { gcodeField, isGcodeTooLarge } from "@/services/sliced-file.validator"
+import {
+  gcodeComments,
+  gcodeField,
+  isGcodeTooLarge
+} from "@/services/sliced-file.validator"
 
 // The server function that reads a G-code (importSlicedFileFn).
 export type ImportGcode = (
@@ -14,7 +18,7 @@ export type ImportGcode = (
 ) => Promise<Result<SlicedFileView, keyof typeof labels.errors>>
 
 // Reads a chosen G-code on the server (new quote, new product). A file over
-// 50 Mo is refused before sending; the server checks it again. A refused file
+// 50 Mo is refused before sending; only its comment lines are sent. A refused file
 // shows its error in a toast; a read one is passed to `onRead`, announced, and
 // the page data reloaded.
 export function useGcodeImport(
@@ -30,10 +34,13 @@ export function useGcodeImport(
       toast.error(labels.errors.GcodeTooLarge)
       return
     }
-    const form = new FormData()
-    form.set(gcodeField, file)
     setReading(true)
     try {
+      // Only its comments leave: the server reads nothing else, and a whole
+      // G-code may be too large for the host to accept.
+      const comments = gcodeComments(await file.text())
+      const form = new FormData()
+      form.set(gcodeField, new File([comments], file.name, { type: file.type }))
       const result = await importGcode(form)
       if (result.ok) {
         onRead(result.value)
