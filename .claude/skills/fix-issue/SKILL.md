@@ -20,7 +20,6 @@ Skip the issue, and say why, when:
 - Branch `fix/issue-$ARGUMENTS` from `dev` up to date. A local session working on an issue uses the same name, so the cloud task leaves it alone.
 - A fix that needs a product decision `INTENT.md` does not settle: ask the question on the issue and stop.
 - First a test that reproduces the issue and fails; keep the red output. Then the code, until it passes.
-- A "Minor findings of #<PR>" issue: fix every item of its list in this one PR, ticking each; an item that changes no behavior needs no new test.
 - `vp check`, `vp test` and `vp run test:e2e` pass.
 - One commit `fix(<scope>): <what>`, written with the `write-commit` skill.
 
@@ -35,5 +34,5 @@ Skip the issue, and say why, when:
 
 ## Never
 
-- Fix two issues in one PR (a list of minor findings is one issue).
+- Fix two issues in one PR.
 - Change `INTENT.md` or a rule to make the fix pass.
