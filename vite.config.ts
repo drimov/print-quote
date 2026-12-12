@@ -1,10 +1,9 @@
 import { existsSync } from "node:fs"
 
-import babel from "@rolldown/plugin-babel"
 import tailwindcss from "@tailwindcss/vite"
 import { devtools } from "@tanstack/devtools-vite"
 import { tanstackStart } from "@tanstack/react-start/plugin/vite"
-import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react"
+import viteReact from "@vitejs/plugin-react"
 import { nitro } from "nitro/vite"
 import { visualizer } from "rollup-plugin-visualizer"
 import { defineConfig, lazyPlugins } from "vite-plus"
@@ -725,10 +724,8 @@ const config = defineConfig({
     }),
     tailwindcss(),
     tanstackStart({ router: { routeFileIgnorePattern: "__tests__" } }),
-    viteReact(),
-    // React Compiler through Babel: the native `compiler` option of
-    // plugin-react is still experimental.
-    babel({ presets: [reactCompilerPreset()] }),
+    // React Compiler, native (oxc-transform-react): memoizes the components.
+    viteReact({ compiler: true }),
     // What fills the client bundle: stats.html, never versioned. Client build
     // only: the server builds would overwrite it.
     {
