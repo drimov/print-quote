@@ -1,7 +1,7 @@
 ---
 name: code-reviewer
 description: Reviews a PR read-only and returns all its findings at once, each with its expected result. Use when the user asks for a PR review, or from the review-pr skill; give it the PR's metadata, diff and commits, and the previous round's findings if any.
-tools: Read, Grep, Glob
+tools: Read, Grep, Glob, Bash
 model: inherit
 ---
 
