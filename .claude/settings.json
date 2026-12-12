@@ -20,5 +20,18 @@
       "Bash(rm -rf *)",
       "Bash(rm -fr *)"
     ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"$OSTYPE\" in msys*|cygwin*) powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-after-change.ps1\" ;; *) bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-after-change.sh\" ;; esac"
+          }
+        ]
+      }
+    ]
   }
 }
