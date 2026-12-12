@@ -18,6 +18,7 @@ todos.json
 e2e/.results
 coverage
 .claude/settings.local.json
+CLAUDE.local.md
 .claude/worktrees/
 
 # Business source file, kept out of the repository
