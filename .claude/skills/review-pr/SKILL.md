@@ -11,7 +11,7 @@ Argument: the PR number ($ARGUMENTS).
 
 - Check out the PR's branch.
 - A Dependabot PR:
-  - a rule requires completing the update (packages that move together): commit `fix(deps)`, push and stop;
+  - a rule requires completing the update (packages that move together): commit `fix(deps)` (`write-commit` skill), push and stop;
   - otherwise run `vp check` and `vp test`. On failure, run them on `dev` from a clean install, comment the PR and open a `bug` issue with the `create-issue` skill, saying either "dev fails too: fix dev, then comment @dependabot recreate" or "the update breaks it: push the adaptation to this branch". Stop without signing off.
 
 ## 2. Review
@@ -22,7 +22,7 @@ Argument: the PR number ($ARGUMENTS).
 
 ## 3. Fix
 
-- Blocking findings in scope: post them as one comment, fix them in a `fix(review)` commit, push, answer with the fixes, then stop: the push fires the next round, which reads these findings from that comment.
+- Blocking findings in scope: post them as one comment, fix them in a `fix(review)` commit (`write-commit` skill), push, answer with the fixes, then stop: the push fires the next round, which reads these findings from that comment.
 - Minor findings: listed in the findings comment; they never block the sign-off and wait for the merge (step 5).
 - After 3 `fix(review)` commits on the PR, stop fixing: comment what is still open, tell the user, do not sign off.
 
