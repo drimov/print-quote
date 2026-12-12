@@ -121,6 +121,16 @@ export const quoteNumberValidator = Schema.toStandardSchemaV1(
   })
 )
 
+// The draft the new quote page adds a piece to, when there is one: its
+// number, 20 characters at most.
+export const newQuotePageValidator = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    quote: Schema.optional(
+      Schema.String.check(Schema.isMaxLength(QUOTE_NUMBER_MAX_LENGTH))
+    )
+  })
+)
+
 // A quantity of a quote line: a whole number from 1 to 999.
 export const quoteQuantitySchema = Schema.Number.check(
   Schema.isInt(),

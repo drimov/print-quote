@@ -224,12 +224,10 @@ export const getDashboard = Effect.gen(function* () {
     return view
   }
   const [products, archivedProducts, clients, archivedClients] =
-    yield* Effect.all([
-      listProducts,
-      listArchivedProducts,
-      listClients,
-      listArchivedClients
-    ])
+    yield* Effect.all(
+      [listProducts, listArchivedProducts, listClients, listArchivedClients],
+      { concurrency: "unbounded" }
+    )
   const acceptedQuotes = quotes.flatMap((quote) => accepted(quote, timeZone))
   const ofMonth = (wanted: string) =>
     monthFigures(acceptedQuotes.filter((quote) => quote.month === wanted))
@@ -342,8 +340,11 @@ function quotesToFollow(
     const followed = quotes.filter(
       (quote) => quote.status === "draft" || quote.status === "sent"
     )
-    const stock = yield* listSpools
-    const spools: SpoolLike[] = [...stock, ...(yield* readArchivedSpools)]
+    const [stock, archived] = yield* Effect.all(
+      [listSpools, readArchivedSpools],
+      { concurrency: "unbounded" }
+    )
+    const spools: SpoolLike[] = [...stock, ...archived]
     const rows: (QuoteToFollow & { order: string })[] = []
     for (const quote of followed) {
       const lines = yield* Effect.forEach(quote.lines, (line) =>
@@ -403,9 +404,15 @@ function quotesToFollow(
 // life or to change, the fewest minutes left first.
 function workshop(month: string) {
   return Effect.gen(function* () {
-    const prints = yield* listMonthPrints(month)
-    const spools = yield* listSpools
-    const printers = yield* listPrinters
+    const [prints, spools, printers, failedPrintsCostCents] = yield* Effect.all(
+      [
+        listMonthPrints(month),
+        listSpools,
+        listPrinters,
+        monthFailedPrintsCostCents(month)
+      ],
+      { concurrency: "unbounded" }
+    )
     const wornParts = printers
       .flatMap((printer) =>
         printer.wearParts.flatMap((part): WornPart[] =>
@@ -426,7 +433,7 @@ function workshop(month: string) {
       printMinutes: prints.reduce((sum, print) => sum + print.minutes, 0),
       filamentGrams: prints.reduce((sum, print) => sum + print.grams, 0),
       failedPrints: prints.filter((print) => print.failed).length,
-      failedPrintsCostCents: yield* monthFailedPrintsCostCents(month),
+      failedPrintsCostCents,
       spoolsToRebuy: spools.filter((spool) => spool.belowThreshold).length,
       wornParts
     }

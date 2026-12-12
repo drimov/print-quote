@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm"
+import { and, asc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { Database } from "@/data/database"
@@ -54,11 +54,19 @@ export const listMonthPrints = (
 ): Effect.Effect<Print[], never, Database> =>
   Effect.gen(function* () {
     const db = yield* Database
+    const firstDay = sql`${`${month}-01`}::date`
     return yield* Effect.promise(() =>
       db
         .select()
         .from(prints)
-        .where(sql`to_char(${prints.printedOn}, 'YYYY-MM') = ${month}`)
+        // From its first day to the first day of the next one, excluded: a
+        // range the index on the day can serve.
+        .where(
+          and(
+            gte(prints.printedOn, firstDay),
+            lt(prints.printedOn, sql`(${firstDay} + interval '1 month')::date`)
+          )
+        )
         .orderBy(asc(prints.printedOn), asc(prints.id))
     )
   })

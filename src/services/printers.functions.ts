@@ -5,8 +5,7 @@ import {
   addWearPart,
   archivePrinter,
   deleteWearPart,
-  listArchivedPrinters,
-  listPrinters,
+  getPrintersPage,
   replaceWearPart,
   restorePrinter,
   updatePrinter,
@@ -23,17 +22,14 @@ import {
 } from "@/services/printers.validator"
 import { run } from "@/services/runtime"
 
-export const listPrintersFn = createServerFn({ method: "GET" }).handler(() =>
-  run(listPrinters)
+// The printers page, in one request.
+export const getPrintersPageFn = createServerFn({ method: "GET" }).handler(() =>
+  run(getPrintersPage)
 )
 
 export const addPrinterFn = createServerFn({ method: "POST" })
   .validator(newPrinterValidator)
   .handler(({ data }) => run(addPrinter(data)))
-
-export const listArchivedPrintersFn = createServerFn({ method: "GET" }).handler(
-  () => run(listArchivedPrinters)
-)
 
 export const updatePrinterFn = createServerFn({ method: "POST" })
   .validator(updatePrinterValidator)

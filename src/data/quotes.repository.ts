@@ -220,10 +220,14 @@ const withLines = (
         )
         .orderBy(asc(quoteLines.id))
     )
-    return rows.map((row) => ({
-      ...row,
-      lines: lines.filter((line) => line.quoteId === row.id)
-    }))
+    // Grouped once by quote, each group still in the order of the lines.
+    const byQuote = new Map<number, QuoteLine[]>()
+    for (const line of lines) {
+      const group = byQuote.get(line.quoteId)
+      if (group) group.push(line)
+      else byQuote.set(line.quoteId, [line])
+    }
+    return rows.map((row) => ({ ...row, lines: byQuote.get(row.id) ?? [] }))
   })
 
 // Some quotes, the latest first: by issue day, then by rank of the day.

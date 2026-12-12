@@ -31,8 +31,10 @@ export const Route = createRootRoute({
     ]
   }),
   // The currency of the settings, for every amount of every screen; reloaded
-  // by router.invalidate() once the settings are saved.
+  // by router.invalidate() once the settings are saved, never on a mere
+  // navigation.
   loader: async () => ({ currency: await getCurrencyFn() }),
+  staleTime: Infinity,
   shellComponent: RootDocument,
   component: RootLayout
 })

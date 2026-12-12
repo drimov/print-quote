@@ -50,6 +50,8 @@ import {
   editQuoteLine,
   failurePercent,
   formatQuoteNumber,
+  getClientPage,
+  getNewQuotePage,
   getQuote,
   listQuoteChoices,
   parseQuoteNumber,
@@ -939,6 +941,41 @@ describe("getQuote", () => {
 
     expect(await run(getQuote("D-20261209-02"))).toBeUndefined()
     expect(await run(getQuote("D-20260230-01"))).toBeUndefined()
+  })
+})
+
+describe("getClientPage", () => {
+  it("reads the client and its quotes, in one request", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+
+    const page = await run(getClientPage(clientId))
+
+    expect(page.client?.id).toBe(clientId)
+    expect(page.quotes.map((quote) => quote.quoteNumber)).toEqual([number])
+  })
+
+  it("gives null for the client when there is none with this id", async () => {
+    const page = await run(getClientPage(clientId + 1))
+
+    expect(page.client).toBeNull()
+    expect(page.quotes).toEqual([])
+  })
+})
+
+describe("getNewQuotePage", () => {
+  it("reads the clients and the products to choose from, without a quote when there is no number", async () => {
+    const page = await run(getNewQuotePage(undefined))
+
+    expect(page.clients.map((client) => client.id)).toEqual([clientId])
+    expect(page.products).toEqual([])
+    expect(page.quote).toBeNull()
+  })
+
+  it("reads the draft a piece is added to, or null when there is no quote with this number", async () => {
+    const number = await createAt("2026-12-09T09:00:00Z")
+
+    expect((await run(getNewQuotePage(number))).quote?.quoteNumber).toBe(number)
+    expect((await run(getNewQuotePage("D-20261209-02"))).quote).toBeNull()
   })
 })
 
