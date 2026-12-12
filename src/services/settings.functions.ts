@@ -3,11 +3,8 @@ import { createServerFn } from "@tanstack/react-start"
 import { toResult } from "@/services/result"
 import { run } from "@/services/runtime"
 import {
-  getCompanyLogo,
   getCurrency,
-  getFixedCosts,
-  getProductionCosts,
-  getQuoteSettings,
+  getSettingsPage,
   removeCompanyLogo,
   saveCompanyLogo,
   saveCurrencyAndTimeZone,
@@ -33,17 +30,14 @@ import {
 } from "@/services/settings.validator"
 import { fileUploadValidator } from "@/services/upload.validator"
 
-export const getFixedCostsFn = createServerFn({ method: "GET" }).handler(() =>
-  run(getFixedCosts)
+// The settings page, in one request.
+export const getSettingsPageFn = createServerFn({ method: "GET" }).handler(() =>
+  run(getSettingsPage)
 )
 
 export const saveFixedCostsFn = createServerFn({ method: "POST" })
   .validator(fixedCostsValidator)
   .handler(({ data }) => run(saveFixedCosts(data)))
-
-export const getProductionCostsFn = createServerFn({ method: "GET" }).handler(
-  () => run(getProductionCosts)
-)
 
 export const saveLaborRatesFn = createServerFn({ method: "POST" })
   .validator(laborRatesValidator)
@@ -65,10 +59,6 @@ export const savePrintTimeRoundingFn = createServerFn({ method: "POST" })
   .validator(printTimeRoundingValidator)
   .handler(({ data }) => run(savePrintTimeRounding(data)))
 
-export const getQuoteSettingsFn = createServerFn({ method: "GET" }).handler(
-  () => run(getQuoteSettings)
-)
-
 // The currency of every amount shown, loaded once by the root route.
 export const getCurrencyFn = createServerFn({ method: "GET" }).handler(() =>
   run(getCurrency)
@@ -85,11 +75,6 @@ export const saveQuoteDefaultsFn = createServerFn({ method: "POST" })
 export const saveCurrencyAndTimeZoneFn = createServerFn({ method: "POST" })
   .validator(currencyAndTimeZoneValidator)
   .handler(({ data }) => run(saveCurrencyAndTimeZone(data)))
-
-// The logo of the PDF header, as a data URL; null without one.
-export const getCompanyLogoFn = createServerFn({ method: "GET" }).handler(() =>
-  run(getCompanyLogo)
-)
 
 // The logo comes as a form (multipart): nothing back, or the tag of the
 // business error (file over 1 Mo, neither a PNG nor a JPEG).

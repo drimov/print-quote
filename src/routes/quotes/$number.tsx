@@ -1,27 +1,17 @@
 import { createFileRoute, notFound } from "@tanstack/react-router"
 
 import { QuoteDetailScreen } from "@/routes/quotes/-components/quote-detail-screen"
-import {
-  deletePrintFn,
-  getQuotePrintsFn,
-  recordPrintFn
-} from "@/services/prints.functions"
+import { deletePrintFn, recordPrintFn } from "@/services/prints.functions"
 import type { PrintFields } from "@/services/prints.validator"
-import {
-  getEmailEnabledFn,
-  markQuoteSentFn,
-  sendQuoteFn
-} from "@/services/quote-email.functions"
+import { markQuoteSentFn, sendQuoteFn } from "@/services/quote-email.functions"
 import type { QuoteEmailFields } from "@/services/quote-email.validator"
-import { getQuotePdfFn } from "@/services/quote-pdf.functions"
 import {
   adjustQuoteFn,
   decideQuoteFn,
   deleteQuoteFn,
   editQuoteFn,
   editQuoteLineFn,
-  getQuoteFn,
-  listQuoteChoicesFn,
+  getQuotePageFn,
   recalculateQuoteFn,
   reviseQuoteFn,
   setLineMinutesFn
@@ -41,14 +31,9 @@ export const Route = createFileRoute("/quotes/$number")({
   loader: async ({ params }) => {
     // A number is 20 characters at most: a longer one is no quote.
     if (params.number.length > 20) throw notFound()
-    const data = { number: params.number }
-    const [quote, pdf, choices, prints, emailEnabled] = await Promise.all([
-      getQuoteFn({ data }),
-      getQuotePdfFn({ data }),
-      listQuoteChoicesFn(),
-      getQuotePrintsFn({ data }),
-      getEmailEnabledFn()
-    ])
+    const { quote, pdf, choices, prints, emailEnabled } = await getQuotePageFn({
+      data: { number: params.number }
+    })
     if (!quote || !pdf || !prints) throw notFound()
     return { quote, pdf, choices, prints, emailEnabled }
   },

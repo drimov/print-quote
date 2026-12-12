@@ -4,8 +4,7 @@ import { SpoolsScreen } from "@/routes/spools/-components/spools-screen"
 import {
   addSpoolFn,
   archiveSpoolFn,
-  listArchivedSpoolsFn,
-  listSpoolsFn,
+  getSpoolsPageFn,
   restoreSpoolFn,
   updateSpoolFn,
   weighSpoolFn
@@ -13,13 +12,7 @@ import {
 import type { SpoolInput, WeighingInput } from "@/services/spool.service"
 
 export const Route = createFileRoute("/spools/")({
-  loader: async () => {
-    const [spools, archived] = await Promise.all([
-      listSpoolsFn(),
-      listArchivedSpoolsFn()
-    ])
-    return { spools, archived }
-  },
+  loader: () => getSpoolsPageFn(),
   component: Spools
 })
 

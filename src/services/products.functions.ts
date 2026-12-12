@@ -3,8 +3,7 @@ import { createServerFn } from "@tanstack/react-start"
 import {
   addProduct,
   archiveProduct,
-  listArchivedProducts,
-  listProducts,
+  getProductsPage,
   productSlicedFile,
   restoreProduct,
   updateProduct
@@ -19,8 +18,9 @@ import { run } from "@/services/runtime"
 // The plate's G-code is read by importSlicedFileFn (sliced-file.functions.ts):
 // the product keeps the id of the sliced file it gives back.
 
-export const listProductsFn = createServerFn({ method: "GET" }).handler(() =>
-  run(listProducts)
+// The products page, in one request.
+export const getProductsPageFn = createServerFn({ method: "GET" }).handler(() =>
+  run(getProductsPage)
 )
 
 // The G-code of a product of the catalog, its spool and printer recognized,
@@ -32,10 +32,6 @@ export const productSlicedFileFn = createServerFn({ method: "GET" })
 export const addProductFn = createServerFn({ method: "POST" })
   .validator(newProductValidator)
   .handler(({ data }) => run(addProduct(data)))
-
-export const listArchivedProductsFn = createServerFn({ method: "GET" }).handler(
-  () => run(listArchivedProducts)
-)
 
 export const updateProductFn = createServerFn({ method: "POST" })
   .validator(updateProductValidator)

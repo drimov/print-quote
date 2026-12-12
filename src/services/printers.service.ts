@@ -264,3 +264,10 @@ export const listQuotablePrinters = Effect.map(readPrinters, (rows) =>
     model: printer.model
   }))
 )
+
+// The printers page: the printers in service and the archived ones, read
+// concurrently, so that the page loads in one request.
+export const getPrintersPage = Effect.all(
+  { printers: listPrinters, archived: listArchivedPrinters },
+  { concurrency: "unbounded" }
+)

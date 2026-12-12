@@ -247,3 +247,10 @@ export const weighSpool = (input: WeighingInput) =>
       weighedAt
     )
   })
+
+// The spools page: the stock and the archived spools, read concurrently, so
+// that the page loads in one request.
+export const getSpoolsPage = Effect.all(
+  { spools: listSpools, archived: listArchivedSpools },
+  { concurrency: "unbounded" }
+)

@@ -7,8 +7,7 @@ import {
   addWearPartFn,
   archivePrinterFn,
   deleteWearPartFn,
-  listArchivedPrintersFn,
-  listPrintersFn,
+  getPrintersPageFn,
   replaceWearPartFn,
   restorePrinterFn,
   updatePrinterFn,
@@ -23,13 +22,7 @@ import type {
 } from "@/services/printers.service"
 
 export const Route = createFileRoute("/printers/")({
-  loader: async () => {
-    const [printers, archived] = await Promise.all([
-      listPrintersFn(),
-      listArchivedPrintersFn()
-    ])
-    return { printers, archived }
-  },
+  loader: () => getPrintersPageFn(),
   component: Printers
 })
 

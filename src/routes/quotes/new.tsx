@@ -1,18 +1,15 @@
 import { createFileRoute, notFound } from "@tanstack/react-router"
 
 import { NewQuoteScreen } from "@/routes/quotes/-components/new-quote-screen"
-import { addClientFn, listClientsFn } from "@/services/clients.functions"
+import { addClientFn } from "@/services/clients.functions"
 import type { NewClient } from "@/services/clients.service"
-import {
-  listProductsFn,
-  productSlicedFileFn
-} from "@/services/products.functions"
+import { productSlicedFileFn } from "@/services/products.functions"
 import {
   addProductQuoteLineFn,
   addQuoteLineFn,
   createProductQuoteFn,
   createQuoteFn,
-  getQuoteFn
+  getNewQuotePageFn
 } from "@/services/quotes.functions"
 import {
   newQuoteSearch,
@@ -35,13 +32,9 @@ export const Route = createFileRoute("/quotes/new")({
   validateSearch: newQuoteSearch,
   loaderDeps: ({ search }) => ({ quote: search.quote }),
   loader: async ({ deps }) => {
-    const [clients, products, quote] = await Promise.all([
-      listClientsFn(),
-      listProductsFn(),
-      deps.quote === undefined
-        ? null
-        : getQuoteFn({ data: { number: deps.quote } })
-    ])
+    const { clients, products, quote } = await getNewQuotePageFn({
+      data: { quote: deps.quote }
+    })
     if (deps.quote !== undefined && !quote) throw notFound()
     return { clients, products, quote }
   },
