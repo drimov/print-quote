@@ -36,7 +36,7 @@ jobs:
             # (every route at 8 widths) of the screens a PR touches only, and of
             # every screen when a part they share changes.
             shared:
-              - "{src/components/**,src/routes/-components/**,src/routes/__root.tsx,src/lib/**,src/styles.css,e2e/responsive.spec.ts,e2e/helpers.ts,e2e/test.ts,playwright.config.ts}"
+              - "{src/components/**,src/routes/-components/**,src/routes/__root.tsx,src/lib/**,src/styles.css,e2e/responsive.spec.ts,e2e/helpers.ts,e2e/quotes.ts,e2e/test.ts,playwright.config.ts}"
               - "!**/__tests__/**"
             dashboard:
               - "src/routes/?dashboard?/**"
