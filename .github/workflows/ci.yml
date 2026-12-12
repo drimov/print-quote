@@ -32,7 +32,8 @@ jobs:
 
   check:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # Fail closed: if `changes` itself fails, run anyway (a skipped job passes a required check).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     # Throwaway PostgreSQL for this job only: its password is not a secret.
     services:
@@ -60,7 +61,8 @@ jobs:
 
   e2e:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # Fail closed: if `changes` itself fails, run anyway (a skipped job passes a required check).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     # Throwaway PostgreSQL for this job only: its password is not a secret.
     services:
