@@ -6,9 +6,34 @@ on:
 
 permissions:
   contents: read
+  # dorny/paths-filter lists the PR's files through the API.
+  pull-requests: read
 
 jobs:
+  # Whether the PR touches the code. A PR of documents or of .claude/ only skips
+  # check and e2e: a job skipped by its condition counts as passed for a
+  # required check, while paths-ignore would leave it pending forever.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - "**"
+              - "!**/*.md"
+              - "!.claude/**"
+              - "!doc/**"
+              - "!docs/**"
+
   check:
+    needs: changes
+    # Fail closed: if `changes` itself fails, run anyway (a skipped job passes a required check).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     # Throwaway PostgreSQL for this job only: its password is not a secret.
     services:
@@ -35,6 +60,9 @@ jobs:
       - run: vp test --coverage
 
   e2e:
+    needs: changes
+    # Fail closed: if `changes` itself fails, run anyway (a skipped job passes a required check).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     # Throwaway PostgreSQL for this job only: its password is not a secret.
     services:
