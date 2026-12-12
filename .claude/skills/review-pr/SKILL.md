@@ -23,7 +23,7 @@ Argument: the PR number ($ARGUMENTS).
 ## 3. Fix
 
 - Post the findings as one comment on the PR, numbered, each with its expected result: this comment is the list to fix.
-- Read that list back from the PR (`gh pr view --comments`) and fix each finding as its expected result says, nothing more. Before committing, check each number against the diff: every one has its fix.
+- Read that list back from the PR (`gh api repos/{owner}/{repo}/issues/<n>/comments`) and fix each finding as its expected result says, nothing more. Before committing, check each number against the diff: every one has its fix.
 - One `fix(review)` commit (`write-commit` skill), push, then answer on the PR, one line per number: what changed, in which file. Stop: the push fires the next round, which checks each finding of that list.
 - At most 2 `fix(review)` commits on the PR, so 3 review rounds: each later round only checks the findings still open. One still open after the second fix: comment it, tell the user, do not sign off.
 
