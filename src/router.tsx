@@ -9,8 +9,9 @@ export function getRouter() {
     routeTree,
     defaultNotFoundComponent: NotFound,
     scrollRestoration: true,
+    // A link hovered loads its page ahead; the page reuses that data when
+    // opened within 30 s (the default preload stale time).
     defaultPreload: "intent",
-    defaultPreloadStaleTime: 0,
     // The CSP nonce of the request (src/services/security.middleware.ts), put
     // by Start on the scripts and styles it renders; the client reads it back
     // from the csp-nonce meta tag.
