@@ -1,13 +1,59 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
+    "allow": [
+      "Bash(vp *)"
+    ],
+    "ask": [
+      "Bash(vp run db:migrate:online*)",
+      "Bash(vp run db:reset:online*)",
+      "Bash(vp run db:empty:online*)",
+      "Bash(pnpm run db:*:online*)"
+    ],
     "deny": [
       "Read(**/.env)",
       "Read(**/.env.local)",
       "Read(**/.env.*.local)",
       "Read(**/.env.development)",
       "Read(**/.env.production)",
-      "Read(**/.env.test)"
+      "Read(**/.env.test)",
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *:main)",
+      "Bash(git push *:main *)",
+      "Bash(git push * +main)",
+      "Bash(git push * +main *)",
+      "Bash(git push --force*)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git commit --no-verify*)",
+      "Bash(git commit *--no-verify*)",
+      "Bash(git commit -n*)",
+      "Bash(git commit * -n)",
+      "Bash(git commit * -n *)",
+      "Bash(git push --no-verify*)",
+      "Bash(git push *--no-verify*)",
+      "Bash(gh repo delete *)",
+      "Bash(rm -rf *)",
+      "Bash(rm -fr *)",
+      "Bash(rm -Rf *)",
+      "Bash(rm -r -f *)",
+      "Bash(rm --recursive --force *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"$OSTYPE\" in msys*|cygwin*) powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-after-change.ps1\" ;; *) bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-after-change.sh\" ;; esac"
+          }
+        ]
+      }
     ]
   }
 }
