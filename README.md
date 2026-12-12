@@ -106,7 +106,7 @@ Les fichiers `doc/visuals/**/*.dc.html` sont des exports de canvas Claude. Ils c
 
 Toute PR vers `dev` passe par trois étapes, puis merge toute seule :
 
-1. **CI** (`.github/workflows/ci.yml`) : le job `check` lance `vp check` et `vp test --coverage`, le job `e2e` lance `vp run test:e2e`, sans `e2e/responsive.spec.ts` (chaque route à 8 largeurs, environ 80 tests) quand la PR ne touche aucun écran (`src/routes/`, `src/components/`, `src/styles.css`, hors tests). Une PR qui ne touche que des documents (`*.md` à n'importe quelle profondeur, `doc/`, `docs/`) ou `.claude/` saute ces deux jobs : ils passent au vert sans tourner. `.github/` compte comme du code.
+1. **CI** (`.github/workflows/ci.yml`) : le job `check` lance `vp check` et `vp test --coverage`, le job `e2e` lance `vp run test:e2e`, avec `e2e/responsive.spec.ts` (chaque route à 8 largeurs, environ 80 tests) limité aux écrans que la PR touche : un dossier de `src/routes/` vérifie sa route ; une partie partagée (`src/components/`, `src/routes/-components/`, `__root.tsx`, `src/lib/`, `src/styles.css`, la spec ou ses helpers) les vérifie toutes ; aucun écran touché, aucune. Une PR qui ne touche que des documents (`*.md` à n'importe quelle profondeur, `doc/`, `docs/`) ou `.claude/` saute ces deux jobs : ils passent au vert sans tourner. `.github/` compte comme du code.
 2. **Review** : la tâche cloud `print-quote-review-pr` applique le skill `review-pr`. Quand la review est bonne, elle signe d'un commentaire `review-agent: success <sha>`. Le workflow `review-signoff` transforme ce commentaire en status `review-agent`.
 3. **Auto-merge** : une fois `check`, `e2e` et `review-agent` au vert, la PR merge dans `dev`.
 
