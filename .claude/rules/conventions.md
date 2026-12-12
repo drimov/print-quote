@@ -12,4 +12,4 @@ paths:
 
 ## How to check
 
-`vp check`. In review: folder names.
+- In review: folder names, role suffixes, where fixtures live.

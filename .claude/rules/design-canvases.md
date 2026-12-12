@@ -12,4 +12,4 @@ paths:
 
 ## How to check
 
-`vp check` ignores `doc/visuals/**` (byte-for-byte copies). In review: one folder per canvas, its link in the README.
+- In review: one folder per canvas, its link in the README.
