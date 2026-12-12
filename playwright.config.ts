@@ -46,7 +46,12 @@ export default defineConfig({
         "**/quotes-mark-sent.spec.ts",
         "**/clients.spec.ts",
         "**/dashboard.spec.ts",
-        "**/dashboard-workshop.spec.ts"
+        "**/dashboard-workshop.spec.ts",
+        // Every route at 8 widths: the CI skips it when no screen changed
+        // (.github/workflows/ci.yml); locally it always runs.
+        ...(process.env.E2E_SKIP_RESPONSIVE === "true"
+          ? ["**/responsive.spec.ts"]
+          : [])
       ],
       dependencies: ["empty-tables"],
       use: { ...devices["Desktop Chrome"] }

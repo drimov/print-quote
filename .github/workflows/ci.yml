@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      screens: ${{ steps.filter.outputs.screens }}
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
@@ -29,6 +30,12 @@ jobs:
               - "!.claude/**"
               - "!doc/**"
               - "!docs/**"
+            # A screen, a shared component, the theme or the overflow spec
+            # itself: only then does e2e/responsive.spec.ts run (every route at
+            # 8 widths, about 80 tests).
+            screens:
+              - "{src/routes/**,src/components/**,src/styles.css,e2e/responsive.spec.ts}"
+              - "!**/__tests__/**"
 
   check:
     needs: changes
@@ -95,6 +102,10 @@ jobs:
       # the servers start, not only in the e2e global setup that runs after them.
       - run: vp run db:migrate
       - run: vp run test:e2e
+        env:
+          # Fail closed: the overflow checks are skipped only when `changes`
+          # succeeded and found no screen touched.
+          E2E_SKIP_RESPONSIVE: ${{ needs.changes.result == 'success' && needs.changes.outputs.screens != 'true' }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
