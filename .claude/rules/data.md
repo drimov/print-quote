@@ -13,4 +13,6 @@ paths:
 
 ## How to check
 
-`vp check`, `vp test`. In review: transactions, no migration edited, no grouped functions.
+- Real and fake behave alike: `vp test` → the repository's contract test, run against both (needs a migrated test database: `vp run db:migrate`).
+- The fake keeps the real signatures: `vp check` → each export typed `typeof Real.<fn>`.
+- In review: one top-level function per operation; a write across tables in a transaction; no migration edited by hand; every repository has its fake and its contract test.
