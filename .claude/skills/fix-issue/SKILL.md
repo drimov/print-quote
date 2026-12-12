@@ -22,7 +22,7 @@ Skip the issue, and say why, when:
 - First a test that reproduces the issue and fails; keep the red output. Then the code, until it passes.
 - A "Minor findings of #<PR>" issue: fix every item of its list in this one PR, ticking each; an item that changes no behavior needs no new test.
 - `vp check`, `vp test` and `vp run test:e2e` pass.
-- One commit `fix(<scope>): <what>`.
+- One commit `fix(<scope>): <what>`, written with the `write-commit` skill.
 
 ## 3. Open the PR
 
