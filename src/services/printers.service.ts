@@ -200,9 +200,10 @@ function toView(
 
 // The active printers, each with its wear parts in the order they were added.
 export const listPrinters = Effect.gen(function* () {
-  const printers = yield* readPrinters
-  const parts = yield* readWearParts
-  const replacements = yield* readReplacements
+  const [printers, parts, replacements] = yield* Effect.all(
+    [readPrinters, readWearParts, readReplacements],
+    { concurrency: "unbounded" }
+  )
   return yield* Effect.forEach(printers, (printer) =>
     toView(
       printer,

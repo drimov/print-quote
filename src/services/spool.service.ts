@@ -148,11 +148,13 @@ export function filamentReference(
 
 // The stock, by name, then in the order the spools were added.
 export const listSpools = Effect.gen(function* () {
-  const spools = yield* readSpools
-  const lastWeighings = new Map(
-    (yield* listLastWeighings).map((weighing) => [weighing.spoolId, weighing])
+  const [spools, weighed, printed] = yield* Effect.all(
+    [readSpools, listLastWeighings, listPrintedWeights],
+    { concurrency: "unbounded" }
   )
-  const printed = yield* listPrintedWeights
+  const lastWeighings = new Map(
+    weighed.map((weighing) => [weighing.spoolId, weighing])
+  )
   return spools
     .map((spool) => toView(spool, lastWeighings.get(spool.id), printed))
     .sort((a, b) => a.name.localeCompare(b.name, "fr") || a.id - b.id)
@@ -204,12 +206,13 @@ export type ArchivedSpoolView = {
 
 // The archives, the latest archived spool first.
 export const listArchivedSpools = Effect.gen(function* () {
-  const spools = yield* readArchivedSpools
-  const lastWeighings = new Map(
-    (yield* listLastWeighings).map((weighing) => [weighing.spoolId, weighing])
+  const [spools, weighed, printed, day] = yield* Effect.all(
+    [readArchivedSpools, listLastWeighings, listPrintedWeights, shownDay],
+    { concurrency: "unbounded" }
   )
-  const printed = yield* listPrintedWeights
-  const day = yield* shownDay
+  const lastWeighings = new Map(
+    weighed.map((weighing) => [weighing.spoolId, weighing])
+  )
   return spools.map((spool): ArchivedSpoolView => ({
     id: spool.id,
     name: spoolName(spool),

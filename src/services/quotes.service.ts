@@ -954,11 +954,10 @@ export type QuoteChoices = {
 }
 
 export const listQuoteChoices = Effect.gen(function* () {
-  const [clients, spools, printers] = yield* Effect.all([
-    listClients,
-    listSpools,
-    listQuotablePrinters
-  ])
+  const [clients, spools, printers] = yield* Effect.all(
+    [listClients, listSpools, listQuotablePrinters],
+    { concurrency: "unbounded" }
+  )
   const choices: QuoteChoices = {
     clients: clients.map(({ id, name }) => ({ id, name })),
     spools: spools.map(({ id, name }) => ({ id, name })),
@@ -1042,7 +1041,9 @@ export function revenueByClient(quotes: readonly QuoteWithLines[]) {
 
 // The client list, ready to show: each active client with its revenue.
 export const listClientsWithRevenue = Effect.gen(function* () {
-  const [clients, quotes] = yield* Effect.all([listClients, readQuotes])
+  const [clients, quotes] = yield* Effect.all([listClients, readQuotes], {
+    concurrency: "unbounded"
+  })
   const revenue = revenueByClient(quotes)
   return clients.map((client): ClientRow => ({
     ...client,
@@ -1055,11 +1056,10 @@ export const listClientsWithRevenue = Effect.gen(function* () {
 // its quotes.
 export const listQuotes = Effect.gen(function* () {
   yield* cancelExpired
-  const [quotes, active, archived] = yield* Effect.all([
-    readQuotes,
-    listClients,
-    listArchivedClients
-  ])
+  const [quotes, active, archived] = yield* Effect.all(
+    [readQuotes, listClients, listArchivedClients],
+    { concurrency: "unbounded" }
+  )
   const names = new Map(
     [...active, ...archived].map((client) => [client.id, client.name])
   )
