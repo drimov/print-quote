@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
 
-import { clientIdValidator } from "@/services/clients.validator"
+import { getQuotePage } from "@/services/quote-page.service"
 import {
   addProductQuoteLine,
   addQuoteLine,
@@ -11,9 +11,7 @@ import {
   deleteQuote,
   editQuote,
   editQuoteLine,
-  getQuote,
-  listClientQuotes,
-  listQuoteChoices,
+  getNewQuotePage,
   listQuotes,
   recalculateQuote,
   reviseQuote,
@@ -27,6 +25,7 @@ import {
   editQuoteLineValidator,
   editQuoteValidator,
   newProductQuoteValidator,
+  newQuotePageValidator,
   newQuoteValidator,
   quoteNumberValidator,
   setLineMinutesValidator
@@ -45,10 +44,18 @@ export const createProductQuoteFn = createServerFn({ method: "POST" })
   .validator(newProductQuoteValidator)
   .handler(({ data }) => run(toResult(createProductQuote(data))))
 
-// A quote ready to show; null when there is none with this number.
-export const getQuoteFn = createServerFn({ method: "GET" })
+// The page of a quote, in one request: the quote, its PDF and its prints,
+// each null when there is none with this number.
+export const getQuotePageFn = createServerFn({ method: "GET" })
   .validator(quoteNumberValidator)
-  .handler(async ({ data }) => (await run(getQuote(data.number))) ?? null)
+  .handler(({ data }) => run(getQuotePage(data.number)))
+
+// The new quote page, in one request: the clients and the products to choose
+// from, and the draft a piece is added to, null when there is none with this
+// number.
+export const getNewQuotePageFn = createServerFn({ method: "GET" })
+  .validator(newQuotePageValidator)
+  .handler(({ data }) => run(getNewQuotePage(data.quote)))
 
 // Saves the adjustments of a draft; a quote that is no longer a draft gives
 // back the error's tag.
@@ -98,20 +105,10 @@ export const addProductQuoteLineFn = createServerFn({ method: "POST" })
     run(toResult(addProductQuoteLine(number, input)))
   )
 
-// The clients, spools and printers a draft offers to choose from.
-export const listQuoteChoicesFn = createServerFn({ method: "GET" }).handler(
-  () => run(listQuoteChoices)
-)
-
 // Every quote, in the tab of its status.
 export const listQuotesFn = createServerFn({ method: "GET" }).handler(() =>
   run(listQuotes)
 )
-
-// A client's quotes, the latest first.
-export const listClientQuotesFn = createServerFn({ method: "GET" })
-  .validator(clientIdValidator)
-  .handler(({ data }) => run(listClientQuotes(data.id)))
 
 // Modifies a sent quote: cancels it and copies it into a draft; gives back the
 // draft's number, or the tag of a quote no longer sent.

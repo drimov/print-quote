@@ -4,8 +4,7 @@ import { ProductsScreen } from "@/routes/products/-components/products-screen"
 import {
   addProductFn,
   archiveProductFn,
-  listArchivedProductsFn,
-  listProductsFn,
+  getProductsPageFn,
   restoreProductFn,
   updateProductFn
 } from "@/services/products.functions"
@@ -13,13 +12,7 @@ import type { NewProduct, ProductUpdate } from "@/services/products.service"
 import { importSlicedFileFn } from "@/services/sliced-file.functions"
 
 export const Route = createFileRoute("/products/")({
-  loader: async () => {
-    const [products, archived] = await Promise.all([
-      listProductsFn(),
-      listArchivedProductsFn()
-    ])
-    return { products, archived }
-  },
+  loader: () => getProductsPageFn(),
   component: Products
 })
 

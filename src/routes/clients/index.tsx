@@ -3,20 +3,13 @@ import { createFileRoute } from "@tanstack/react-router"
 import { ClientsScreen } from "@/routes/clients/-components/clients-screen"
 import {
   addClientFn,
-  listArchivedClientsFn,
-  listClientsWithRevenueFn,
+  getClientsPageFn,
   restoreClientFn
 } from "@/services/clients.functions"
 import type { NewClient } from "@/services/clients.service"
 
 export const Route = createFileRoute("/clients/")({
-  loader: async () => {
-    const [clients, archived] = await Promise.all([
-      listClientsWithRevenueFn(),
-      listArchivedClientsFn()
-    ])
-    return { clients, archived }
-  },
+  loader: () => getClientsPageFn(),
   component: Clients
 })
 

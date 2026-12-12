@@ -42,6 +42,7 @@ import {
   listPrinters,
   listQuotablePrinters
 } from "@/services/printers.service"
+import { listProducts } from "@/services/products.service"
 import { defaultMinutes } from "@/services/products.validator"
 import type {
   LaborMinutesFields,
@@ -1257,6 +1258,41 @@ export const recalculateQuote = (number: string) =>
     const updated = yield* repriceQuoteLines(quote.id, lines)
     if (!updated) return yield* new QuoteNotDraft()
   })
+
+// The clients page: the active clients with their revenue and the archived
+// ones, read concurrently, so that the page loads in one request.
+export const getClientsPage = Effect.all(
+  { clients: listClientsWithRevenue, archived: listArchivedClients },
+  { concurrency: "unbounded" }
+)
+
+// A client's page: its record, null when there is none with this id, and its
+// quotes, read concurrently, so that the page loads in one request.
+export const getClientPage = (id: number) =>
+  Effect.all(
+    {
+      client: Effect.map(getClient(id), (client) => client ?? null),
+      quotes: listClientQuotes(id)
+    },
+    { concurrency: "unbounded" }
+  )
+
+// The new quote page: the clients and the products of the catalog to choose
+// from, and the draft a piece is added to when there is a number, null when
+// there is none with it; read concurrently, so that the page loads in one
+// request.
+export const getNewQuotePage = (number: string | undefined) =>
+  Effect.all(
+    {
+      clients: listClients,
+      products: listProducts,
+      quote:
+        number === undefined
+          ? Effect.succeed(null)
+          : Effect.map(getQuote(number), (quote) => quote ?? null)
+    },
+    { concurrency: "unbounded" }
+  )
 
 // The dashboard (story 35) cancels the expired quotes before following the
 // sent ones, and reads their end of validity as the quote's screen does.

@@ -5,8 +5,7 @@ import { run } from "@/services/runtime"
 import {
   addSpool,
   archiveSpool,
-  listArchivedSpools,
-  listSpools,
+  getSpoolsPage,
   restoreSpool,
   updateSpool,
   weighSpool
@@ -18,12 +17,9 @@ import {
   weighingValidator
 } from "@/services/spool.validator"
 
-export const listSpoolsFn = createServerFn({ method: "GET" }).handler(() =>
-  run(listSpools)
-)
-
-export const listArchivedSpoolsFn = createServerFn({ method: "GET" }).handler(
-  () => run(listArchivedSpools)
+// The spools page, in one request.
+export const getSpoolsPageFn = createServerFn({ method: "GET" }).handler(() =>
+  run(getSpoolsPage)
 )
 
 export const addSpoolFn = createServerFn({ method: "POST" })

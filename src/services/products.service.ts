@@ -118,3 +118,10 @@ export const productSlicedFile = (id: number) =>
     if (!product) return yield* Effect.die(`No product ${id}`)
     return yield* slicedFileView(product.slicedFile)
   })
+
+// The products page: the catalog and the archived products, read
+// concurrently, so that the page loads in one request.
+export const getProductsPage = Effect.all(
+  { products: listProducts, archived: listArchivedProducts },
+  { concurrency: "unbounded" }
+)
