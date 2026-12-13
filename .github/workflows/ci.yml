@@ -6,9 +6,66 @@ on:
 
 permissions:
   contents: read
+  # dorny/paths-filter lists the PR's files through the API.
+  pull-requests: read
 
 jobs:
+  # Whether the PR touches the code. A PR of documents or of .claude/ only skips
+  # check and e2e: a job skipped by its condition counts as passed for a
+  # required check, while paths-ignore would leave it pending forever.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      # The filters matched, as a JSON array: the screens whose overflow e2e
+      # checks.
+      screens: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - "**"
+              - "!**/*.md"
+              - "!.claude/**"
+              - "!doc/**"
+              - "!docs/**"
+            # One filter per screen: e2e/responsive.spec.ts checks the overflow
+            # (every route at 8 widths) of the screens a PR touches only, and of
+            # every screen when a part they share changes.
+            shared:
+              - "{src/components/**,src/routes/-components/**,src/routes/__root.tsx,src/lib/**,src/styles.css,e2e/responsive.spec.ts,e2e/helpers.ts,e2e/quotes.ts,e2e/test.ts,playwright.config.ts}"
+              - "!**/__tests__/**"
+            dashboard:
+              - "src/routes/?dashboard?/**"
+              - "!**/__tests__/**"
+            quotes:
+              - "src/routes/quotes/**"
+              - "!**/__tests__/**"
+            products:
+              - "src/routes/products/**"
+              - "!**/__tests__/**"
+            spools:
+              - "src/routes/spools/**"
+              - "!**/__tests__/**"
+            clients:
+              - "src/routes/clients/**"
+              - "!**/__tests__/**"
+            printers:
+              - "src/routes/printers/**"
+              - "!**/__tests__/**"
+            settings:
+              - "src/routes/settings/**"
+              - "!**/__tests__/**"
+            design-system:
+              - "src/routes/design-system.tsx"
+
   check:
+    needs: changes
+    # Fail closed: if `changes` itself fails, run anyway (a skipped job passes a required check).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     # Throwaway PostgreSQL for this job only: its password is not a secret.
     services:
@@ -35,6 +92,9 @@ jobs:
       - run: vp test --coverage
 
   e2e:
+    needs: changes
+    # Fail closed: if `changes` itself fails, run anyway (a skipped job passes a required check).
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     # Throwaway PostgreSQL for this job only: its password is not a secret.
     services:
@@ -67,6 +127,9 @@ jobs:
       # the servers start, not only in the e2e global setup that runs after them.
       - run: vp run db:migrate
       - run: vp run test:e2e
+        env:
+          # Fail closed: without the result of `changes`, every screen is checked.
+          E2E_RESPONSIVE_SCOPE: ${{ needs.changes.result == 'success' && needs.changes.outputs.screens || 'all' }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -3,9 +3,6 @@ import { createServerFn } from "@tanstack/react-start"
 import {
   addClient,
   archiveClient,
-  getClient,
-  listArchivedClients,
-  listClients,
   restoreClient,
   updateClient
 } from "@/services/clients.service"
@@ -14,27 +11,20 @@ import {
   newClientValidator,
   updateClientValidator
 } from "@/services/clients.validator"
-import { listClientsWithRevenue } from "@/services/quotes.service"
+import { getClientPage, getClientsPage } from "@/services/quotes.service"
 import { run } from "@/services/runtime"
 
-// The active clients alone, for a form that only picks one.
-export const listClientsFn = createServerFn({ method: "GET" }).handler(() =>
-  run(listClients)
+// The clients page: the active clients with their revenue and the archived
+// ones, in one request.
+export const getClientsPageFn = createServerFn({ method: "GET" }).handler(() =>
+  run(getClientsPage)
 )
 
-// The active clients with their revenue, for the clients page.
-export const listClientsWithRevenueFn = createServerFn({
-  method: "GET"
-}).handler(() => run(listClientsWithRevenue))
-
-export const listArchivedClientsFn = createServerFn({ method: "GET" }).handler(
-  () => run(listArchivedClients)
-)
-
-// A client's record; null when there is none with this id.
-export const getClientFn = createServerFn({ method: "GET" })
+// A client's page: its record, null when there is none with this id, and its
+// quotes, in one request.
+export const getClientPageFn = createServerFn({ method: "GET" })
   .validator(clientIdValidator)
-  .handler(async ({ data }) => (await run(getClient(data.id))) ?? null)
+  .handler(({ data }) => run(getClientPage(data.id)))
 
 export const addClientFn = createServerFn({ method: "POST" })
   .validator(newClientValidator)

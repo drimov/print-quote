@@ -54,7 +54,7 @@ Every tool command is checked against its docs or its `--help` before it runs, n
 ## 8. Git and GitHub
 
 1. ⏸ STOP: the user approves the commit.
-2. `git init`, one commit `chore: init <project>` on `main`, then `dev` from `main`.
+2. `git init`, one commit `chore: init <project>` (`write-commit` skill) on `main`, then `dev` from `main`.
 3. Run the `init-github` skill.
 
 ## Verify

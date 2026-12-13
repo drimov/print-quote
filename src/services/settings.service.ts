@@ -317,3 +317,15 @@ export const getCompanyLogoFile = readCompanyLogo
 
 // The logo of the settings, as a data URL; null without one.
 export const getCompanyLogo = Effect.map(readCompanyLogo, logoDataUrl)
+
+// The settings page: every panel's settings, read concurrently, so that the
+// page loads in one request.
+export const getSettingsPage = Effect.all(
+  {
+    fixedCosts: getFixedCosts,
+    productionCosts: getProductionCosts,
+    quoteSettings: getQuoteSettings,
+    companyLogo: getCompanyLogo
+  },
+  { concurrency: "unbounded" }
+)

@@ -2,7 +2,7 @@ import { expect, test as base, type Page, type Request } from "@playwright/test"
 
 export { expect }
 
-// "GET getQuoteFn": the server function called, out of its encoded id.
+// "GET getQuotePageFn": the server function called, out of its encoded id.
 const described = (request: Request) => {
   const id = new URL(request.url()).pathname.replace("/_serverFn/", "")
   const name = /"export":"(\w+?)_createServerFn/.exec(

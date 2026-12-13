@@ -11,6 +11,7 @@ import {
 } from "@/data/__tests__/settings-fixtures"
 import { addClient, resetClientsFake } from "@/data/clients.repository.fake"
 import { resetPrintersFake } from "@/data/printers.repository.fake"
+import { resetPrintsFake } from "@/data/prints.repository.fake"
 import {
   fakeQuoteRows,
   getSentLogo,
@@ -45,6 +46,7 @@ import {
   markQuoteSent,
   sendQuote
 } from "@/services/quote-email.service"
+import { getQuotePage } from "@/services/quote-page.service"
 import { createQuote, getQuote } from "@/services/quotes.service"
 import { saveCompanyLogo } from "@/services/settings.service"
 
@@ -61,6 +63,10 @@ vi.mock(
   () => import("@/data/printers.repository.fake")
 )
 vi.mock("@/data/spool.repository", () => import("@/data/spool.repository.fake"))
+vi.mock(
+  "@/data/prints.repository",
+  () => import("@/data/prints.repository.fake")
+)
 vi.mock(
   "@/data/sliced-file.repository",
   () => import("@/data/sliced-file.repository.fake")
@@ -142,6 +148,7 @@ const settings = (senderEmail: string | null) => ({
 // with the header of the prototype in the settings.
 beforeEach(async () => {
   resetMailerFake()
+  resetPrintsFake()
   resetQuotesFake()
   resetSettingsFake(settings(quoteHeaderExample.senderEmail))
   resetPrintersFake(
@@ -383,6 +390,29 @@ describe("emailEnabled", () => {
     expect(
       await run(emailEnabled.pipe(Effect.provide(disabledFakeMailerLayer)))
     ).toBe(false)
+  })
+})
+
+describe("getQuotePage", () => {
+  const page = (quoteNumber: string) =>
+    run(getQuotePage(quoteNumber).pipe(Effect.provide(fakeMailerLayer)))
+
+  it("reads the quote, its PDF, its prints, the choices of a draft and whether it can be emailed, in one request", async () => {
+    const found = await page(number)
+
+    expect(found.quote?.quoteNumber).toBe(number)
+    expect(found.pdf).not.toBeNull()
+    expect(found.prints).not.toBeNull()
+    expect(found.choices.spools.length).toBeGreaterThan(0)
+    expect(found.emailEnabled).toBe(true)
+  })
+
+  it("gives null for the quote, its PDF and its prints when there is no quote with this number", async () => {
+    const missing = await page("D-20261209-02")
+
+    expect(missing.quote).toBeNull()
+    expect(missing.pdf).toBeNull()
+    expect(missing.prints).toBeNull()
   })
 })
 

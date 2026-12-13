@@ -5,6 +5,7 @@ import { devtools } from "@tanstack/devtools-vite"
 import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 import viteReact from "@vitejs/plugin-react"
 import { nitro } from "nitro/vite"
+import { visualizer } from "rollup-plugin-visualizer"
 import { defineConfig, lazyPlugins } from "vite-plus"
 
 // Local secrets (DATABASE_URL, TEST_DATABASE_URL) for the dev server and the tests; never versioned.
@@ -715,11 +716,26 @@ const config = defineConfig({
     // package directory: kept out of the bundle, copied whole into the output.
     nitro({
       traceDeps: ["pdfkit*"],
-      plugins: ["./src/server/required-config.ts"]
+      plugins: ["./src/server/required-config.ts"],
+      // Every JS, CSS and font file served pre-compressed: the Node server
+      // does not compress on the fly.
+      compressPublicAssets: { brotli: true, gzip: true, zstd: true },
+      rolldownConfig: { output: { minify: true } }
     }),
     tailwindcss(),
     tanstackStart({ router: { routeFileIgnorePattern: "__tests__" } }),
-    viteReact()
+    // React Compiler, native (oxc-transform-react): memoizes the components.
+    viteReact({ compiler: true }),
+    // What fills the client bundle: stats.html, never versioned. Client build
+    // only: the server builds would overwrite it.
+    {
+      ...visualizer({
+        template: "flamegraph",
+        gzipSize: true,
+        emitFile: false
+      }),
+      applyToEnvironment: (environment) => environment.name === "client"
+    }
   ]),
   test: {
     projects: [

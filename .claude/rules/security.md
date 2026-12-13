@@ -12,8 +12,8 @@ paths:
 - Login attempts are limited.
 - Dev tools are never reachable in production.
 - Configuration fails closed: a missing variable stops the server, never turns a protection off.
-- Every text input and query parameter has a maximum length, taken from `INTENT.md`.
 
 ## How to check
 
-In review: headers set once, no protection turned off. Before a `dev` → `main` release: the `security-auditor` agent, and Mozilla HTTP Observatory on the deployed URL.
+- In review: headers set once, no protection turned off.
+- Before a `dev` → `main` release: the `security-auditor` agent; Mozilla HTTP Observatory on the deployed URL.

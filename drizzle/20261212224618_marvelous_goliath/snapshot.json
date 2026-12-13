@@ -1,0 +1,373 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a3689a76-fcd1-4c72-9b9f-ca6d4cf40ee1",
+  "prevIds": [
+    "c84b65be-b9fe-4c84-8c4b-fa31c6e22b6e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "prints",
+        "prints_quoteLineId_index"
+      ],
+      "writes": [
+        "s|idx|public.prints_quoteLineId_index",
+        "n|idx|public.prints_quoteLineId_index",
+        "e|idx|public.prints_quoteLineId_index",
+        "n|rel|public.prints_quoteLineId_index"
+      ],
+      "reads": [
+        "n|tbl|public.prints",
+        "n|sch|public",
+        "n|col|public.prints.quoteLineId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "prints",
+        "prints_printedOn_index"
+      ],
+      "writes": [
+        "s|idx|public.prints_printedOn_index",
+        "n|idx|public.prints_printedOn_index",
+        "e|idx|public.prints_printedOn_index",
+        "n|rel|public.prints_printedOn_index"
+      ],
+      "reads": [
+        "n|tbl|public.prints",
+        "n|sch|public",
+        "n|col|public.prints.printedOn"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "quote_lines",
+        "quote_lines_quoteId_index"
+      ],
+      "writes": [
+        "s|idx|public.quote_lines_quoteId_index",
+        "n|idx|public.quote_lines_quoteId_index",
+        "e|idx|public.quote_lines_quoteId_index",
+        "n|rel|public.quote_lines_quoteId_index"
+      ],
+      "reads": [
+        "n|tbl|public.quote_lines",
+        "n|sch|public",
+        "n|col|public.quote_lines.quoteId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "quotes",
+        "quotes_clientId_index"
+      ],
+      "writes": [
+        "s|idx|public.quotes_clientId_index",
+        "n|idx|public.quotes_clientId_index",
+        "e|idx|public.quotes_clientId_index",
+        "n|rel|public.quotes_clientId_index"
+      ],
+      "reads": [
+        "n|tbl|public.quotes",
+        "n|sch|public",
+        "n|col|public.quotes.clientId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "quotes",
+        "quotes_replacedById_index"
+      ],
+      "writes": [
+        "s|idx|public.quotes_replacedById_index",
+        "n|idx|public.quotes_replacedById_index",
+        "e|idx|public.quotes_replacedById_index",
+        "n|rel|public.quotes_replacedById_index"
+      ],
+      "reads": [
+        "n|tbl|public.quotes",
+        "n|sch|public",
+        "n|col|public.quotes.replacedById"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "wear_part_replacements",
+        "wear_part_replacements_wearPartId_recordedAt_index"
+      ],
+      "writes": [
+        "s|idx|public.wear_part_replacements_wearPartId_recordedAt_index",
+        "n|idx|public.wear_part_replacements_wearPartId_recordedAt_index",
+        "e|idx|public.wear_part_replacements_wearPartId_recordedAt_index",
+        "n|rel|public.wear_part_replacements_wearPartId_recordedAt_index"
+      ],
+      "reads": [
+        "n|tbl|public.wear_part_replacements",
+        "n|sch|public",
+        "n|col|public.wear_part_replacements.wearPartId",
+        "n|col|public.wear_part_replacements.recordedAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "wear_parts",
+        "wear_parts_printerId_index"
+      ],
+      "writes": [
+        "s|idx|public.wear_parts_printerId_index",
+        "n|idx|public.wear_parts_printerId_index",
+        "e|idx|public.wear_parts_printerId_index",
+        "n|rel|public.wear_parts_printerId_index"
+      ],
+      "reads": [
+        "n|tbl|public.wear_parts",
+        "n|sch|public",
+        "n|col|public.wear_parts.printerId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "weighings",
+        "weighings_spoolId_id_index"
+      ],
+      "writes": [
+        "s|idx|public.weighings_spoolId_id_index",
+        "n|idx|public.weighings_spoolId_id_index",
+        "e|idx|public.weighings_spoolId_id_index",
+        "n|rel|public.weighings_spoolId_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.weighings",
+        "n|sch|public",
+        "n|col|public.weighings.spoolId",
+        "n|col|public.weighings.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "prints_quoteLineId_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "quoteLineId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "prints",
+        "name": "prints_printedOn_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "printedOn",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quote_lines",
+        "name": "quote_lines_quoteId_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "quoteId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quotes",
+        "name": "quotes_clientId_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "clientId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "quotes",
+        "name": "quotes_replacedById_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "replacedById",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_part_replacements",
+        "name": "wear_part_replacements_wearPartId_recordedAt_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "wearPartId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "recordedAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "wear_parts",
+        "name": "wear_parts_printerId_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "printerId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "weighings",
+        "name": "weighings_spoolId_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "spoolId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": true,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

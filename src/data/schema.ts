@@ -3,6 +3,7 @@ import {
   boolean,
   bytea,
   date,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -103,36 +104,47 @@ export const printers = pgTable("printers", {
 // The wear parts of a printer (nozzle, bed, belts…), removed with it. Price in
 // cents, lifetime and hours already done in minutes. The name's 80 characters
 // are checked by the form schema.
-export const wearParts = pgTable("wear_parts", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  printerId: integer()
-    .notNull()
-    .references(() => printers.id, { onDelete: "cascade" }),
-  name: text().notNull(),
-  priceCents: integer().notNull(),
-  lifetimeMinutes: integer().notNull(),
-  usedMinutes: integer().notNull(),
-  // When the part was added to a printer in service, on the application's
-  // clock as a print: a print recorded before never counted on it. Null for a
-  // part added with its printer.
-  addedAt: timestamp({ withTimezone: true })
-})
+export const wearParts = pgTable(
+  "wear_parts",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    printerId: integer()
+      .notNull()
+      .references(() => printers.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    priceCents: integer().notNull(),
+    lifetimeMinutes: integer().notNull(),
+    usedMinutes: integer().notNull(),
+    // When the part was added to a printer in service, on the application's
+    // clock as a print: a print recorded before never counted on it. Null for a
+    // part added with its printer.
+    addedAt: timestamp({ withTimezone: true })
+  },
+  // A printer's parts move on with each print, and go with it.
+  (table) => [index().on(table.printerId)]
+)
 
 // Each replacement of a wear part: the day and the price paid, in cents, and
 // the part's counter (minutes) when it was replaced, before it restarts from 0.
 // From the second replacement on, that counter is the time printed between two
 // replacements: the part's real lifetime (INTENT.md, Imprimante). The moment
 // it was recorded tells which counter a print's minutes went to.
-export const wearPartReplacements = pgTable("wear_part_replacements", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  wearPartId: integer()
-    .notNull()
-    .references(() => wearParts.id, { onDelete: "cascade" }),
-  replacedOn: date({ mode: "string" }).notNull(),
-  priceCents: integer().notNull(),
-  usedMinutes: integer().notNull(),
-  recordedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
-})
+export const wearPartReplacements = pgTable(
+  "wear_part_replacements",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    wearPartId: integer()
+      .notNull()
+      .references(() => wearParts.id, { onDelete: "cascade" }),
+    replacedOn: date({ mode: "string" }).notNull(),
+    priceCents: integer().notNull(),
+    usedMinutes: integer().notNull(),
+    recordedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+  },
+  // A part's replacements in the order they were recorded (deletePrint), and
+  // gone with the part.
+  (table) => [index().on(table.wearPartId, table.recordedAt)]
+)
 
 // A new spool's filament weight and alert threshold when none is entered (INTENT.md, Bobine).
 export const defaultNetWeightGrams = 1000
@@ -160,15 +172,20 @@ export const spools = pgTable("spools", {
 // Each weighing of a spool: remaining = weighed weight - empty spool weight
 // (INTENT.md, Bobine). The last one sets the remaining weight; weighedAt orders
 // it against the prints recorded later. Weights in whole grams.
-export const weighings = pgTable("weighings", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  spoolId: integer()
-    .notNull()
-    .references(() => spools.id),
-  weighedGrams: integer().notNull(),
-  emptySpoolGrams: integer().notNull(),
-  weighedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
-})
+export const weighings = pgTable(
+  "weighings",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    spoolId: integer()
+      .notNull()
+      .references(() => spools.id),
+    weighedGrams: integer().notNull(),
+    emptySpoolGrams: integer().notNull(),
+    weighedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+  },
+  // The last weighing of each spool (listLastWeighings).
+  (table) => [index().on(table.spoolId.asc(), table.id.desc().nullsFirst())]
+)
 
 // A G-code imported from OrcaSlicer: the values read in it and its largest
 // thumbnail, never the file itself (INTENT.md, Fichier tranché). Each value is a
@@ -293,7 +310,13 @@ export const quotes = pgTable(
     // quote counts in the revenue of this month.
     decidedAt: timestamp({ withTimezone: true })
   },
-  (table) => [unique().on(table.issuedOn, table.dayNumber)]
+  // The unique day and rank also orders the latest first; a client's quotes
+  // are read by client; a deleted draft is unset from the quote it replaced.
+  (table) => [
+    unique().on(table.issuedOn, table.dayNumber),
+    index().on(table.clientId),
+    index().on(table.replacedById)
+  ]
 )
 
 // The last rank given each day: a quote number is never given twice, even
@@ -313,49 +336,54 @@ export const quoteDayCounters = pgTable("quote_day_counters", {
 // step. A line calculated before the failures were counted keeps 0 for them.
 // A line made from a product of the catalog keeps that product (null for a
 // one-off part): its minutes are the product's, shown without being typed.
-export const quoteLines = pgTable("quote_lines", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  quoteId: integer()
-    .notNull()
-    .references(() => quotes.id, { onDelete: "cascade" }),
-  productId: integer().references(() => products.id),
-  slicedFileId: integer()
-    .notNull()
-    .references(() => slicedFiles.id),
-  spoolId: integer()
-    .notNull()
-    .references(() => spools.id),
-  printerId: integer()
-    .notNull()
-    .references(() => printers.id),
-  name: text().notNull(),
-  quantity: integer().notNull(),
-  realMarginPercent: integer().notNull(),
-  designMinutes: integer().notNull(),
-  slicerMinutes: integer().notNull(),
-  launchMinutes: integer().notNull(),
-  removalMinutes: integer().notNull(),
-  finishingMinutes: integer().notNull(),
-  qualityMinutes: integer().notNull(),
-  otherCostsCents: integer().notNull(),
-  spoolName: text().notNull(),
-  printerModel: text().notNull(),
-  filamentHundredthsGrams: integer().notNull(),
-  plates: integer().notNull(),
-  plateSeconds: integer().notNull(),
-  filamentCents: integer().notNull(),
-  electricityCents: integer().notNull(),
-  machineWearCents: integer().notNull(),
-  consumablesCents: integer().notNull(),
-  fixedCostsCents: integer().notNull(),
-  failuresCents: integer().notNull().default(0),
-  laborRateDesignCents: integer().notNull(),
-  laborRateSlicerCents: integer().notNull(),
-  laborRateLaunchCents: integer().notNull(),
-  laborRateRemovalCents: integer().notNull(),
-  laborRateFinishingCents: integer().notNull(),
-  laborRateQualityCents: integer().notNull()
-})
+export const quoteLines = pgTable(
+  "quote_lines",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    quoteId: integer()
+      .notNull()
+      .references(() => quotes.id, { onDelete: "cascade" }),
+    productId: integer().references(() => products.id),
+    slicedFileId: integer()
+      .notNull()
+      .references(() => slicedFiles.id),
+    spoolId: integer()
+      .notNull()
+      .references(() => spools.id),
+    printerId: integer()
+      .notNull()
+      .references(() => printers.id),
+    name: text().notNull(),
+    quantity: integer().notNull(),
+    realMarginPercent: integer().notNull(),
+    designMinutes: integer().notNull(),
+    slicerMinutes: integer().notNull(),
+    launchMinutes: integer().notNull(),
+    removalMinutes: integer().notNull(),
+    finishingMinutes: integer().notNull(),
+    qualityMinutes: integer().notNull(),
+    otherCostsCents: integer().notNull(),
+    spoolName: text().notNull(),
+    printerModel: text().notNull(),
+    filamentHundredthsGrams: integer().notNull(),
+    plates: integer().notNull(),
+    plateSeconds: integer().notNull(),
+    filamentCents: integer().notNull(),
+    electricityCents: integer().notNull(),
+    machineWearCents: integer().notNull(),
+    consumablesCents: integer().notNull(),
+    fixedCostsCents: integer().notNull(),
+    failuresCents: integer().notNull().default(0),
+    laborRateDesignCents: integer().notNull(),
+    laborRateSlicerCents: integer().notNull(),
+    laborRateLaunchCents: integer().notNull(),
+    laborRateRemovalCents: integer().notNull(),
+    laborRateFinishingCents: integer().notNull(),
+    laborRateQualityCents: integer().notNull()
+  },
+  // A quote's lines are read with it and go with it.
+  (table) => [index().on(table.quoteId)]
+)
 
 // The prints of an accepted quote (INTENT.md, Impression): one plate run of a
 // line, on a spool, on a day of the calendar, its real weight in whole grams,
@@ -364,18 +392,24 @@ export const quoteLines = pgTable("quote_lines", {
 // (filament weighed × price per kg, electricity and machine wear of one
 // plate), and the moment it was recorded, which orders it against the
 // weighings of its spool.
-export const prints = pgTable("prints", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  quoteLineId: integer()
-    .notNull()
-    .references(() => quoteLines.id, { onDelete: "cascade" }),
-  spoolId: integer()
-    .notNull()
-    .references(() => spools.id),
-  printedOn: date({ mode: "string" }).notNull(),
-  grams: integer().notNull(),
-  failed: boolean().notNull(),
-  minutes: integer().notNull(),
-  costCents: integer().notNull(),
-  recordedAt: timestamp({ withTimezone: true }).notNull()
-})
+export const prints = pgTable(
+  "prints",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    quoteLineId: integer()
+      .notNull()
+      .references(() => quoteLines.id, { onDelete: "cascade" }),
+    spoolId: integer()
+      .notNull()
+      .references(() => spools.id),
+    printedOn: date({ mode: "string" }).notNull(),
+    grams: integer().notNull(),
+    failed: boolean().notNull(),
+    minutes: integer().notNull(),
+    costCents: integer().notNull(),
+    recordedAt: timestamp({ withTimezone: true }).notNull()
+  },
+  // A line's prints are read with it and go with it; a month's prints are
+  // read by day.
+  (table) => [index().on(table.quoteLineId), index().on(table.printedOn)]
+)

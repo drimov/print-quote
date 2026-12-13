@@ -30,7 +30,7 @@ Argument: the story number ($ARGUMENTS).
 - Write the tests first, starting from the mockups' screen tests. Run them: every new test fails, every existing test still passes. Keep this red output.
   - A new test file whose module does not exist yet cannot load and hides its tests from the count: add an empty export or a stub first, so each new test is counted and seen failing.
 - Write the code, layer by layer, until everything passes.
-- A single commit for the story: `feat(story-$ARGUMENTS): <story title>`. A later fix to it: `fix(story-$ARGUMENTS): <what>`.
+- A single commit for the story, its message written with the `write-commit` skill: `feat(story-$ARGUMENTS): <story title>`. A later fix to it: `fix(story-$ARGUMENTS): <what>`.
 
 ## 4. Check before the PR
 

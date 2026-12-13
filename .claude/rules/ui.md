@@ -28,8 +28,10 @@ paths:
   - A table wider than the screen scrolls in its own box, or becomes stacked rows on a phone.
   - The page layout follows the viewport breakpoints; a `@container` query is for a component in a column of variable width, and never styles its own container: the grid goes on an inner element.
 - One shared labels module holds the display label of each domain value (status, enum value, with its badge variant when it shows as a badge) and the label of each business error tag. Any other text is written in its component.
-- After a mutation: error → `toast.error` with the tag's label, or the generic message when the tag has none; success → `toast.success`; then `router.invalidate()`. A success that leaves the page navigates instead: the navigation already loads its target, and an invalidate behind it is a second load nobody waits for.
+- After a mutation: error → `toast.error` with the tag's label, or the generic message when the tag has none; success → `toast.success`.
+- Then the page's data reloads: `router.invalidate()`; a success that leaves the page navigates instead, the navigation already loads its target.
 
 ## How to check
 
-`vp check`, `vp test`, `vp run test:e2e` (the responsive spec). In review: no business logic, no Tailwind palette color, no custom breakpoint, no layout that differs from the prototype's, no technical text shown to the user.
+- No horizontal overflow: `vp run test:e2e` → `e2e/responsive.spec.ts`, every route without a parameter at every "Overflow at" width; a route with a parameter in its story's spec.
+- In review: no business logic; no Tailwind palette color; no custom breakpoint; each screen type laid out as in the prototype; no technical text shown to the user; toasts and invalidate after a mutation.

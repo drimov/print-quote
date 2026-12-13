@@ -200,9 +200,10 @@ function toView(
 
 // The active printers, each with its wear parts in the order they were added.
 export const listPrinters = Effect.gen(function* () {
-  const printers = yield* readPrinters
-  const parts = yield* readWearParts
-  const replacements = yield* readReplacements
+  const [printers, parts, replacements] = yield* Effect.all(
+    [readPrinters, readWearParts, readReplacements],
+    { concurrency: "unbounded" }
+  )
   return yield* Effect.forEach(printers, (printer) =>
     toView(
       printer,
@@ -263,4 +264,11 @@ export const listQuotablePrinters = Effect.map(readPrinters, (rows) =>
     id: printer.id,
     model: printer.model
   }))
+)
+
+// The printers page: the printers in service and the archived ones, read
+// concurrently, so that the page loads in one request.
+export const getPrintersPage = Effect.all(
+  { printers: listPrinters, archived: listArchivedPrinters },
+  { concurrency: "unbounded" }
 )
